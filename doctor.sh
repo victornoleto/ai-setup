@@ -249,6 +249,14 @@ v=$("$SETUP/bin/verbosidade" 2>/dev/null) && note "verbosidade: $v"
 if [ "$(sh "$SETUP/orq/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/orq/web/dist/src.hash" 2>/dev/null)" ]; then ok "orq web: dist/ bate com a fonte"
 else bad "orq web: dist/ mais velho que a fonte — cd orq/web && npm install && npm run build"; fi
 
+# valida: Python da stdlib e a tela compilada no repositório (mesma regra do dist/ do orq).
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null && ok "valida: python3 >= 3.10" \
+	|| bad "valida: precisa de python3 >= 3.10"
+[ -f "$SETUP/valida/web/dist/index.html" ] && ok "valida: web/dist/index.html existe" \
+	|| bad "valida: web/dist/index.html não existe — cd valida/web && npm install && npm run build"
+if [ "$(sh "$SETUP/valida/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/valida/web/dist/src.hash" 2>/dev/null)" ]; then ok "valida: dist/ bate com a fonte"
+else bad "valida: dist/ mais velho que a fonte — cd valida/web && npm install && npm run build"; fi
+
 # Sem esta checagem o docs/catalogo.md envelhece na primeira skill nova.
 falta=$(for s in "$SETUP/skills"/*/; do n=$(basename "$s"); grep -qF "\`$n\`" "$SETUP/docs/catalogo.md" || printf '%s ' "$n"; done)
 [ -z "$falta" ] && ok "toda skill de skills/ está no docs/catalogo.md" \
