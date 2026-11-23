@@ -1,0 +1,9 @@
+diff --git a/web/src/app/backtest/results/stats-table.html b/web/src/app/backtest/results/stats-table.html
+--- a/stats-table.html
++++ b/stats-table.html
+@@ -12,7 +12,8 @@
+   <th>CAGR</th>
+-  <th>Vol</th>
++  <th>Volatility</th>
++  <th><button aria-label="How CAGR is computed">i</button></th>
+   <th>Sharpe</th>

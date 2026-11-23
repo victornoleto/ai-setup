@@ -1,0 +1,6 @@
+make test
+API   Tests: 412 passed (1803 assertions)
+WEB   Test Files 214 passed, Tests 2091 passed
+ENGINE 301 passed in 48.2s
+make lint
+Pint ok · Larastan ok · ESLint ok · ruff ok
