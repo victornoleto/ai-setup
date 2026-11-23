@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>valida — A · três painéis</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.vt{--ink:oklch(0.145 0 0);--paper:oklch(1 0 0);--page:oklch(0.985 0 0);--mist:oklch(0.97 0 0);--sel:oklch(0.935 0 0);--line:oklch(0.922 0 0);--quiet:oklch(0.556 0 0);--pri:oklch(0.205 0 0);--on-pri:oklch(0.985 0 0);--amb-bg:oklch(0.965 0.06 88);--amb-tx:oklch(0.34 0.07 70);--stripe:oklch(0.78 0 0)}
+.vt.dark{--ink:oklch(0.985 0 0);--paper:oklch(0.205 0 0);--page:oklch(0.145 0 0);--mist:oklch(0.25 0 0);--sel:oklch(0.3 0 0);--line:oklch(0.3 0 0);--quiet:oklch(0.708 0 0);--pri:oklch(0.922 0 0);--on-pri:oklch(0.205 0 0);--amb-bg:oklch(0.34 0.06 75);--amb-tx:oklch(0.93 0.08 88);--stripe:oklch(0.5 0 0)}
+.vt *{box-sizing:border-box}
+.vt:focus{outline:none}
+.vt :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.vt .quiet{color:var(--quiet)}
+.vt .btn{height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:500 .9rem/1 'IBM Plex Sans',sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;white-space:nowrap;text-decoration:none}
+.vt .btn:hover{background:var(--mist)}
+.vt .btn.pri{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+.vt .btn.pri:hover{opacity:.88}
+.vt .btn:disabled{opacity:.45;cursor:not-allowed}
+.vt .btn.ghost{border-color:transparent;background:transparent}
+.vt .btn.ghost:hover{background:var(--mist)}
+.vt .btn.sm{height:28px;padding:0 10px;font-size:.82rem;border-radius:4px;gap:6px}
+.vt .row{cursor:pointer;font-family:inherit;color:inherit}
+.vt .row:hover{background:var(--mist)!important}
+.vt kbd{font:500 .7rem/1 'IBM Plex Mono',monospace;padding:3px 5px;border-radius:4px;border:1px solid var(--line);color:var(--quiet);background:var(--page)}
+.vt .btn.pri kbd{border-color:transparent;background:transparent;color:inherit;opacity:.7}
+.vt.narrow .hide-n{display:none!important}
+.vt:not(.narrow) .only-n{display:none!important}
+.vt.narrow .pad-n{padding:8px!important}
+.vt.narrow .grow-n{flex:1 1 100%}
+.vt.narrow .dpad{padding:18px 16px!important}
+.vt textarea{font:400 .95rem/1.55 'IBM Plex Sans',sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px 12px;width:100%;resize:vertical}
+.vt .lrow{cursor:pointer;font-family:inherit;color:inherit;border:0;text-align:left;width:100%}
+.vt .lrow:hover{background:var(--mist)!important}
+.vt .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+</style>
+</helmet>
+<div class="{{rootClass}}" tabIndex="0" onKeyDown="{{onKey}}" onFocus="{{onFocus}}" onBlur="{{onBlur}}" style="height:100vh; display:flex; flex-direction:column; background:var(--page); color:var(--ink); font-family:'IBM Plex Sans', system-ui, sans-serif; font-size:1rem; line-height:1.65; overflow:hidden; position:relative">
+<header style="height:48px; flex:none; display:flex; align-items:center; gap:10px; padding:0 10px 0 14px; border-bottom:1px solid var(--line); background:var(--paper)">
+<span aria-hidden="true" style="width:22px; height:22px; border-radius:6px; background:var(--pri); color:var(--on-pri); display:flex; align-items:center; justify-content:center; flex:none"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+<span style="font-weight:600; font-size:.95rem">valida</span>
+<span class="quiet hide-n" style="font-size:.82rem; white-space:nowrap">/ finances/portfolio · 23/11</span>
+<span style="flex:1"></span>
+<span aria-live="polite" class="quiet" style="font-size:.8rem; display:inline-flex; align-items:center; gap:5px; white-space:nowrap">
+<sc-if value="{{savedShow}}" hint-placeholder-val="{{false}}"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg><span>Salvo <span class="hide-n">às {{savedAt}}</span></span></sc-if>
+</span>
+<button class="btn ghost sm" onClick="{{toggleTheme}}" aria-label="Alternar tema claro ou escuro">
+<sc-if value="{{light}}" hint-placeholder-val="{{true}}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></svg></sc-if>
+<sc-if value="{{dark}}" hint-placeholder-val="{{false}}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg></sc-if>
+</button>
+<button class="btn ghost sm hide-n" onClick="{{openSummary}}">Resumo <kbd>R</kbd></button>
+<button class="btn pri sm" onClick="{{openSummary}}"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4Z"></path></svg><span>Enviar<span class="hide-n"> respostas</span></span></button>
+</header>
+<div style="flex:1; min-height:0; display:flex; position:relative">
+<aside class="hide-n" style="width:288px; flex:none; display:flex; flex-direction:column; min-height:0; border-right:1px solid var(--line); background:var(--page)">
+<div style="padding:12px 12px 12px"><div style="display:flex; flex-direction:column; gap:8px">
+<div style="display:flex; justify-content:space-between; align-items:baseline; font-size:.85rem">
+<span><strong style="font-weight:600">{{doneCount}}</strong> de {{total}} respondidos</span>
+<span style="color:var(--amb-tx); background:var(--amb-bg); padding:0 6px; border-radius:4px; font-size:.78rem; font-weight:500">{{nPen}} faltando</span>
+</div>
+<div aria-hidden="true" style="display:flex; height:8px; border-radius:4px; overflow:hidden; gap:2px">
+<div style="width:{{pApr}}; background:var(--pri)"></div>
+<div style="width:{{pDec}}; background:var(--quiet)"></div>
+<div style="width:{{pMud}}; background:repeating-linear-gradient(135deg, var(--ink) 0 2px, var(--sel) 2px 5px)"></div>
+<div style="width:{{pPul}}; background:repeating-linear-gradient(90deg, var(--stripe) 0 2px, var(--mist) 2px 5px)"></div>
+<div style="flex:1; background:var(--amb-bg)"></div>
+</div>
+<div class="quiet" style="font-size:.76rem; line-height:1.5; display:flex; flex-wrap:wrap; gap:2px 10px">
+<span>{{nApr}} aprovados</span><span>{{nDec}} decididos</span><span>{{nMud}} com mudança</span><span>{{nPul}} pulados</span>
+</div>
+</div></div>
+<nav aria-label="Itens" style="flex:1; min-height:0; overflow:auto; padding-bottom:12px"><sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div>
+<div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:6px 12px; background:var(--mist); border-bottom:1px solid var(--line); border-top:1px solid var(--line); font-size:.8rem; line-height:1.4">
+<span style="font-weight:600">{{g.name}}</span><span class="quiet">{{g.prog}}</span>
+</div>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+<button class="lrow" onClick="{{it.go}}" aria-current="{{it.current}}" aria-label="{{it.label}}" style="display:flex; flex-direction:column; gap:3px; padding:9px 12px 10px; background:{{it.bg}}">
+<span style="display:flex; align-items:center; gap:8px; width:100%">
+<span class="quiet" style="font-size:.74rem; line-height:1.3; flex:1">{{it.n}} · {{it.kind}}</span>
+<sc-if value="{{it.isPen}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--amb-bg); color:var(--amb-tx); border:1px solid var(--amb-bg)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Espera</span></sc-if><sc-if value="{{it.isApr}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--pri); color:var(--on-pri); border:1px solid var(--pri)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg>Aprovado</span></sc-if><sc-if value="{{it.isMud}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--paper); color:var(--ink); border:1px solid var(--ink)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>Mudança</span></sc-if><sc-if value="{{it.isPul}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:transparent; color:var(--quiet); border:1px dashed var(--quiet)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="m6 17 5-5-5-5"></path><path d="m13 17 5-5-5-5"></path></svg>Pulado</span></sc-if><sc-if value="{{it.isDec}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--sel); color:var(--ink); border:1px solid var(--line)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="m9 11 3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>Decidido</span></sc-if>
+</span>
+<span class="clamp2" style="font-size:.88rem; line-height:1.4; font-weight:{{it.fw}}">{{it.title}}</span>
+</button>
+</sc-for>
+</div>
+</sc-for></nav>
+</aside>
+<main style="flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; background:var(--paper)">
+<div class="only-n" style="flex:none; display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line)">
+<button class="btn sm" onClick="{{toggleList}}" aria-expanded="{{listOpenStr}}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M3 12h18M3 6h18M3 18h18"></path></svg>Item {{c.n}} de {{total}}</button>
+<span style="flex:1"></span>
+<span class="quiet" style="font-size:.78rem">{{doneCount}}/{{total}}</span>
+<span style="color:var(--amb-tx); background:var(--amb-bg); padding:0 6px; border-radius:4px; font-size:.76rem; font-weight:500">{{nPen}} faltando</span>
+</div>
+<sc-if value="{{isItem}}" hint-placeholder-val="{{true}}"><div class="dpad" style="flex:1; min-height:0; overflow:auto; padding:28px 32px">
+<div style="max-width:760px; margin:0 auto; display:flex; flex-direction:column; gap:18px">
+<div style="font-size:.84rem; line-height:1.5; padding:8px 12px; background:var(--page); border:1px solid var(--line); border-radius:6px"><span style="font-weight:600">{{c.groupName}}</span><span class="quiet"> · {{c.groupCtx}}</span></div>
+<div style="display:flex; flex-direction:column; gap:8px">
+<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap">
+<span class="quiet" style="font-size:.8rem">Item {{c.n}} de {{total}} · {{c.typeLabel}}</span>
+<sc-if value="{{c.isPen}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--amb-bg); color:var(--amb-tx); border:1px solid var(--amb-bg)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Espera você</span></sc-if><sc-if value="{{c.isApr}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--pri); color:var(--on-pri); border:1px solid var(--pri)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg>Aprovado</span></sc-if><sc-if value="{{c.isMud}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--paper); color:var(--ink); border:1px solid var(--ink)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>Mudança pedida</span></sc-if><sc-if value="{{c.isPul}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:transparent; color:var(--quiet); border:1px dashed var(--quiet)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="m6 17 5-5-5-5"></path><path d="m13 17 5-5-5-5"></path></svg>Pulado</span></sc-if><sc-if value="{{c.isDec}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--sel); color:var(--ink); border:1px solid var(--line)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="m9 11 3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>Decidido</span></sc-if>
+</div>
+<h1 style="margin:0; font-size:1.45rem; font-weight:600; line-height:1.3; letter-spacing:-0.01em">{{c.title}}</h1>
+</div>
+<p style="margin:0; line-height:1.65"><sc-for list="{{c.parts}}" as="p" hint-placeholder-count="3"><sc-if value="{{p.b}}" hint-placeholder-val="{{false}}"><strong style="font-weight:600">{{p.t}}</strong></sc-if><sc-if value="{{p.nb}}" hint-placeholder-val="{{true}}"><span>{{p.t}}</span></sc-if></sc-for></p>
+<sc-if value="{{c.hasLink}}" hint-placeholder-val="{{true}}">
+<a class="btn sm" href="{{c.link}}" target="_blank" rel="noopener" style="align-self:flex-start; max-width:100%"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg><span>Abrir ao vivo</span><span class="quiet" style="font-family:'IBM Plex Mono', monospace; font-size:.75rem; overflow:hidden; text-overflow:ellipsis">{{c.linkShort}}</span></a>
+</sc-if>
+<sc-if value="{{c.isPulNote}}" hint-placeholder-val="{{false}}">
+<div class="quiet" style="display:flex; gap:8px; align-items:center; font-size:.86rem; line-height:1.5; padding:8px 12px; border:1px dashed var(--quiet); border-radius:6px"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="m6 17 5-5-5-5"></path><path d="m13 17 5-5-5-5"></path></svg><span>Você pulou este item. Ele volta na próxima sessão, mas dá para responder agora.</span></div>
+</sc-if>
+<sc-if value="{{c.isDecidir}}" hint-placeholder-val="{{false}}">
+<div style="border:1px solid var(--line); border-radius:8px; background:var(--page); padding:14px 14px 10px; display:flex; flex-direction:column; gap:4px">
+<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px">
+<span class="quiet" style="font-size:.76rem">Pergunta · escolha com <kbd>1</kbd>–<kbd>{{c.optN}}</kbd></span>
+<span class="quiet" style="font-size:.76rem">{{choiceText}}</span>
+</div>
+<div role="radiogroup" aria-label="Opções" style="display:flex; flex-direction:column">
+<sc-for list="{{c.options}}" as="o" hint-placeholder-count="3">
+<button class="lrow" role="radio" onClick="{{o.pick}}" aria-checked="{{o.selStr}}" style="display:flex; align-items:flex-start; gap:12px; padding:10px 10px; border-radius:6px; background:{{o.bg}}; border:1px solid {{o.border}}; margin-bottom:6px">
+<span aria-hidden="true" style="width:18px; height:18px; margin-top:3px; border-radius:9px; border:1.5px solid var(--ink); display:flex; align-items:center; justify-content:center; flex:none"><sc-if value="{{o.sel}}" hint-placeholder-val="{{false}}"><span style="width:8px; height:8px; border-radius:4px; background:var(--ink)"></span></sc-if></span>
+<span style="flex:1; min-width:0; display:flex; flex-direction:column; gap:1px">
+<span style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-weight:500; font-size:.98rem; line-height:1.45">{{o.t}}<sc-if value="{{o.rec}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; height:20px; background:var(--sel); color:var(--ink); font-size:.72rem">Recomendada</span></sc-if><sc-if value="{{o.sel}}" hint-placeholder-val="{{false}}"><span style="font-size:.76rem; font-weight:600">· escolhida</span></sc-if></span>
+<sc-if value="{{o.hasD}}" hint-placeholder-val="{{true}}"><span class="quiet" style="font-size:.86rem; line-height:1.45">{{o.d}}</span></sc-if>
+</span>
+<kbd class="hide-n" style="margin-top:3px">{{o.k}}</kbd>
+</button>
+</sc-for>
+</div>
+</div>
+<div class="only-n" style="flex-direction:column; gap:6px; display:flex">
+<label for="vt-note-n" style="font-weight:600; font-size:.88rem">Comentário ou outra resposta</label>
+<textarea id="vt-note-n" rows="2" value="{{c.noteVal}}" onChange="{{onNote}}" placeholder="Opcional"></textarea>
+</div>
+</sc-if>
+<sc-if value="{{c.hasEv}}" hint-placeholder-val="{{true}}">
+<section style="display:flex; flex-direction:column; gap:10px">
+<div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px">
+<h2 style="margin:0; font-size:.95rem; font-weight:600">Evidências <span class="quiet" style="font-weight:400; font-size:.82rem">· {{c.evCount}}</span></h2>
+<span class="quiet hide-n" style="font-size:.78rem"><kbd>E</kbd> ampliar</span>
+</div>
+<sc-if value="{{c.hasVis}}" hint-placeholder-val="{{true}}">
+<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap:12px">
+<sc-for list="{{c.vis}}" as="ev" hint-placeholder-count="2">
+<button class="row" onClick="{{ev.open}}" aria-label="Ampliar evidência: {{ev.label}}" style="display:flex; flex-direction:column; padding:0; border:1px solid var(--line); border-radius:8px; background:var(--paper); overflow:hidden; text-align:left">
+<sc-if value="{{ev.isImg}}" hint-placeholder-val="{{true}}">
+<span style="display:flex; justify-content:center; aspect-ratio:16 / 10; padding:12px; background:var(--mist); position:relative; width:100%"><div style="width:{{ev.mock.w}}; height:100%; background:{{ev.mock.bg}}; border:1px solid {{ev.mock.bd}}; border-radius:4px; padding:8px; display:flex; flex-direction:column; gap:6px; overflow:hidden"><div style="height:8px; width:40%; background:{{ev.mock.bar}}; border-radius:2px"></div><div style="display:flex; gap:6px"><div style="flex:1; height:16px; background:{{ev.mock.bar}}; border-radius:2px"></div><div style="flex:1; height:16px; background:{{ev.mock.bar}}; border-radius:2px"></div><div style="flex:1; height:16px; background:{{ev.mock.bar}}; border-radius:2px"></div></div><div style="flex:1; background:{{ev.mock.bar}}; border-radius:2px; opacity:.6"></div></div><span style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:500 .75rem/1.4 'IBM Plex Mono', monospace; padding:2px 8px; border-radius:4px; background:{{ev.mock.bg}}; color:{{ev.mock.fg}}; border:1px solid {{ev.mock.bd}}; white-space:nowrap">{{ev.label}}</span></span>
+</sc-if>
+<sc-if value="{{ev.isBa}}" hint-placeholder-val="{{false}}">
+<span style="display:flex; gap:6px; aspect-ratio:16 / 10; padding:10px; background:var(--mist); width:100%">
+<span style="flex:1; position:relative; display:flex"><div style="width:{{ev.mockA.w}}; height:100%; background:{{ev.mockA.bg}}; border:1px solid {{ev.mockA.bd}}; border-radius:4px; padding:6px; display:flex; flex-direction:column; gap:4px; overflow:hidden"><div style="height:6px; width:40%; background:{{ev.mockA.bar}}; border-radius:2px"></div><div style="display:flex; gap:4px"><div style="flex:1; height:10px; background:{{ev.mockA.bar}}; border-radius:2px"></div><div style="flex:1; height:10px; background:{{ev.mockA.bar}}; border-radius:2px"></div><div style="flex:1; height:10px; background:{{ev.mockA.bar}}; border-radius:2px"></div></div><div style="flex:1; background:{{ev.mockA.bar}}; border-radius:2px; opacity:.6"></div></div><span style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:500 .72rem/1.4 'IBM Plex Mono', monospace; padding:2px 8px; border-radius:4px; background:{{ev.mockA.bg}}; color:{{ev.mockA.fg}}; border:1px solid {{ev.mockA.bd}}; white-space:nowrap">Antes</span></span>
+<span style="flex:1; position:relative; display:flex"><div style="width:{{ev.mockB.w}}; height:100%; background:{{ev.mockB.bg}}; border:1px solid {{ev.mockB.bd}}; border-radius:4px; padding:6px; display:flex; flex-direction:column; gap:4px; overflow:hidden"><div style="height:6px; width:40%; background:{{ev.mockB.bar}}; border-radius:2px"></div><div style="display:flex; gap:4px"><div style="flex:1; height:10px; background:{{ev.mockB.bar}}; border-radius:2px"></div><div style="flex:1; height:10px; background:{{ev.mockB.bar}}; border-radius:2px"></div><div style="flex:1; height:10px; background:{{ev.mockB.bar}}; border-radius:2px"></div></div><div style="flex:1; background:{{ev.mockB.bar}}; border-radius:2px; opacity:.6"></div></div><span style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:500 .72rem/1.4 'IBM Plex Mono', monospace; padding:2px 8px; border-radius:4px; background:{{ev.mockB.bg}}; color:{{ev.mockB.fg}}; border:1px solid {{ev.mockB.bd}}; white-space:nowrap">Depois</span></span>
+</span>
+</sc-if>
+<span style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; font-size:.82rem; line-height:1.3; width:100%; border-top:1px solid var(--line)">
+<span>{{ev.label}}</span><span class="quiet" style="display:inline-flex; align-items:center; gap:5px">{{ev.kind}} <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="m21 3-7 7"></path><path d="m3 21 7-7"></path></svg></span>
+</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-for list="{{c.txt}}" as="ev" hint-placeholder-count="1">
+<div style="border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--paper)">
+<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px 6px 12px; border-bottom:1px solid var(--line); font-size:.82rem">
+<span style="font-family:'IBM Plex Mono', monospace">{{ev.label}} <span class="quiet">· {{ev.kind}}</span></span>
+<button class="btn ghost sm" onClick="{{ev.open}}"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="m21 3-7 7"></path><path d="m3 21 7-7"></path></svg><span class="hide-n">Ampliar</span></button>
+</div>
+<pre style="margin:0; max-height:200px; overflow:auto; padding:10px 0; font:400 .78rem/1.6 'IBM Plex Mono', monospace; background:var(--page)"><sc-for list="{{ev.lines}}" as="ln" hint-placeholder-count="6"><span style="display:block; padding:0 12px; white-space:pre; background:{{ln.bg}}; text-decoration:{{ln.deco}}; color:{{ln.col}}; font-weight:{{ln.fw}}">{{ln.l}}</span></sc-for></pre>
+</div>
+</sc-for>
+</section>
+</sc-if>
+<sc-if value="{{c.hasChecks}}" hint-placeholder-val="{{true}}">
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap:12px">
+<div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; background:var(--page)">
+<h2 style="margin:0 0 6px; font-size:.86rem; font-weight:600">O agente conferiu</h2>
+<ul style="margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; font-size:.88rem; line-height:1.45">
+<sc-for list="{{c.ok}}" as="x" hint-placeholder-count="2"><li style="display:flex; gap:8px; align-items:flex-start"><span style="margin-top:2px; display:flex"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg></span><span>{{x}}</span></li></sc-for>
+</ul>
+</div>
+<div style="border:1px dashed var(--quiet); border-radius:8px; padding:12px 14px">
+<h2 style="margin:0 0 6px; font-size:.86rem; font-weight:600">Não verificou</h2>
+<ul style="margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; font-size:.88rem; line-height:1.45">
+<sc-for list="{{c.no}}" as="x" hint-placeholder-count="1"><li style="display:flex; gap:8px; align-items:flex-start"><span class="quiet" style="margin-top:2px; display:flex"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><circle cx="12" cy="12" r="9" style="stroke-dasharray:3 3"></circle></svg></span><span>{{x}}</span></li></sc-for>
+</ul>
+</div>
+</div>
+</sc-if>
+</div>
+</div><div class="only-n" style="flex:none; display:flex; flex-direction:column; gap:8px; padding:10px 12px 12px; border-top:1px solid var(--line); background:var(--paper)">
+<sc-if value="{{c.isValidar}}" hint-placeholder-val="{{true}}">
+<label for="vt-change-n" class="quiet" style="font-size:.8rem">O que quero que mude</label>
+<textarea id="vt-change-n" rows="2" value="{{draft}}" onChange="{{onDraft}}" placeholder="Deixe vazio se está tudo certo"></textarea>
+<div style="display:flex; gap:8px">
+<button class="btn pri" onClick="{{approve}}" style="flex:1"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg>Aprovar</button>
+<button class="btn" onClick="{{submitChange}}" disabled="{{cantSubmit}}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>Pedir mudança</button>
+<button class="btn ghost" onClick="{{skip}}" aria-label="Pular por agora"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="m6 17 5-5-5-5"></path><path d="m13 17 5-5-5-5"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{c.isDecidir}}" hint-placeholder-val="{{false}}">
+<div style="display:flex; gap:8px">
+<button class="btn pri" onClick="{{acceptRec}}" style="flex:1"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg>{{decLabel}}</button>
+<button class="btn ghost" onClick="{{skip}}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="m6 17 5-5-5-5"></path><path d="m13 17 5-5-5-5"></path></svg>Pular</button>
+</div>
+</sc-if>
+</div><div class="hide-n" style="flex:none; display:flex; align-items:center; gap:8px; padding:8px 12px; border-top:1px solid var(--line); background:var(--paper)">
+<button class="btn sm" onClick="{{prev}}" style="border-radius:14px"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="m15 18-6-6 6-6"></path></svg>Anterior <kbd>K</kbd></button>
+<button class="btn sm" onClick="{{next}}" style="border-radius:14px">Próximo <kbd>J</kbd><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="m9 18 6-6-6-6"></path></svg></button>
+<span style="flex:1"></span>
+<span class="quiet" style="font-size:.74rem; display:inline-flex; gap:12px; align-items:center; white-space:nowrap"><span><kbd>E</kbd> ampliar</span><span><kbd>R</kbd> resumo</span><span style="display:inline-flex; gap:5px; align-items:center; color:var(--ink)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg>{{kbdState}}</span></span>
+</div></sc-if><sc-if value="{{isResumo}}" hint-placeholder-val="{{false}}"><div class="dpad" style="flex:1; min-height:0; overflow:auto; padding:28px 32px">
+<div style="max-width:680px; margin:0 auto; display:flex; flex-direction:column; gap:20px">
+<div style="display:flex; flex-direction:column; gap:6px">
+<h1 style="margin:0; font-size:1.45rem; font-weight:600; line-height:1.3">Resumo da sessão</h1>
+<p class="quiet" style="margin:0">Tudo já está salvo. <strong style="color:var(--ink); font-weight:600">Enviar</strong> devolve as respostas ao agente que está esperando.</p>
+</div>
+<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:8px">
+<div style="border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--paper)"><div style="font-size:1.45rem; font-weight:600; line-height:1.2">{{nApr}}</div><div class="quiet" style="font-size:.82rem">aprovados</div></div>
+<div style="border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--paper)"><div style="font-size:1.45rem; font-weight:600; line-height:1.2">{{nDec}}</div><div class="quiet" style="font-size:.82rem">decididos</div></div>
+<div style="border:1px solid var(--ink); border-radius:8px; padding:10px 12px; background:var(--paper)"><div style="font-size:1.45rem; font-weight:600; line-height:1.2">{{nMud}}</div><div class="quiet" style="font-size:.82rem">com mudança</div></div>
+<div style="border:1px dashed var(--quiet); border-radius:8px; padding:10px 12px"><div style="font-size:1.45rem; font-weight:600; line-height:1.2">{{nPul}}</div><div class="quiet" style="font-size:.82rem">pulados</div></div>
+<div style="border:1px solid var(--amb-bg); border-radius:8px; padding:10px 12px; background:var(--amb-bg); color:var(--amb-tx)"><div style="font-size:1.45rem; font-weight:600; line-height:1.2">{{nPen}}</div><div style="font-size:.82rem">faltando</div></div>
+</div>
+<sc-if value="{{hasMuds}}" hint-placeholder-val="{{true}}">
+<section style="display:flex; flex-direction:column; gap:8px">
+<h2 style="margin:0; font-size:.95rem; font-weight:600">Mudanças pedidas</h2>
+<sc-for list="{{muds}}" as="m" hint-placeholder-count="1">
+<button class="row" onClick="{{m.go}}" style="display:flex; flex-direction:column; gap:2px; text-align:left; padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:var(--paper); width:100%">
+<span style="font-weight:600; font-size:.92rem">{{m.title}}</span><span class="quiet" style="font-size:.86rem; line-height:1.5">“{{m.note}}”</span>
+</button>
+</sc-for>
+</section>
+</sc-if>
+<sc-if value="{{hasDecs}}" hint-placeholder-val="{{false}}">
+<section style="display:flex; flex-direction:column; gap:8px">
+<h2 style="margin:0; font-size:.95rem; font-weight:600">Decisões</h2>
+<sc-for list="{{decs}}" as="d" hint-placeholder-count="1">
+<button class="row" onClick="{{d.go}}" style="display:flex; flex-direction:column; gap:2px; text-align:left; padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:var(--paper); width:100%">
+<span class="quiet" style="font-size:.82rem">{{d.title}}</span><span style="font-weight:600; font-size:.95rem">{{d.answer}}</span>
+<sc-if value="{{d.hasNote}}" hint-placeholder-val="{{false}}"><span class="quiet" style="font-size:.86rem">“{{d.note}}”</span></sc-if>
+</button>
+</sc-for>
+</section>
+</sc-if>
+<sc-if value="{{hasPen}}" hint-placeholder-val="{{true}}">
+<div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 14px; border-radius:8px; background:var(--amb-bg); color:var(--amb-tx)">
+<span style="display:flex"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+<span style="flex:1; min-width:200px; font-size:.9rem; line-height:1.5"><strong style="font-weight:600">{{penMsg}}</strong> Se enviar agora, eles voltam na próxima sessão.</span>
+<button class="btn sm" onClick="{{goFirstPen}}">Ir ao primeiro</button>
+</div>
+</sc-if>
+<div style="display:flex; gap:8px; flex-wrap:wrap; padding-top:4px">
+<button class="btn pri" onClick="{{send}}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4Z"></path></svg>Enviar respostas <kbd class="hide-n">Ctrl Enter</kbd></button>
+<button class="btn ghost" onClick="{{backToItems}}">Voltar aos itens <kbd class="hide-n">Esc</kbd></button>
+</div>
+</div>
+</div></sc-if><sc-if value="{{isSent}}" hint-placeholder-val="{{false}}"><div style="flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:24px">
+<div style="max-width:420px; display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center">
+<span style="width:48px; height:48px; border-radius:24px; background:var(--pri); color:var(--on-pri); display:flex; align-items:center; justify-content:center"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg></span>
+<h1 style="margin:0; font-size:1.45rem; font-weight:600">Respostas enviadas</h1>
+<p class="quiet" style="margin:0">O agente já recebeu {{doneCount}} respostas. Pode fechar esta aba.</p>
+<button class="btn ghost sm" onClick="{{restart}}" style="margin-top:8px">Voltar ao mockup</button>
+</div>
+</div></sc-if>
+</main>
+<sc-if value="{{isItem}}" hint-placeholder-val="{{true}}">
+<aside class="hide-n" aria-label="Sua resposta" style="width:340px; flex:none; display:flex; flex-direction:column; min-height:0; border-left:1px solid var(--line); background:var(--paper)">
+<div style="flex:none; height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 14px; border-bottom:1px solid var(--line)">
+<span style="font-weight:600; font-size:.9rem">Sua resposta</span><sc-if value="{{c.isPen}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--amb-bg); color:var(--amb-tx); border:1px solid var(--amb-bg)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Espera você</span></sc-if><sc-if value="{{c.isApr}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--pri); color:var(--on-pri); border:1px solid var(--pri)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg>Aprovado</span></sc-if><sc-if value="{{c.isMud}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--paper); color:var(--ink); border:1px solid var(--ink)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>Mudança pedida</span></sc-if><sc-if value="{{c.isPul}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:transparent; color:var(--quiet); border:1px dashed var(--quiet)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="m6 17 5-5-5-5"></path><path d="m13 17 5-5-5-5"></path></svg>Pulado</span></sc-if><sc-if value="{{c.isDec}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--sel); color:var(--ink); border:1px solid var(--line)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="m9 11 3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>Decidido</span></sc-if>
+</div>
+<div style="flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column">
+<div style="padding:14px; display:flex; flex-direction:column; gap:10px; border-bottom:1px solid var(--line)">
+<sc-if value="{{c.isValidar}}" hint-placeholder-val="{{true}}">
+<button class="btn pri" onClick="{{approve}}" style="height:40px; width:100%"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg>Aprovar <kbd>A</kbd></button>
+<div class="quiet" style="display:flex; align-items:center; gap:8px; font-size:.76rem"><span style="flex:1; height:1px; background:var(--line)"></span>ou peça uma mudança<span style="flex:1; height:1px; background:var(--line)"></span></div>
+<label for="vt-change" style="font-weight:600; font-size:.86rem; display:flex; justify-content:space-between">O que quero que mude <kbd>M</kbd></label>
+<textarea id="vt-change" rows="5" value="{{draft}}" onChange="{{onDraft}}" placeholder="Ex.: a coluna CAGR precisa de largura mínima"></textarea>
+<button class="btn" onClick="{{submitChange}}" disabled="{{cantSubmit}}" style="width:100%"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>Pedir mudança <kbd>Ctrl Enter</kbd></button>
+</sc-if>
+<sc-if value="{{c.isDecidir}}" hint-placeholder-val="{{false}}">
+<div style="border:1px solid var(--line); border-radius:6px; padding:10px 12px; background:var(--page); display:flex; flex-direction:column; gap:2px">
+<span class="quiet" style="font-size:.76rem">Sua escolha</span>
+<span style="font-weight:600; font-size:.95rem; line-height:1.4">{{choiceText}}</span>
+<span class="quiet" style="font-size:.78rem">Recomendada: {{recText}}</span>
+</div>
+<label for="vt-note" style="font-weight:600; font-size:.86rem; display:flex; justify-content:space-between">Comentário ou outra resposta <kbd>M</kbd></label>
+<textarea id="vt-note" rows="4" value="{{c.noteVal}}" onChange="{{onNote}}" placeholder="Opcional. Escreva aqui se nenhuma opção serve."></textarea>
+<button class="btn pri" onClick="{{acceptRec}}" style="height:40px; width:100%"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg>{{decLabel}} <kbd>A</kbd></button>
+</sc-if>
+<button class="btn ghost" onClick="{{skip}}" style="width:100%"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="m6 17 5-5-5-5"></path><path d="m13 17 5-5-5-5"></path></svg>Pular por agora <kbd>P</kbd></button>
+</div>
+<div style="padding:12px 6px 14px">
+<div style="display:flex; justify-content:space-between; padding:0 8px 6px; font-size:.78rem"><span style="font-weight:600">Nesta sessão</span><span class="quiet">{{doneCount}} respostas</span></div>
+<sc-if value="{{noHist}}" hint-placeholder-val="{{false}}"><p class="quiet" style="margin:0; padding:0 8px; font-size:.82rem">Nada respondido ainda.</p></sc-if>
+<sc-for list="{{hist}}" as="h" hint-placeholder-count="3">
+<button class="lrow" onClick="{{h.go}}" style="display:flex; flex-direction:column; gap:3px; padding:8px; border-radius:6px; background:{{h.bg}}">
+<span style="display:flex; align-items:center; gap:8px; width:100%"><sc-if value="{{h.isPen}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--amb-bg); color:var(--amb-tx); border:1px solid var(--amb-bg)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Espera</span></sc-if><sc-if value="{{h.isApr}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--pri); color:var(--on-pri); border:1px solid var(--pri)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg>Aprovado</span></sc-if><sc-if value="{{h.isMud}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--paper); color:var(--ink); border:1px solid var(--ink)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>Mudança</span></sc-if><sc-if value="{{h.isPul}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:transparent; color:var(--quiet); border:1px dashed var(--quiet)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="m6 17 5-5-5-5"></path><path d="m13 17 5-5-5-5"></path></svg>Pulado</span></sc-if><sc-if value="{{h.isDec}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--sel); color:var(--ink); border:1px solid var(--line)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="m9 11 3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>Decidido</span></sc-if><span class="quiet" style="font-size:.74rem">item {{h.n}}</span></span>
+<span style="font-size:.84rem; line-height:1.4; font-weight:500">{{h.title}}</span>
+<sc-if value="{{h.hasSub}}" hint-placeholder-val="{{true}}"><span class="quiet clamp2" style="font-size:.8rem; line-height:1.45">{{h.sub}}</span></sc-if>
+</button>
+</sc-for>
+</div>
+</div>
+</aside>
+</sc-if><sc-if value="{{listOpenN}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute; inset:0; z-index:20; background:var(--page); display:flex; flex-direction:column; min-height:0">
+<div style="flex:none; display:flex; align-items:center; justify-content:space-between; padding:8px 8px 8px 14px; border-bottom:1px solid var(--line); background:var(--paper)"><span style="font-weight:600">Itens</span><button class="btn ghost sm" onClick="{{closeList}}" aria-label="Fechar lista"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+<div style="padding:12px 14px"><div style="display:flex; flex-direction:column; gap:8px">
+<div style="display:flex; justify-content:space-between; align-items:baseline; font-size:.85rem">
+<span><strong style="font-weight:600">{{doneCount}}</strong> de {{total}} respondidos</span>
+<span style="color:var(--amb-tx); background:var(--amb-bg); padding:0 6px; border-radius:4px; font-size:.78rem; font-weight:500">{{nPen}} faltando</span>
+</div>
+<div aria-hidden="true" style="display:flex; height:8px; border-radius:4px; overflow:hidden; gap:2px">
+<div style="width:{{pApr}}; background:var(--pri)"></div>
+<div style="width:{{pDec}}; background:var(--quiet)"></div>
+<div style="width:{{pMud}}; background:repeating-linear-gradient(135deg, var(--ink) 0 2px, var(--sel) 2px 5px)"></div>
+<div style="width:{{pPul}}; background:repeating-linear-gradient(90deg, var(--stripe) 0 2px, var(--mist) 2px 5px)"></div>
+<div style="flex:1; background:var(--amb-bg)"></div>
+</div>
+<div class="quiet" style="font-size:.76rem; line-height:1.5; display:flex; flex-wrap:wrap; gap:2px 10px">
+<span>{{nApr}} aprovados</span><span>{{nDec}} decididos</span><span>{{nMud}} com mudança</span><span>{{nPul}} pulados</span>
+</div>
+</div></div>
+<nav aria-label="Itens" style="flex:1; min-height:0; overflow:auto"><sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div>
+<div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:6px 12px; background:var(--mist); border-bottom:1px solid var(--line); border-top:1px solid var(--line); font-size:.8rem; line-height:1.4">
+<span style="font-weight:600">{{g.name}}</span><span class="quiet">{{g.prog}}</span>
+</div>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+<button class="lrow" onClick="{{it.go}}" aria-current="{{it.current}}" aria-label="{{it.label}}" style="display:flex; flex-direction:column; gap:3px; padding:9px 12px 10px; background:{{it.bg}}">
+<span style="display:flex; align-items:center; gap:8px; width:100%">
+<span class="quiet" style="font-size:.74rem; line-height:1.3; flex:1">{{it.n}} · {{it.kind}}</span>
+<sc-if value="{{it.isPen}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--amb-bg); color:var(--amb-tx); border:1px solid var(--amb-bg)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Espera</span></sc-if><sc-if value="{{it.isApr}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--pri); color:var(--on-pri); border:1px solid var(--pri)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="M20 6 9 17l-5-5"></path></svg>Aprovado</span></sc-if><sc-if value="{{it.isMud}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--paper); color:var(--ink); border:1px solid var(--ink)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>Mudança</span></sc-if><sc-if value="{{it.isPul}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:transparent; color:var(--quiet); border:1px dashed var(--quiet)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="m6 17 5-5-5-5"></path><path d="m13 17 5-5-5-5"></path></svg>Pulado</span></sc-if><sc-if value="{{it.isDec}}" hint-placeholder-val="{{false}}"><span style="display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 8px; border-radius:4px; font-size:.78rem; font-weight:500; line-height:1; white-space:nowrap; flex:none; background:var(--sel); color:var(--ink); border:1px solid var(--line)"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2.25; stroke-linecap:round; stroke-linejoin:round"><path d="m9 11 3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>Decidido</span></sc-if>
+</span>
+<span class="clamp2" style="font-size:.88rem; line-height:1.4; font-weight:{{it.fw}}">{{it.title}}</span>
+</button>
+</sc-for>
+</div>
+</sc-for></nav>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{lbOpen}}" hint-placeholder-val="{{false}}">
+<div role="dialog" aria-modal="true" aria-label="Evidência ampliada: {{lbe.label}}" style="position:absolute; inset:0; z-index:50; background:var(--page); display:flex; flex-direction:column">
+<div style="flex:none; height:52px; display:flex; align-items:center; gap:10px; padding:0 12px 0 16px; border-bottom:1px solid var(--line); background:var(--paper)">
+<span style="font-weight:600; font-size:.92rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">{{lbe.label}}</span>
+<span class="quiet" style="font-size:.82rem; white-space:nowrap">{{lbe.kind}} · {{lbPos}}</span>
+<span style="flex:1"></span>
+<sc-if value="{{lbe.isBa}}" hint-placeholder-val="{{false}}">
+<span role="group" aria-label="Modo de comparação" style="display:inline-flex; border:1px solid var(--line); border-radius:6px; padding:2px; gap:2px">
+<button class="btn ghost sm" onClick="{{setLado}}" aria-pressed="{{lbLado}}" style="background:{{lbLadoBg}}">Lado a lado</button>
+<button class="btn ghost sm" onClick="{{setDesliza}}" aria-pressed="{{lbDesliza}}" style="background:{{lbDeslizaBg}}">Deslizante</button>
+</span>
+</sc-if>
+<span class="quiet hide-n" style="font-size:.78rem; white-space:nowrap"><kbd>←</kbd> <kbd>→</kbd> navegar · <kbd>Esc</kbd> fechar</span>
+<button class="btn ghost sm" onClick="{{lbClose}}" aria-label="Fechar"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+</div>
+<div style="flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:20px; position:relative">
+<sc-if value="{{lbe.isImg}}" hint-placeholder-val="{{true}}">
+<div style="width:min(100%, 1100px); aspect-ratio:16 / 10; max-height:100%; display:flex; justify-content:center; position:relative"><div style="width:{{lbe.mock.w}}; height:100%; background:{{lbe.mock.bg}}; border:1px solid {{lbe.mock.bd}}; border-radius:4px; padding:20px; display:flex; flex-direction:column; gap:14px; overflow:hidden"><div style="height:18px; width:40%; background:{{lbe.mock.bar}}; border-radius:2px"></div><div style="display:flex; gap:14px"><div style="flex:1; height:48px; background:{{lbe.mock.bar}}; border-radius:2px"></div><div style="flex:1; height:48px; background:{{lbe.mock.bar}}; border-radius:2px"></div><div style="flex:1; height:48px; background:{{lbe.mock.bar}}; border-radius:2px"></div></div><div style="flex:1; background:{{lbe.mock.bar}}; border-radius:2px; opacity:.6"></div></div><span style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:500 .95rem/1.4 'IBM Plex Mono', monospace; padding:2px 8px; border-radius:4px; background:{{lbe.mock.bg}}; color:{{lbe.mock.fg}}; border:1px solid {{lbe.mock.bd}}; white-space:nowrap">{{lbe.label}}</span></div>
+</sc-if>
+<sc-if value="{{lbe.isBa}}" hint-placeholder-val="{{false}}">
+<sc-if value="{{lbLado}}" hint-placeholder-val="{{true}}">
+<div style="width:min(100%, 1200px); display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:12px">
+<div style="aspect-ratio:16 / 10; position:relative; display:flex"><div style="width:{{lbe.mockA.w}}; height:100%; background:{{lbe.mockA.bg}}; border:1px solid {{lbe.mockA.bd}}; border-radius:4px; padding:14px; display:flex; flex-direction:column; gap:10px; overflow:hidden"><div style="height:12px; width:40%; background:{{lbe.mockA.bar}}; border-radius:2px"></div><div style="display:flex; gap:10px"><div style="flex:1; height:30px; background:{{lbe.mockA.bar}}; border-radius:2px"></div><div style="flex:1; height:30px; background:{{lbe.mockA.bar}}; border-radius:2px"></div><div style="flex:1; height:30px; background:{{lbe.mockA.bar}}; border-radius:2px"></div></div><div style="flex:1; background:{{lbe.mockA.bar}}; border-radius:2px; opacity:.6"></div></div><span style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:500 .85rem/1.4 'IBM Plex Mono', monospace; padding:2px 8px; border-radius:4px; background:{{lbe.mockA.bg}}; color:{{lbe.mockA.fg}}; border:1px solid {{lbe.mockA.bd}}; white-space:nowrap">Antes</span></div>
+<div style="aspect-ratio:16 / 10; position:relative; display:flex"><div style="width:{{lbe.mockB.w}}; height:100%; background:{{lbe.mockB.bg}}; border:1px solid {{lbe.mockB.bd}}; border-radius:4px; padding:14px; display:flex; flex-direction:column; gap:10px; overflow:hidden"><div style="height:12px; width:40%; background:{{lbe.mockB.bar}}; border-radius:2px"></div><div style="display:flex; gap:10px"><div style="flex:1; height:30px; background:{{lbe.mockB.bar}}; border-radius:2px"></div><div style="flex:1; height:30px; background:{{lbe.mockB.bar}}; border-radius:2px"></div><div style="flex:1; height:30px; background:{{lbe.mockB.bar}}; border-radius:2px"></div></div><div style="flex:1; background:{{lbe.mockB.bar}}; border-radius:2px; opacity:.6"></div></div><span style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:500 .85rem/1.4 'IBM Plex Mono', monospace; padding:2px 8px; border-radius:4px; background:{{lbe.mockB.bg}}; color:{{lbe.mockB.fg}}; border:1px solid {{lbe.mockB.bd}}; white-space:nowrap">Depois</span></div>
+</div>
+</sc-if>
+<sc-if value="{{lbDesliza}}" hint-placeholder-val="{{false}}">
+<div style="width:min(100%, 1000px); display:flex; flex-direction:column; gap:12px">
+<div style="aspect-ratio:16 / 10; position:relative; display:flex; overflow:hidden; border-radius:4px">
+<div style="width:{{lbe.mockB.w}}; height:100%; background:{{lbe.mockB.bg}}; border:1px solid {{lbe.mockB.bd}}; border-radius:4px; padding:16px; display:flex; flex-direction:column; gap:12px; overflow:hidden"><div style="height:14px; width:40%; background:{{lbe.mockB.bar}}; border-radius:2px"></div><div style="display:flex; gap:12px"><div style="flex:1; height:36px; background:{{lbe.mockB.bar}}; border-radius:2px"></div><div style="flex:1; height:36px; background:{{lbe.mockB.bar}}; border-radius:2px"></div><div style="flex:1; height:36px; background:{{lbe.mockB.bar}}; border-radius:2px"></div></div><div style="flex:1; background:{{lbe.mockB.bar}}; border-radius:2px; opacity:.6"></div></div>
+<span style="position:absolute; right:12px; top:12px; font:500 .8rem/1.4 'IBM Plex Mono', monospace; padding:2px 8px; border-radius:4px; background:var(--paper); border:1px solid var(--line)">Depois</span>
+<div style="position:absolute; left:0; top:0; bottom:0; width:{{splitPct}}; overflow:hidden; border-right:2px solid var(--ink)">
+<div style="width:{{splitInv}}; height:100%; display:flex; background:var(--sel)"><div style="width:{{lbe.mockA.w}}; height:100%; background:{{lbe.mockA.bg}}; border:1px solid {{lbe.mockA.bd}}; border-radius:4px; padding:16px; display:flex; flex-direction:column; gap:12px; overflow:hidden"><div style="height:14px; width:40%; background:{{lbe.mockA.bar}}; border-radius:2px"></div><div style="display:flex; gap:12px"><div style="flex:1; height:36px; background:{{lbe.mockA.bar}}; border-radius:2px"></div><div style="flex:1; height:36px; background:{{lbe.mockA.bar}}; border-radius:2px"></div><div style="flex:1; height:36px; background:{{lbe.mockA.bar}}; border-radius:2px"></div></div><div style="flex:1; background:{{lbe.mockA.bar}}; border-radius:2px; opacity:.6"></div></div></div>
+<span style="position:absolute; left:12px; top:12px; font:500 .8rem/1.4 'IBM Plex Mono', monospace; padding:2px 8px; border-radius:4px; background:var(--paper); border:1px solid var(--line)">Antes</span>
+</div>
+</div>
+<label style="display:flex; align-items:center; gap:10px; font-size:.82rem" class="quiet">Antes<input type="range" min="0" max="100" value="{{split}}" onChange="{{onSplit}}" aria-label="Posição da divisão entre antes e depois" style="flex:1; accent-color:var(--ink)">Depois</label>
+</div>
+</sc-if>
+</sc-if>
+<sc-if value="{{lbe.isTxt}}" hint-placeholder-val="{{false}}">
+<pre style="margin:0; width:min(100%, 1000px); max-height:100%; overflow:auto; padding:14px 0; font:400 .88rem/1.7 'IBM Plex Mono', monospace; background:var(--paper); border:1px solid var(--line); border-radius:8px"><sc-for list="{{lbe.lines}}" as="ln" hint-placeholder-count="8"><span style="display:block; padding:0 16px; white-space:pre; background:{{ln.bg}}; text-decoration:{{ln.deco}}; color:{{ln.col}}; font-weight:{{ln.fw}}">{{ln.l}}</span></sc-for></pre>
+</sc-if>
+</div>
+<sc-if value="{{lbMulti}}" hint-placeholder-val="{{true}}">
+<div style="flex:none; display:flex; justify-content:center; gap:8px; padding:10px; border-top:1px solid var(--line); background:var(--paper)">
+<button class="btn sm" onClick="{{lbPrev}}"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="m15 18-6-6 6-6"></path></svg>Anterior</button>
+<button class="btn sm" onClick="{{lbNext}}">Próxima<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round"><path d="m9 18 6-6-6-6"></path></svg></button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tema": {"editor": "enum", "options": ["claro", "escuro"], "default": "claro"}, "$preview": {"width": 1280, "height": 800}}'>
+const FORCE_NARROW = false;
+const CENA = '';
+const MAIS = { i3: { s: 'aprovado' }, i5: { s: 'aprovado' }, i7: { s: 'decidido', choice: 0, note: 'Só se o aviso aparecer antes de rodar, não depois.' } };
+const SCENES = {
+  mudanca: { cur: 2, changeOpen: true, draft: 'O cabeçalho da tabela some no tema escuro. Quero a borda de baixo visível.' },
+  decidir: { cur: 6 },
+  decidido: { cur: 6, resp: { i7: MAIS.i7 } },
+  ba: { cur: 1, lb: 0, lbMode: 'desliza', split: 58 },
+  img: { cur: 0, lb: 1 },
+  log: { cur: 5 },
+  resumo: { view: 'resumo', resp: MAIS },
+  enviado: { view: 'enviado', resp: MAIS },
+  lista: { listOpen: true }
+};
+const WORD = { aprovado: 'Aprovado', mudanca: 'Mudança pedida', pulado: 'Pulado', decidido: 'Decidido', pendente: 'Espera você' };
+const KIND = { img: 'imagem', ba: 'antes × depois', log: 'log', diff: 'diff' };
+function mockOf(dark, phone) {
+  return dark
+    ? { bg: 'oklch(0.22 0 0)', bd: 'oklch(0.36 0 0)', bar: 'oklch(0.32 0 0)', fg: 'oklch(0.9 0 0)', w: phone ? '34%' : '100%' }
+    : { bg: 'oklch(0.985 0 0)', bd: 'oklch(0.86 0 0)', bar: 'oklch(0.91 0 0)', fg: 'oklch(0.3 0 0)', w: phone ? '34%' : '100%' };
+}
+const LOG = [
+  '$ backtest import cotacoes_b3_2026.csv',
+  '[19:02:11] lendo 2.418 linhas',
+  '[19:02:11] formato detectado: B3 (separador ;)',
+  '[19:02:12] linha 311: data "31/02/2026" inválida, pulada',
+  '[19:02:12] linha 1.207: data vazia, pulada',
+  '[19:02:13] 2.416 cotações gravadas (PETR4, VALE3, BOVA11, IVVB11)',
+  '[19:02:13] 0 duplicatas',
+  '[19:02:13] concluído em 1,9 s'
+].join('\n');
+const DIFF = [
+  '--- app/importer.py',
+  '+++ app/importer.py',
+  '@@ -42,7 +42,9 @@ def ler_cotacoes(f):',
+  '     cab = f.readline()',
+  '-    rows = csv.reader(f, delimiter=",")',
+  '+    sep = detectar_separador(cab)',
+  '+    rows = csv.reader(f, delimiter=sep)',
+  '     for n, row in enumerate(rows, start=2):',
+  '-        data = parse_data(row[0])',
+  '+        data = parse_data(row[0], formatos=("%d/%m/%Y", "%Y-%m-%d"))'
+].join('\n');
+const GROUPS = [
+  { id: 'B-110', name: 'B-110 Redesign', ctx: 'Telas do app de backtest com a identidade nova: cinzas sem matiz, Plex, borda de 1 px.' },
+  { id: 'B-107', name: 'B-107 Calculadoras', ctx: 'Calculadora de aporte, importação de cotações e o limite de portfólios.' },
+  { id: 'B-301', name: 'B-301 Barômetro 3×3', ctx: 'Grade que cruza tendência e volatilidade do mercado.' }
+];
+const ITEMS = [
+  { id: 'i1', g: 'B-110', t: 'v', title: 'Tela de backtest no visual novo',
+    ctx: 'Refiz a tela **Backtest** com os tokens novos. O gráfico de patrimônio ocupa a largura toda e o resumo virou 4 números no topo. Nenhuma lógica mudou.',
+    link: 'http://localhost:4310/backtest',
+    ev: [{ k: 'img', label: '1440 claro' }, { k: 'img', label: '390 escuro', dark: true }],
+    ok: ['Sem rolagem horizontal em 390 px', 'Contraste AA em todos os textos', '14 de 14 testes e2e passaram'],
+    no: ['Leitura do gráfico num celular de verdade'] },
+  { id: 'i2', g: 'B-110', t: 'v', title: 'Tabela de resultados: antes × depois',
+    ctx: 'A tabela perdeu as listras e ganhou alinhamento por casa decimal. A coluna **CAGR** foi para a 2ª posição.',
+    link: 'http://localhost:4310/backtest#resultados',
+    ev: [{ k: 'ba', label: 'Tabela · 1440 claro', a: 'Antes', b: 'Depois' }],
+    ok: ['Ordenação por coluna continua funcionando', 'Números alinhados à direita'],
+    no: ['Tabela com mais de 10 portfólios'] },
+  { id: 'i3', g: 'B-110', t: 'v', title: 'Tema escuro na página Carteiras',
+    ctx: 'Tema escuro com os mesmos papéis do claro. O âmbar de **espera você** foi ajustado para ficar legível no fundo escuro.',
+    link: 'http://localhost:4310/carteiras',
+    ev: [{ k: 'img', label: '1440 escuro', dark: true }, { k: 'img', label: '390 escuro', dark: true }],
+    ok: ['O toggle lembra a escolha entre sessões', 'Bordas visíveis no escuro'],
+    no: ['Impressão em PDF no tema escuro'] },
+  { id: 'i4', g: 'B-110', t: 'd', title: 'Nome do produto',
+    ctx: 'O app precisa de um nome curto para a aba do navegador e o cabeçalho. Escolha um ou escreva outro.',
+    opts: [{ t: 'Lastro', d: 'Curto; fala de base e histórico.', rec: true }, { t: 'Carteira Lab', d: 'Descritivo, mais longo.' }, { t: 'Retrovisor', d: 'Brinca com olhar para trás.' }] },
+  { id: 'i5', g: 'B-107', t: 'v', title: 'Calculadora de aporte mensal',
+    ctx: 'Tela nova: você informa **meta, prazo e rentabilidade**; ela devolve o aporte mensal. Os campos validam enquanto você digita.',
+    link: 'http://localhost:4310/calc/aporte',
+    ev: [{ k: 'img', label: '1440 claro' }, { k: 'img', label: '390 claro' }],
+    ok: ['Resultado bate com a planilha de referência em 12 casos', 'Campos aceitam vírgula decimal'],
+    no: ['Rentabilidade negativa'] },
+  { id: 'i6', g: 'B-107', t: 'v', title: 'Importação de cotações por CSV',
+    ctx: 'O importador aceita CSV do Yahoo e da B3. Linhas com data inválida são **puladas e listadas no log**.',
+    ev: [{ k: 'log', label: 'importacao.log', text: LOG }, { k: 'diff', label: 'app/importer.py', text: DIFF }],
+    ok: ['3 arquivos reais importados sem erro', 'Duplicatas ignoradas'],
+    no: ['Arquivos acima de 50 MB'] },
+  { id: 'i7', g: 'B-107', t: 'd', title: 'Subir o limite de portfólios por backtest de 5 para 10?',
+    ctx: 'Com 10 portfólios, um backtest de 20 anos leva **~6 s** (hoje ~3 s com 5). O gráfico fica denso acima de 7 linhas.',
+    opts: [{ t: 'Sim, subir para 10', d: 'Com aviso de lentidão acima de 7.', rec: true }, { t: 'Não, manter 5', d: '' }, { t: 'Outro', d: 'Descreva no campo abaixo.' }] },
+  { id: 'i8', g: 'B-301', t: 'v', title: 'Grade 3×3 do barômetro',
+    ctx: 'Cruza tendência (baixa, lateral, alta) com volatilidade (baixa, média, alta). A célula atual tem **palavra e borda grossa**, não só cor.',
+    link: 'http://localhost:4310/barometro',
+    ev: [{ k: 'img', label: '1440 claro' }, { k: 'img', label: '390 escuro', dark: true }],
+    ok: ['Cada célula tem rótulo em texto', 'Leitor de tela anuncia a célula atual'],
+    no: ['Dados ao vivo (usei a fixture de 20/11)'] },
+  { id: 'i9', g: 'B-301', t: 'v', title: 'Histórico do barômetro, 12 meses',
+    ctx: 'Linha do tempo com a célula de cada mês. Clicar num mês mostra os ativos que puxaram a leitura.',
+    ev: [{ k: 'img', label: '1440 claro' }],
+    ok: ['Meses sem dados aparecem como “sem leitura”'],
+    no: ['Desempenho com 10 anos de histórico'] }
+];
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      cur: 2,
+      resp: { i1: { s: 'aprovado' }, i2: { s: 'mudanca', note: 'A coluna CAGR ficou estreita em 1280 px e o valor quebra linha. Quero largura mínima de 9ch.' }, i4: { s: 'pulado' } },
+      dark: ((props && props.tema) || 'claro') === 'escuro',
+      view: 'item', changeOpen: false, draft: '', lb: null, lbMode: 'lado', split: 50,
+      savedAt: '', focused: false, listOpen: false, vw: 0
+    };
+    const sc = SCENES[CENA];
+    if (sc) { const rr = sc.resp; this.state = Object.assign({}, this.state, sc, { resp: Object.assign({}, this.state.resp, rr || {}) }); if (CENA !== 'lista' && CENA !== 'enviado' && CENA !== 'resumo') this.state.savedAt = '19:31'; }
+    if (!this.state.draft) this.state.draft = this.draftFor(this.state.cur, this.state.resp);
+    this.onKey = (e) => this.handleKey(e);
+    this.onFocus = (e) => { this._root = e.currentTarget; if (!this.state.focused) this.setState({ focused: true }); };
+    this.onBlur = (e) => { const t = e.relatedTarget; if (!t || !e.currentTarget.contains(t)) this.setState({ focused: false }); };
+  }
+  componentDidMount() { this._rs = () => this.setState({ vw: window.innerWidth }); window.addEventListener('resize', this._rs); this._rs(); }
+  componentWillUnmount() { window.removeEventListener('resize', this._rs); }
+  componentDidUpdate(pp) { if (pp && this.props.tema && this.props.tema !== pp.tema) this.setState({ dark: this.props.tema === 'escuro' }); }
+  item() { return ITEMS[this.state.cur]; }
+  stOf(it, resp) { const r = (resp || this.state.resp)[it.id]; return (r && r.s) || 'pendente'; }
+  stamp() { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return p(d.getHours()) + ':' + p(d.getMinutes()); }
+  nextPending(resp) {
+    const n = ITEMS.length, cur = this.state.cur;
+    for (let k = 1; k <= n; k++) { const j = (cur + k) % n; if (this.stOf(ITEMS[j], resp) === 'pendente') return { cur: j, view: 'item' }; }
+    return { view: 'resumo' };
+  }
+  save(patch, advance) {
+    const id = this.item().id;
+    const resp = Object.assign({}, this.state.resp);
+    resp[id] = Object.assign({}, resp[id] || {}, patch);
+    const st = { resp, savedAt: this.stamp(), changeOpen: false };
+    if (advance) { Object.assign(st, this.nextPending(resp), { lb: null }); st.draft = this.draftFor(st.cur == null ? this.state.cur : st.cur, resp); }
+    else if (patch.s === 'aprovado') st.draft = '';
+    this.setState(st);
+  }
+  draftFor(k, resp) { const r = (resp || this.state.resp)[ITEMS[k].id] || {}; return ITEMS[k].t === 'v' && r.s === 'mudanca' ? (r.note || '') : ''; }
+  focusTa() { setTimeout(() => { const r = this._root || document.querySelector('.vt'); const t = r && r.querySelector('textarea'); if (t) t.focus(); }, 30); }
+  approve() { if (this.item().t !== 'v') return this.acceptRec(); this.save({ s: 'aprovado', note: '' }, true); }
+  openChange() { this.focusTa(); }
+  acceptRec() {
+    const it = this.item(); const r = this.state.resp[it.id] || {};
+    if (typeof r.choice === 'number' || (r.note || '').trim()) return this.confirm();
+    const k = it.opts.findIndex((o) => o.rec); if (k < 0) return;
+    const resp = Object.assign({}, this.state.resp); resp[it.id] = Object.assign({}, r, { s: 'decidido', choice: k });
+    this.setState(Object.assign({ resp, savedAt: this.stamp() }, this.nextPending(resp), { draft: '' }));
+  }
+  submitChange() { const t = this.state.draft.trim(); if (t) this.save({ s: 'mudanca', note: t }, true); }
+  skip() { this.save({ s: 'pulado' }, true); }
+  pick(k) { const r = this.state.resp[this.item().id] || {}; this.save({ s: 'decidido', choice: k, note: r.note || '' }, false); }
+  confirm() { if (this.stOf(this.item()) !== 'decidido') return; this.setState(this.nextPending(this.state.resp)); }
+  setNote(v) {
+    const r = this.state.resp[this.item().id] || {};
+    const has = typeof r.choice === 'number' || v.trim();
+    this.save({ note: v, s: has ? 'decidido' : (r.s === 'pulado' ? 'pulado' : '') }, false);
+  }
+  go(k) { this.setState({ cur: k, view: 'item', changeOpen: false, draft: this.draftFor(k), lb: null, listOpen: false }); }
+  move(d) { const k = Math.min(ITEMS.length - 1, Math.max(0, this.state.cur + d)); this.go(k); }
+  lbMove(d) { const n = (this.item().ev || []).length; if (n) this.setState({ lb: (this.state.lb + d + n) % n }); }
+  handleKey(e) {
+    this._root = e.currentTarget;
+    const tg = e.target, tag = (tg.tagName || '').toLowerCase(), S = this.state, k = e.key, low = (k || '').toLowerCase();
+    if (tag === 'textarea' || (tag === 'input' && tg.type !== 'range')) {
+      if (k === 'Escape') { e.preventDefault(); tg.blur(); this._root.focus(); }
+      else if (k === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); tg.blur(); this._root.focus(); if (this.item().t === 'v') this.submitChange(); else this.acceptRec(); }
+      return;
+    }
+    if (tag === 'input') return;
+    if (S.view === 'resumo') {
+      if (k === 'Escape' || low === 'r') { e.preventDefault(); this.setState({ view: 'item' }); }
+      else if (k === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.setState({ view: 'enviado' }); }
+      return;
+    }
+    if (S.view !== 'item' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (S.lb !== null) {
+      if (k === 'Escape') this.setState({ lb: null });
+      else if (k === 'ArrowRight' || low === 'j') this.lbMove(1);
+      else if (k === 'ArrowLeft' || low === 'k') this.lbMove(-1);
+      else return;
+      e.preventDefault(); return;
+    }
+    const it = this.item();
+    if (low === 'a') this.approve();
+    else if (low === 'm') this.openChange();
+    else if (low === 'p') this.skip();
+    else if (low === 'j' || k === 'ArrowRight') this.move(1);
+    else if (low === 'k' || k === 'ArrowLeft') this.move(-1);
+    else if (low === 'e' && (it.ev || []).length) this.setState({ lb: 0 });
+    else if (low === 'r') this.setState({ view: 'resumo', lb: null, changeOpen: false });
+    else if (/^[1-9]$/.test(k) && it.t === 'd' && it.opts[+k - 1]) this.pick(+k - 1);
+    else if (k === 'Escape' && S.listOpen) this.setState({ listOpen: false });
+    else return;
+    e.preventDefault();
+  }
+  evView(e, k) {
+    const phone = /^390/.test(e.label);
+    const lines = (e.text || '').split('\n').map((l) => {
+      const add = e.k === 'diff' && l[0] === '+' && l.slice(0, 3) !== '+++';
+      const del = e.k === 'diff' && l[0] === '-' && l.slice(0, 3) !== '---';
+      return { l: l || ' ', bg: add ? 'var(--sel)' : 'transparent', deco: del ? 'line-through' : 'none', col: del ? 'var(--quiet)' : 'inherit', fw: add ? '500' : '400' };
+    });
+    return {
+      label: e.label, kind: KIND[e.k], isImg: e.k === 'img', isBa: e.k === 'ba', isTxt: e.k === 'log' || e.k === 'diff', isDiff: e.k === 'diff',
+      lines, a: e.a || '', b: e.b || '', mock: mockOf(!!e.dark, phone), mockA: mockOf(false, false), mockB: mockOf(false, false),
+      open: () => this.setState({ lb: k })
+    };
+  }
+  renderVals() {
+    const S = this.state, R = S.resp, total = ITEMS.length;
+    const narrow = FORCE_NARROW || (S.vw > 0 && S.vw < 760);
+    const flags = (s) => ({ isApr: s === 'aprovado', isMud: s === 'mudanca', isPul: s === 'pulado', isDec: s === 'decidido', isPen: s === 'pendente' });
+    const cnt = { aprovado: 0, mudanca: 0, pulado: 0, decidido: 0, pendente: 0 };
+    ITEMS.forEach((it) => { cnt[this.stOf(it)]++; });
+    const pct = (n) => (n * 100 / total).toFixed(2) + '%';
+    const CHIP = {
+      pendente: ['var(--amb-bg)', 'var(--amb-tx)', 'solid', 'var(--amb-bg)'], aprovado: ['var(--pri)', 'var(--on-pri)', 'solid', 'var(--pri)'],
+      mudanca: ['var(--paper)', 'var(--ink)', 'solid', 'var(--ink)'], pulado: ['var(--paper)', 'var(--quiet)', 'dashed', 'var(--quiet)'], decidido: ['var(--sel)', 'var(--ink)', 'solid', 'var(--line)']
+    };
+    const groups = GROUPS.map((g) => ({
+      name: g.name, code: g.id,
+      prog: (() => { const xs = ITEMS.filter((x) => x.g === g.id); const d = xs.filter((x) => this.stOf(x) !== 'pendente').length; return d + ' de ' + xs.length; })(),
+      items: ITEMS.map((it, idx) => ({ it, idx })).filter((o) => o.it.g === g.id).map(({ it, idx }) => {
+        const s = this.stOf(it), cur = idx === S.cur && S.view === 'item', ch = CHIP[s];
+        return Object.assign({
+          n: idx + 1, title: it.title, kind: it.t === 'v' ? 'Validar' : 'Decidir', current: cur ? 'step' : 'false', bg: cur ? 'var(--sel)' : 'transparent', fw: cur ? '600' : '400',
+          chipBg: ch[0], chipFg: ch[1], bs: ch[2], bd: ch[3], ring: cur ? '0 0 0 2px var(--page), 0 0 0 4px var(--ink)' : 'none',
+          label: (idx + 1) + '. ' + it.title + ': ' + WORD[s], go: () => this.go(idx)
+        }, flags(s));
+      })
+    }));
+    const it = ITEMS[S.cur], g = GROUPS.find((x) => x.id === it.g), r = R[it.id] || {}, s = this.stOf(it);
+    const ev = (it.ev || []).map((e, k) => this.evView(e, k));
+    const c = Object.assign({
+      n: S.cur + 1, title: it.title, typeLabel: it.t === 'v' ? 'Validar' : 'Decidir', isValidar: it.t === 'v', isDecidir: it.t === 'd',
+      groupName: g.name, groupCtx: g.ctx,
+      parts: it.ctx.split('**').map((t, k) => ({ t, b: k % 2 === 1, nb: k % 2 === 0 })),
+      hasLink: !!it.link, link: it.link || '', linkShort: (it.link || '').replace('http://', ''),
+      vis: ev.filter((e) => e.isImg || e.isBa), txt: ev.filter((e) => e.isTxt),
+      hasVis: ev.some((e) => e.isImg || e.isBa), hasTxt: ev.some((e) => e.isTxt), hasEv: ev.length > 0, evCount: ev.length === 1 ? '1 evidência' : ev.length + ' evidências',
+      ok: it.ok || [], no: it.no || [], hasChecks: !!(it.ok || it.no),
+      isPulNote: s === 'pulado', hasNote: s === 'mudanca' && !!r.note && !S.changeOpen, note: r.note || '', word: WORD[s],
+      options: (it.opts || []).map((o, k) => ({
+        k: k + 1, t: o.t, d: o.d || '', hasD: !!o.d, rec: !!o.rec, sel: r.choice === k, selStr: r.choice === k ? 'true' : 'false',
+        border: r.choice === k ? 'var(--ink)' : 'var(--line)', bg: r.choice === k ? 'var(--sel)' : 'var(--paper)', pick: () => this.pick(k)
+      })),
+      optN: (it.opts || []).length, noteVal: it.t === 'd' ? (r.note || '') : '', cantConfirm: s !== 'decidido'
+    }, flags(s));
+    const lbOk = S.lb !== null && S.view === 'item' && !!ev[S.lb];
+    const lbe = lbOk ? ev[S.lb] : (ev[0] || this.evView({ k: 'img', label: '' }, 0));
+    const split = Math.max(2, S.split);
+    const muds = ITEMS.map((x, k) => ({ x, k })).filter((o) => this.stOf(o.x) === 'mudanca').map((o) => ({ title: o.x.title, note: (R[o.x.id] || {}).note || '', go: () => this.go(o.k) }));
+    const decs = ITEMS.map((x, k) => ({ x, k })).filter((o) => this.stOf(o.x) === 'decidido').map((o) => {
+      const rr = R[o.x.id]; const note = (rr.note || '').trim();
+      return { title: o.x.title, answer: typeof rr.choice === 'number' ? o.x.opts[rr.choice].t : 'Resposta livre', note, hasNote: !!note, go: () => this.go(o.k) };
+    });
+    const hist = ITEMS.map((x, k) => ({ x, k })).filter((o) => this.stOf(o.x) !== 'pendente').map((o) => {
+      const rr = R[o.x.id] || {}; const st = this.stOf(o.x);
+      const sub = st === 'decidido' ? (typeof rr.choice === 'number' ? o.x.opts[rr.choice].t : 'Resposta livre') : st === 'mudanca' ? (rr.note || '') : st === 'pulado' ? 'Volta na próxima sessão' : '';
+      return Object.assign({ n: o.k + 1, title: o.x.title, sub, hasSub: !!sub, bg: o.k === S.cur && S.view === 'item' ? 'var(--sel)' : 'transparent', go: () => this.go(o.k) }, flags(st));
+    });
+    const recIdx = (it.opts || []).findIndex((o) => o.rec);
+    const hasChoice = typeof r.choice === 'number';
+    const firstPen = ITEMS.findIndex((x) => this.stOf(x) === 'pendente');
+    return {
+      rootClass: 'vt' + (S.dark ? ' dark' : '') + (narrow ? ' narrow' : ''),
+      onKey: this.onKey, onFocus: this.onFocus, onBlur: this.onBlur,
+      dark: S.dark, light: !S.dark, themeLabel: S.dark ? 'Claro' : 'Escuro',
+      toggleTheme: () => this.setState({ dark: !S.dark }),
+      savedShow: !!S.savedAt, savedAt: S.savedAt,
+      kbdState: S.focused ? 'Teclado ativo' : 'Clique na tela para usar o teclado',
+      total, doneCount: total - cnt.pendente, nApr: cnt.aprovado, nMud: cnt.mudanca, nPul: cnt.pulado, nDec: cnt.decidido, nPen: cnt.pendente,
+      pApr: pct(cnt.aprovado), pDec: pct(cnt.decidido), pMud: pct(cnt.mudanca), pPul: pct(cnt.pulado),
+      groups, c, isItem: S.view === 'item', isResumo: S.view === 'resumo', isSent: S.view === 'enviado',
+      approve: () => this.approve(), openChange: () => this.openChange(), skip: () => this.skip(), confirm: () => this.confirm(),
+      prev: () => this.move(-1), next: () => this.move(1),
+      changeOpen: S.changeOpen && it.t === 'v', draft: S.draft, onDraft: (e) => this.setState({ draft: e.target.value }),
+      submitChange: () => this.submitChange(), cancelChange: () => this.setState({ changeOpen: false, draft: '' }),
+      onNote: (e) => this.setNote(e.target.value),
+      lbOpen: lbOk, lbe, lbPos: lbOk ? (S.lb + 1) + ' de ' + ev.length : '', lbMulti: ev.length > 1,
+      lbClose: () => this.setState({ lb: null }), lbPrev: () => this.lbMove(-1), lbNext: () => this.lbMove(1),
+      lbLado: S.lbMode === 'lado', lbDesliza: S.lbMode === 'desliza',
+      lbLadoBg: S.lbMode === 'lado' ? 'var(--sel)' : 'transparent', lbDeslizaBg: S.lbMode === 'desliza' ? 'var(--sel)' : 'transparent',
+      setLado: () => this.setState({ lbMode: 'lado' }), setDesliza: () => this.setState({ lbMode: 'desliza' }),
+      split: S.split, splitPct: split + '%', splitInv: (10000 / split).toFixed(2) + '%', onSplit: (e) => this.setState({ split: +e.target.value }),
+      listOpenN: S.listOpen && narrow, listOpenStr: S.listOpen ? 'true' : 'false', toggleList: () => this.setState({ listOpen: !S.listOpen }), closeList: () => this.setState({ listOpen: false }),
+      openSummary: () => this.setState({ view: S.view === 'resumo' ? 'item' : 'resumo', lb: null, changeOpen: false }),
+      backToItems: () => this.setState({ view: 'item' }), send: () => this.setState({ view: 'enviado' }),
+      restart: () => this.setState({ view: 'item' }),
+      muds, hasMuds: muds.length > 0, decs, hasDecs: decs.length > 0, hasPen: cnt.pendente > 0,
+      penMsg: cnt.pendente === 1 ? '1 item ainda espera você.' : cnt.pendente + ' itens ainda esperam você.',
+      hist, hasHist: hist.length > 0, noHist: hist.length === 0,
+      cantSubmit: !S.draft.trim(), acceptRec: () => this.acceptRec(),
+      decLabel: hasChoice || (r.note || '').trim() ? 'Confirmar' : 'Aceitar a recomendada',
+      choiceText: hasChoice ? it.opts[r.choice].t : ((r.note || '').trim() ? 'Resposta livre' : 'Nenhuma ainda'),
+      recText: recIdx >= 0 ? (recIdx + 1) + '. ' + it.opts[recIdx].t : '',
+      goFirstPen: () => { if (firstPen >= 0) this.go(firstPen); }
+    };
+  }
+}
+</script>
+</body>
+</html>
