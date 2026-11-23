@@ -1,0 +1,87 @@
+/* Tokens do valida/DESIGN.md (os mesmos do orq web). Cor com matiz só no âmbar de "espera você". */
+:root {
+  --ink: oklch(0.145 0 0);
+  --paper: oklch(1 0 0);
+  --page: oklch(0.985 0 0);
+  --mist: oklch(0.97 0 0);
+  --sel: oklch(0.935 0 0);
+  --line: oklch(0.922 0 0);
+  --quiet: oklch(0.556 0 0);
+  --pri: oklch(0.205 0 0);
+  --on-pri: oklch(0.985 0 0);
+  --amb-bg: oklch(0.965 0.06 88);
+  --amb-tx: oklch(0.34 0.07 70);
+  --stripe: oklch(0.78 0 0);
+  --r-ctl: 4px;
+  --r-base: 6px;
+  --r-card: 8px;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --ink: oklch(0.985 0 0);
+  --paper: oklch(0.205 0 0);
+  --page: oklch(0.145 0 0);
+  --mist: oklch(0.25 0 0);
+  --sel: oklch(0.3 0 0);
+  --line: oklch(0.3 0 0);
+  --quiet: oklch(0.708 0 0);
+  --pri: oklch(0.922 0 0);
+  --on-pri: oklch(0.205 0 0);
+  --amb-bg: oklch(0.34 0.06 75);
+  --amb-tx: oklch(0.93 0.08 88);
+  --stripe: oklch(0.5 0 0);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  font: 400 1rem/1.65 var(--sans);
+  background: var(--page);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+#app { height: 100%; }
+button, input, textarea { font: inherit; color: inherit; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+::selection { background: var(--pri); color: var(--on-pri); }
+a { color: inherit; }
+code { font: 400 0.88em var(--mono); background: var(--mist); padding: 1px 4px; border-radius: var(--r-ctl); }
+.quiet { color: var(--quiet); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.btn {
+  height: 36px; padding: 0 14px; border-radius: var(--r-base); border: 1px solid var(--line);
+  background: var(--paper); color: var(--ink); font: 500 0.9rem/1 var(--sans);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  cursor: pointer; white-space: nowrap; text-decoration: none;
+}
+.btn:hover { background: var(--mist); }
+.btn.pri { background: var(--pri); color: var(--on-pri); border-color: var(--pri); }
+.btn.pri:hover { opacity: 0.88; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover { background: var(--mist); }
+.btn.sm { height: 28px; padding: 0 10px; font-size: 0.82rem; border-radius: var(--r-ctl); gap: 6px; }
+.btn.lg { height: 40px; }
+kbd {
+  font: 500 0.7rem/1 var(--mono); padding: 3px 5px; border-radius: var(--r-ctl);
+  border: 1px solid var(--line); color: var(--quiet); background: var(--page);
+}
+.btn.pri kbd { border-color: transparent; background: transparent; color: inherit; opacity: 0.7; }
+textarea {
+  font: 400 0.95rem/1.55 var(--sans); color: var(--ink); background: var(--paper);
+  border: 1px solid var(--line); border-radius: var(--r-base); padding: 10px 12px; width: 100%; resize: vertical;
+}
+.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.md p { margin: 0 0 0.6em; }
+.md p:last-child { margin-bottom: 0; }
+.md ul, .md ol { margin: 0 0 0.6em; padding-left: 1.3em; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

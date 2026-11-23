@@ -306,7 +306,8 @@ class Respostas:
         if estado == "decidido" and opcao is None and not texto.strip():
             raise ValueError("opcao: escolha uma opção ou escreva um texto")
         em = _agora()
-        self.doc["respostas"][item_id] = {"estado": estado, "texto": texto, "opcao": opcao, "em": em}
+        self.doc["respostas"][item_id] = {"estado": estado, "texto": texto, "opcao": opcao, "em": em,
+                                          "rodada": self.doc["rodada"]}
         self._escrever()
         return em
 

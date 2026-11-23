@@ -223,6 +223,7 @@ class TestRespostas(Base):
         self.assertEqual(doc["rodada"], 2)
         self.assertIsNone(doc["enviado_em"])
         self.assertEqual(set(doc["respostas"]), {"b110-01", "b110-02"})
+        self.assertEqual(doc["respostas"]["b110-02"]["rodada"], 1)
 
     def test_ids_sumidos_sao_mantidos(self):
         r = self.abrir()

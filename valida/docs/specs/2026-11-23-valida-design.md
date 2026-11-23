@@ -61,11 +61,13 @@ arquivos existentes, recomendada única, limites de tamanho.
 
 ```json
 { "versao": 1, "rodada": 1, "enviado_em": null,
-  "respostas": { "<item id>": { "estado": "aprovado", "texto": "", "opcao": null, "em": "2026-11-23T21:04:00-03:00" } } }
+  "respostas": { "<item id>": { "estado": "aprovado", "texto": "", "opcao": null, "em": "2026-11-23T21:04:00-03:00", "rodada": 1 } } }
 ```
 
 - `estado`: `aprovado` \| `mudanca` (exige `texto`) \| `pulado` \| `decidido` (exige `opcao` ou `texto`; só em `decidir`).
   `aprovado` e `mudanca` só em `validar`. Em `decidir`, "Aceitar a recomendada" grava `decidido` com a `opcao` dela.
+- `rodada` em cada resposta é a rodada em que ela foi dada; um `pulado` de rodada anterior volta como pendente
+  (recarregar a página na mesma rodada não o traz de volta).
 - Item sem chave = faltando. Abrir a sessão de novo soma 1 a `rodada` e zera `enviado_em`; `pulado` continua
   gravado, mas a GUI o trata como pendente (volta na fila, com o aviso "pulado na rodada anterior").
 - Respostas de ids que sumiram do `valida.json` são mantidas no arquivo e ignoradas na tela.
