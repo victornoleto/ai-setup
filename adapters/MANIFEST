@@ -58,6 +58,7 @@ link	../skills/impeccable	.agents/skills/impeccable
 link	../skills/impeccable	.kiro/skills/impeccable
 skill	../skills/entrega
 skill	../skills/revisao
+skill	../skills/valida
 skill	../skills/handoff
 skill	../skills/orq-setup
 skill	../skills/writing-for-agents
