@@ -11,7 +11,7 @@
 {#if falhou}
   <span class="falta"><Icon name="alerta" size={15} />Arquivo não encontrado</span>
 {:else}
-  <img {src} {alt} loading="lazy" onerror={() => (falhou = true)} />
+  <img {src} {alt} onerror={() => (falhou = true)} />
 {/if}
 
 <style>

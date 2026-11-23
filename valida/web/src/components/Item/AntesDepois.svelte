@@ -15,6 +15,7 @@
       <img src={antes} alt="{legenda} — antes" />
       <img src={depois} alt="{legenda} — depois" style:clip-path="inset(0 0 0 {corte}%)" />
       <span class="divisor" style:left="{corte}%" aria-hidden="true"></span>
+      <span class="marca esq" aria-hidden="true">Antes</span><span class="marca dir" aria-hidden="true">Depois</span>
     </div>
     <label class="quiet controle">Antes
       <input type="range" min="0" max="100" bind:value={corte} aria-label="Deslizar entre antes e depois" />
@@ -31,5 +32,8 @@
   .camadas img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .divisor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
   .controle { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; justify-content: center; }
-  input { width: min(360px, 60vw); }
+  input { width: min(360px, 60vw); accent-color: var(--ink); }
+  .marca { position: absolute; top: 8px; font-size: 0.74rem; font-weight: 500; padding: 2px 8px; border-radius: var(--r-ctl); background: var(--paper); border: 1px solid var(--line); }
+  .marca.esq { left: 8px; }
+  .marca.dir { right: 8px; }
 </style>

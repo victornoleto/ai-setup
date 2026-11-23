@@ -5,6 +5,9 @@
   import BarraNavegacao from "./components/Item/BarraNavegacao.svelte";
   import PainelResposta from "./components/Resposta/PainelResposta.svelte";
   import Icon from "./components/Icon.svelte";
+  import Lightbox from "./components/Lightbox.svelte";
+  import Resumo from "./components/Resumo.svelte";
+  import Enviado from "./components/Enviado.svelte";
   import { api } from "./lib/api";
   import { criarEstado } from "./lib/estado.svelte";
   import { criarAcoes } from "./lib/acoes";
@@ -23,6 +26,12 @@
   let lightbox = $state<number | null>(null);
 
   const ehCampo = (el: Element | null) => !!el?.matches?.("textarea, input:not([type=range]), [contenteditable=true]");
+
+  // Trocar de item tira o foco do campo: senão a próxima tecla (P, J…) vira texto no item seguinte.
+  $effect(() => {
+    estado.atualId;
+    if (ehCampo(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  });
 
   function focarCampo() {
     const campo = [...document.querySelectorAll<HTMLElement>("[data-campo]")].find((el) => el.offsetParent !== null);
@@ -49,6 +58,12 @@
       if (estado.tela === "resumo") estado.enviar();
       else if (estado.atual?.tipo === "validar") acoes.pedirMudanca();
       else acoes.decidir();
+      return;
+    }
+    if (lightbox !== null) {
+      const total = estado.atual?.evidencias?.length ?? 0;
+      if (acao === "proximo") lightbox = Math.min(lightbox + 1, total - 1);
+      if (acao === "anterior") lightbox = Math.max(lightbox - 1, 0);
       return;
     }
     if (typeof acao === "object") return acoes.escolher(acao.opcao);
@@ -78,6 +93,8 @@
     <p class="quiet centro">Carregando…</p>
   {:else if estado.tela === "falhou"}
     <p class="centro" role="alert">Não carregou a sessão: {estado.erro}</p>
+  {:else if estado.tela === "enviado"}
+    <Enviado respostas={Object.keys(estado.respostas).length} />
   {:else}
     <TopBar {estado} {estreito} />
     <div class="paineis">
@@ -87,13 +104,15 @@
       <main class="centro-painel">
         {#if estreito}
           <div class="barra-estreita">
-            <button class="btn sm" aria-expanded={listaAberta} onclick={() => (listaAberta = !listaAberta)}>
+            <button class="btn sm" aria-expanded={listaAberta} onclick={() => (listaAberta = !listaAberta)} disabled={estado.tela !== "itens"}>
               <Icon name="menu" size={15} />Item {estado.indice(estado.atualId) + 1} de {estado.itens.length}</button>
             <span class="esp"></span>
             <span class="quiet peq">{estado.progresso.respondidos}/{estado.progresso.total}</span>
           </div>
         {/if}
-        {#if estado.tela === "itens" && estado.atual}
+        {#if estado.tela === "resumo"}
+          <Resumo {estado} />
+        {:else if estado.tela === "itens" && estado.atual}
           {#key estado.atual.id}
             <ItemView {estado} {acoes} item={estado.atual} {estreito} onabrir={abrirEvidencia} />
           {/key}
@@ -106,6 +125,9 @@
       </main>
       {#if !estreito && estado.tela === "itens" && estado.atual}
         <PainelResposta {estado} {acoes} item={estado.atual} variante="lateral" />
+      {/if}
+      {#if lightbox !== null && estado.atual?.evidencias?.length}
+        <Lightbox evidencias={estado.atual.evidencias} indice={lightbox} onmudar={(i) => (lightbox = i)} onfechar={() => (lightbox = null)} />
       {/if}
       {#if estreito && listaAberta}
         <div class="lista-sobre">

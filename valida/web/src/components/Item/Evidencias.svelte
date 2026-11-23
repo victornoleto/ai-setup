@@ -5,7 +5,7 @@
   import BlocoTexto from "./BlocoTexto.svelte";
   import type { Evidencia } from "../../lib/tipos";
 
-  let { evidencias, onabrir }: { evidencias: Evidencia[]; onabrir: (i: number) => void } = $props();
+  let { evidencias, onabrir, estreito = false }: { evidencias: Evidencia[]; onabrir: (i: number) => void; estreito?: boolean } = $props();
   const visuais = $derived(evidencias.map((ev, i) => ({ ev, i })).filter(({ ev }) => ev.tipo !== "log" && ev.tipo !== "diff"));
   const textos = $derived(evidencias.map((ev, i) => ({ ev, i })).filter(({ ev }) => ev.tipo === "log" || ev.tipo === "diff"));
   const TIPO = { imagem: "imagem", antes_depois: "antes × depois", video: "vídeo", log: "log", diff: "diff" };
@@ -15,7 +15,7 @@
 <section class="evs">
   <div class="cab">
     <h2>Evidências <span class="quiet">· {evidencias.length}</span></h2>
-    <span class="quiet dica"><kbd>E</kbd> ampliar</span>
+    {#if !estreito}<span class="quiet dica"><kbd>E</kbd> ampliar</span>{/if}
   </div>
   {#if visuais.length}
     <div class="grade">

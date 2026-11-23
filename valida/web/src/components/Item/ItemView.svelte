@@ -45,7 +45,7 @@
       {/if}
     {/if}
     {#if item.evidencias?.length}
-      <Evidencias evidencias={item.evidencias} {onabrir} />
+      <Evidencias evidencias={item.evidencias} {onabrir} {estreito} />
     {/if}
     <Agente conferido={item.agente?.conferido} naoVerificado={item.agente?.nao_verificado} />
   </article>
