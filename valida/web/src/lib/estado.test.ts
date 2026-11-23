@@ -124,6 +124,18 @@ describe("estado", () => {
     expect(e.atualId).toBe("c");
   });
 
+  it("segunda resposta antes da primeira confirmar é ignorada", async () => {
+    const a = api(sessao());
+    const e = criarEstado(a);
+    await e.carregar();
+    const p1 = e.responder("a", { estado: "aprovado" });
+    const p2 = e.responder("a", { estado: "aprovado" });
+    expect(await p2).toBe(false);
+    await p1;
+    expect(a.gravar).toHaveBeenCalledTimes(1);
+    expect(e.atualId).toBe("b");
+  });
+
   it("enviar chama a api e muda a tela", async () => {
     const a = api(sessao());
     const e = criarEstado(a);

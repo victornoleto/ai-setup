@@ -22,7 +22,9 @@ export function criarEstado(api: Api) {
   let erro = $state<string | null>(null);
   let tela = $state<Tela>("carregando");
   let enviando = $state(false);
+  let salvando = $state(false);
   const rascunhos = $state<Record<string, string>>({});
+  const escolhas = $state<Record<string, string>>({});
 
   const progresso = $derived.by<Progresso>(() => {
     const porEstado: Record<EstadoResposta, number> = { aprovado: 0, mudanca: 0, pulado: 0, decidido: 0 };
@@ -37,6 +39,11 @@ export function criarEstado(api: Api) {
   function puladoAntes(id: string): boolean {
     const r = respostas[id];
     return r?.estado === "pulado" && (r.rodada ?? 0) < rodada;
+  }
+
+  function estadoDe(id: string): EstadoResposta | "espera" {
+    const r = respostas[id];
+    return !r || puladoAntes(id) ? "espera" : r.estado;
   }
 
   function pendentes(): string[] {
@@ -72,10 +79,13 @@ export function criarEstado(api: Api) {
     get erro() { return erro; },
     get tela() { return tela; },
     get enviando() { return enviando; },
+    get salvando() { return salvando; },
     get progresso() { return progresso; },
     rascunhos,
+    escolhas,
     pendentes,
     puladoAntes,
+    estadoDe,
     indice,
 
     async carregar(): Promise<void> {
@@ -102,6 +112,9 @@ export function criarEstado(api: Api) {
     },
 
     async responder(id: string, corpo: CorpoResposta): Promise<boolean> {
+      // Uma gravação por vez: a tecla repetida antes do servidor confirmar não responde o mesmo item de novo.
+      if (salvando) return false;
+      salvando = true;
       try {
         const { em } = await api.gravar(id, corpo);
         respostas[id] = { estado: corpo.estado, texto: corpo.texto ?? "", opcao: corpo.opcao ?? null, em, rodada };
@@ -110,6 +123,7 @@ export function criarEstado(api: Api) {
         salvoEm = em;
         erro = null;
         delete rascunhos[id];
+        delete escolhas[id];
         atualId = id;
         irAoProximoPendente();
         return true;
@@ -117,6 +131,8 @@ export function criarEstado(api: Api) {
         naoSalvo = new Set(naoSalvo).add(id);
         erro = `Não salvou: ${mensagem(e)}`;
         return false;
+      } finally {
+        salvando = false;
       }
     },
 
