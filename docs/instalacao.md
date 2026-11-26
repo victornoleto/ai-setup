@@ -31,7 +31,7 @@ repositório o ignora. Primeira vez, sem repositório pessoal ainda: crie um seg
 ## 3. Escrever o GLOBAL.md
 
 `~/.ai-setup/sync/memory/GLOBAL.md`: quem você é e como trabalha, carregado em todo turno de toda ferramenta.
-Curto (o `doctor.sh` avisa acima de 4 KB). O que pôr e o que deixar de fora:
+Curto (o `doctor.sh` avisa acima de 6 KB). O que pôr e o que deixar de fora:
 [instrucoes.md](instrucoes.md#o-que-escrever-no-globalmd).
 
 ## 4. Rodar o install.sh

@@ -48,7 +48,7 @@ A ligação com o ai-memory (hooks, MCP, bloco `<!-- ai-memory:start -->`) é gr
 ## O que escrever no GLOBAL.md
 
 Ele carrega em **todo turno de toda sessão de toda ferramenta**, então cada linha paga aluguel (o `doctor.sh`
-avisa acima de 4 KB). Uma divisão que funciona:
+avisa acima de 6 KB). Uma divisão que funciona:
 
 1. **Como trabalhar com você.** Necessidades de leitura e de formato de resposta. Exemplo: verificação que
    nunca depende de cor, regras de saída para TDAH (versão compacta do

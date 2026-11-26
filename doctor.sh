@@ -240,7 +240,7 @@ grep -rqs '\.orca' "$HOME/.claude/settings.json" "$HOME/.codex/hooks.json" "$HOM
 	&& bad "hook do Orca voltou" || ok "sem hooks do Orca"
 
 g=$(wc -c < "$SETUP/sync/memory/GLOBAL.md")
-[ "$g" -le 4000 ] && ok "GLOBAL.md com $g bytes" || note "GLOBAL.md com $g bytes (> 4000): carrega em todo turno, enxugue"
+[ "$g" -le 6000 ] && ok "GLOBAL.md com $g bytes" || note "GLOBAL.md com $g bytes (> 6000): carrega em todo turno, enxugue"
 
 # Tamanho das respostas finais do Claude nos últimos 14 dias (meta: mediana <= 80 palavras).
 v=$("$SETUP/bin/verbosidade" 2>/dev/null) && note "verbosidade: $v"
