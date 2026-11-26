@@ -56,7 +56,7 @@ O único plugin ligado no Claude é o `commit-commands`. O `doctor.sh` acusa se 
 | Plugin | No lugar |
 |---|---|
 | superpowers | as seis skills copiadas, roteadas pelo `GLOBAL.md` em ~300 B (o plugin injetava ~3 KB em toda sessão) |
-| frontend-design | `impeccable` |
+| frontend-design | `impeccable`. Reavaliado em 2026-11: as duas disparam no mesmo gatilho, e só a `impeccable` tem PRODUCT.md/DESIGN.md, `critique` e `document`. Os seis tiques visuais que só ele lista vão no DESIGN.md de cada projeto |
 | code-review | `/code-review`, nativo do Claude Code |
 | code-simplifier | `/simplify`, nativo do Claude Code |
 | claude-md-management | regra no `GLOBAL.md`, fato no ai-memory |
@@ -100,6 +100,10 @@ com `/impeccable hooks on`.
 | O quê | Por que não, e quando reabrir |
 |---|---|
 | [AG-UI](https://github.com/ag-ui-protocol/ag-ui) (protocolo de eventos agente → app, 1.0, avaliado em 2026-11) | é protocolo com SDK, não ferramenta de setup. O orq web já faz o mesmo papel com `stream-json` → SSE, e a integração só cobre Claude (`claude-agent-sdk`) e Antigravity, ficando de fora Codex, OpenCode e Kiro. Reabrir quando surgir um segundo cliente para os mesmos agentes (mobile, Slack, CopilotKit): aí trocar o formato próprio do orq pelo AG-UI se paga |
+| [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) `web-design-guidelines` (avaliado em 2026-11) | audita UI contra regras que baixa de uma URL a cada uso (instrução remota); o `impeccable audit` e o ESLint de acessibilidade já cobrem. As demais skills do pacote são de React. Reabrir se um projeto React entrar |
+| [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (avaliado em 2026-11) | gera um `design-system/MASTER.md` próprio, que concorre com o DESIGN.md da `impeccable`. Reabrir se faltar repertório de paleta ou par tipográfico |
+| [Bencium UX Designer](https://github.com/bencium/bencium-claude-code-design-skill) (avaliado em 2026-11) | sem licença declarada e mesma função da `impeccable` |
+| [AccessLint](https://github.com/accesslint/claude-marketplace) (avaliado em 2026-11) | plugin + MCP só do Claude. A ideia fica: contraste AA calculado e "cor nunca sozinha" (WCAG 1.4.1) viram teste de token em cada projeto. Reabrir se sair como skill sem MCP |
 
 ## Manter atualizado
 
