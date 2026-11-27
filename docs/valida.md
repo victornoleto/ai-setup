@@ -51,6 +51,10 @@ JSON Schema para quem gera: [`valida/schema/sessao.v1.json`](../valida/schema/se
 `Ctrl+Enter` pede a mudança (no campo) ou envia (no resumo). Dentro de um campo de texto, só `Esc` e `Ctrl+Enter`
 valem; o rodapé diz "Teclado ativo" ou "Teclado pausado".
 
+A evidência ampliada abre numa galeria (Fancybox) que cobre a lista e o centro e deixa o painel "Sua resposta"
+à vista e editável: com ela aberta, `←`/`→` trocam a evidência, `M` vai ao campo, `A`/`P`/`Ctrl+Enter` respondem
+(e fecham a galeria). `Esc` no campo só tira o foco; fora dele, fecha a galeria.
+
 ## Segurança
 
 Só `127.0.0.1`. `Host` precisa ser `127.0.0.1:<porta>` ou `localhost:<porta>`; escrita (`PUT`, `DELETE`, `POST`)
@@ -66,7 +70,7 @@ cd valida/web && npm install
 npm test            # vitest: estado e teclado
 npm run check       # svelte-check
 npm run build       # gera dist/ (versionado) e dist/src.hash; o doctor acusa dist velho
-npx playwright test # e2e: teclado, lightbox, resumo, envio e 390 px (sobe o valida numa cópia da fixture)
+npx playwright test # e2e: teclado, galeria, resumo, envio e 390 px (sobe o valida numa cópia da fixture)
 ```
 
 `npm run dev` usa o Vite com proxy para um `valida <pasta> --no-open --port 49400` já rodando

@@ -11,48 +11,76 @@ async function abrir(page: Page, url: string) {
   await expect(cabecalho(page)).toContainText("Item 1 de 9");
 }
 
-test("E abre lightbox, → troca, Esc fecha e o foco volta", async ({ page, valida }) => {
+const galeria = (page: Page) => page.locator(".palco-galeria .fancybox__container");
+const contador = (page: Page) => galeria(page).locator(".f-counter");
+
+test("E abre a galeria, → troca, Esc fecha", async ({ page, valida }) => {
   await abrir(page, valida.url);
   await page.keyboard.press("e");
-  const dlg = page.getByRole("dialog", { name: /Evidência 1 de 2/ });
-  await expect(dlg).toBeVisible();
-  await expect(dlg.getByRole("img", { name: "1440, claro" })).toBeVisible();
+  await expect(galeria(page)).toBeVisible();
+  await expect(contador(page)).toHaveText(/1\s*\/\s*2/);
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("dialog", { name: /Evidência 2 de 2/ })).toBeVisible();
-  await expect(page.getByRole("dialog").getByRole("img", { name: "390, escuro" })).toBeVisible();
-  await page.keyboard.press("a");
-  await expect(linha(page, 1)).toContainText("Espera");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(contador(page)).toHaveText(/2\s*\/\s*2/);
   await expect(cabecalho(page)).toContainText("Item 1 de 9");
+  await page.keyboard.press("Escape");
+  await expect(galeria(page)).toHaveCount(0);
 });
 
-test("clicar na miniatura abre o lightbox e o foco volta ao botão", async ({ page, valida }) => {
+test("com a galeria aberta o painel de resposta segue visível e editável", async ({ page, valida }) => {
   await abrir(page, valida.url);
-  const botao = page.getByRole("button", { name: "Ampliar evidência: 390, escuro" });
-  await botao.click();
-  await expect(page.getByRole("dialog", { name: /Evidência 2 de 2/ })).toBeVisible();
-  await page.getByRole("button", { name: "Fechar (Esc)" }).click();
-  await expect(botao).toBeFocused();
+  await page.getByRole("button", { name: "Ampliar evidência: 390, escuro" }).click();
+  await expect(contador(page)).toHaveText(/2\s*\/\s*2/);
+  const painel = page.getByRole("complementary", { name: "Sua resposta" });
+  await expect(painel).toBeVisible();
+  await page.keyboard.press("m");
+  await page.keyboard.type("jk ← nada disso navega");
+  await expect(contador(page)).toHaveText(/2\s*\/\s*2/);
+  await page.keyboard.press("Escape");
+  await expect(galeria(page)).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(contador(page)).toHaveText(/1\s*\/\s*2/);
+  await page.keyboard.press("m");
+  await page.keyboard.press("Control+Enter");
+  await expect(cabecalho(page)).toContainText("Item 2 de 9");
+  await expect(galeria(page)).toHaveCount(0);
+  await expect(linha(page, 1)).toContainText("Mudança");
 });
 
-test("antes e depois alterna Lado a lado e Deslizante", async ({ page, valida }) => {
+test("clicar na própria imagem abre a galeria", async ({ page, valida }) => {
+  await abrir(page, valida.url);
+  await page.getByRole("img", { name: "390, escuro" }).click();
+  await expect(contador(page)).toHaveText(/2\s*\/\s*2/);
+});
+
+test("A com a galeria aberta aprova e a fecha", async ({ page, valida }) => {
+  await abrir(page, valida.url);
+  await page.keyboard.press("e");
+  await expect(galeria(page)).toBeVisible();
+  await page.keyboard.press("a");
+  await expect(cabecalho(page)).toContainText("Item 2 de 9");
+  await expect(galeria(page)).toHaveCount(0);
+  await expect(linha(page, 1)).toContainText("Aprovado");
+});
+
+test("antes e depois alterna Lado a lado e Deslizante na galeria", async ({ page, valida }) => {
   await abrir(page, valida.url);
   await page.keyboard.press("j");
   await page.keyboard.press("e");
-  const dlg = page.getByRole("dialog");
-  await expect(dlg.getByRole("img", { name: "cabeçalho — antes" })).toBeVisible();
-  await dlg.getByRole("radio", { name: "Deslizante" }).click();
-  await expect(dlg.getByRole("slider", { name: "Deslizar entre antes e depois" })).toBeVisible();
-  await dlg.getByRole("radio", { name: "Lado a lado" }).click();
-  await expect(dlg.getByRole("slider")).toHaveCount(0);
+  const g = galeria(page);
+  await expect(g.getByRole("img", { name: "cabeçalho — antes" })).toBeVisible();
+  await g.getByRole("radio", { name: "Deslizante" }).click();
+  await expect(g.getByRole("slider", { name: "Deslizar entre antes e depois" })).toBeVisible();
+  await g.getByRole("radio", { name: "Lado a lado" }).click();
+  await expect(g.getByRole("slider")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(g).toHaveCount(0);
 });
 
-test("log abre inteiro no lightbox", async ({ page, valida }) => {
+test("log abre inteiro na galeria", async ({ page, valida }) => {
   await abrir(page, valida.url);
   await linha(page, 3).click();
   await page.keyboard.press("e");
-  await expect(page.getByRole("dialog")).toContainText("ENGINE 301 passed");
+  await expect(galeria(page)).toContainText("ENGINE 301 passed");
 });
 
 test("R abre resumo com contagens e avisa itens que esperam", async ({ page, valida }) => {

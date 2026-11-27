@@ -21,7 +21,9 @@
     <div class="grade">
       {#each visuais as { ev, i } (i)}
         <div class="cartao">
-          <span class="area">
+          <!-- Clique na imagem amplia (mouse); pelo teclado, o botão do rodapé faz o mesmo. Vídeo fica com os controles. -->
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <span class="area" class:ampliavel={ev.tipo !== "video"} onclick={() => ev.tipo !== "video" && onabrir(i)}>
             {#if ev.tipo === "imagem"}
               <Miniatura src="/{ev.arquivo}" alt={legenda(ev, i)} />
             {:else if ev.tipo === "antes_depois"}
@@ -55,20 +57,22 @@
 <style>
   .evs { display: flex; flex-direction: column; gap: 10px; }
   .cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  h2 { margin: 0; font-size: 0.95rem; font-weight: 600; }
+  h2 { margin: 0; font-size: 0.875rem; font-weight: 600; }
   h2 .quiet { font-weight: 400; font-size: 0.82rem; }
   .dica { font-size: 0.78rem; }
   .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
-  .cartao { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--paper); overflow: hidden; }
+  .cartao { display: flex; flex-direction: column; border-radius: var(--r-card); background: var(--paper); overflow: hidden; box-shadow: var(--card-shadow); transition: box-shadow 160ms ease; }
+  .cartao:hover { box-shadow: var(--float-shadow); }
+  .area.ampliavel { cursor: zoom-in; }
   .area { display: flex; justify-content: center; align-items: center; aspect-ratio: 16 / 10; padding: 10px; background: var(--mist); }
   video { max-width: 100%; max-height: 100%; }
   .rodape {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; font-size: 0.82rem;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; font-size: 0.8125rem;
     line-height: 1.3; width: 100%; border: 0; border-top: 1px solid var(--line); background: var(--paper); cursor: pointer; text-align: left;
   }
   .rodape:hover { background: var(--mist); }
   .tipo { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-  .texto { border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; background: var(--paper); }
+  .texto { border-radius: var(--r-card); overflow: hidden; background: var(--paper); box-shadow: var(--card-shadow); }
   .tcab { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); font-size: 0.82rem; }
   .mono { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

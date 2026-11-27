@@ -37,9 +37,9 @@
     height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px;
     border-bottom: 1px solid var(--line); background: var(--paper); min-width: 0;
   }
-  .marca { font-weight: 600; letter-spacing: -0.02em; font-size: 1.05rem; }
-  .caminho { font: 400 0.78rem var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .marca { font-weight: 600; letter-spacing: -0.01em; font-size: 0.9375rem; }
+  .caminho { font: 400 0.75rem var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .esp { flex: 1; }
-  .salvo, .erro { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; white-space: nowrap; }
+  .salvo, .erro { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; white-space: nowrap; }
   .erro { color: var(--ink); font-weight: 500; white-space: normal; }
 </style>

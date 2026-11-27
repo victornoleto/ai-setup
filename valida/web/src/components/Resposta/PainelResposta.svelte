@@ -39,7 +39,7 @@
 <style>
   .lateral { width: 340px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--paper); }
   .cab { flex: none; height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--line); }
-  .forte { font-weight: 600; font-size: 0.9rem; }
+  .forte { font-weight: 600; font-size: 0.8125rem; }
   .corpo { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
   .acoes { padding: 14px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); }
   .cheio { width: 100%; }

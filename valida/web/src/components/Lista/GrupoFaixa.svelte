@@ -6,9 +6,8 @@
 
 <style>
   .faixa {
-    display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 12px;
-    background: var(--mist); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
-    font-size: 0.8rem; line-height: 1.4;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 16px 16px 4px;
+    font-size: 0.75rem; line-height: 1.4; font-variant-numeric: tabular-nums;
   }
   .nome { font-weight: 600; }
 </style>

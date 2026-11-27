@@ -19,13 +19,14 @@ async function abrir(page: Page, url: string) {
   await expect(cabecalho(page)).toContainText("Item 1 de 9");
 }
 
-test("sem rolagem horizontal em itens, resumo e lightbox", async ({ page, valida }) => {
+test("sem rolagem horizontal em itens, resumo e galeria", async ({ page, valida }) => {
   await abrir(page, valida.url);
   await semRolagemHorizontal(page);
   await page.getByRole("button", { name: /Ampliar evidência/ }).first().click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator(".palco-galeria .fancybox__container")).toBeVisible();
   await semRolagemHorizontal(page);
   await page.keyboard.press("Escape");
+  await expect(page.locator(".palco-galeria .fancybox__container")).toHaveCount(0);
   await page.getByRole("button", { name: /^Enviar/ }).click();
   await expect(page.getByRole("region", { name: "Resumo da sessão" })).toBeVisible();
   await semRolagemHorizontal(page);
@@ -73,10 +74,13 @@ test("decidir mostra Aceitar a recomendada e o comentário abaixo das opções",
   expect(disco(valida.pasta).respostas["d009"]).toMatchObject({ estado: "decidido", texto: "Outro nome: Quantbox", opcao: null });
 });
 
-test("lightbox funciona", async ({ page, valida }) => {
+test("galeria funciona e deixa a faixa de resposta à vista", async ({ page, valida }) => {
   await abrir(page, valida.url);
   await page.getByRole("button", { name: /Ampliar evidência: 1440/ }).click();
-  await expect(page.getByRole("dialog", { name: /Evidência 1 de 2/ })).toBeVisible();
+  const contador = page.locator(".palco-galeria .f-counter");
+  await expect(contador).toHaveText(/1\s*\/\s*2/);
   await page.getByRole("button", { name: "Próxima evidência" }).click();
-  await expect(page.getByRole("dialog", { name: /Evidência 2 de 2/ })).toBeVisible();
+  await expect(contador).toHaveText(/2\s*\/\s*2/);
+  await expect(faixa(page)).toBeVisible();
+  await expect(faixa(page).getByRole("button", { name: /Aprovar/ })).toBeVisible();
 });

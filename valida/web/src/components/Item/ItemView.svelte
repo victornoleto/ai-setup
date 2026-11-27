@@ -52,16 +52,16 @@
 </div>
 
 <style>
-  .rolagem { flex: 1; min-height: 0; overflow: auto; padding: 28px 32px; }
+  .rolagem { flex: 1; min-height: 0; overflow: auto; padding: 32px 48px; }
   :global(.estreito) .rolagem { padding: 18px 16px; }
-  .item { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .item { max-width: 784px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
   .titulo { display: flex; flex-direction: column; gap: 8px; }
-  .meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.8rem; }
-  h1 { margin: 0; font-size: 1.45rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-  .contexto { line-height: 1.65; overflow-wrap: anywhere; }
+  .meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+  h1 { margin: 0; font-size: 1.375rem; font-weight: 700; line-height: 1.3; letter-spacing: -0.025em; overflow-wrap: anywhere; text-wrap: balance; }
+  .contexto { line-height: 1.625; overflow-wrap: anywhere; max-width: 72ch; }
   .vivo { align-self: flex-start; max-width: 100%; }
   .url { overflow: hidden; text-overflow: ellipsis; }
   .aviso { display: flex; gap: 8px; align-items: center; font-size: 0.86rem; line-height: 1.5; padding: 8px 12px; border: 1px dashed var(--quiet); border-radius: var(--r-base); }
   .coment { display: flex; flex-direction: column; gap: 6px; }
-  .coment label { font-weight: 600; font-size: 0.88rem; }
+  .coment label { font-weight: 600; font-size: 0.8125rem; }
 </style>

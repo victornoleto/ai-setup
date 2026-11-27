@@ -12,17 +12,25 @@ visual e de comportamento; ele está no formato de componentes do canvas, não e
 - TDAH: cada item precisa ser lido em 1–3 min. O mais importante vem primeiro, com pouco texto por bloco.
 - Interface em pt-BR. Funciona em 390 px sem rolagem horizontal. A página não rola: cada painel rola por dentro.
 
-## Identidade (a mesma do orq web)
-- Base shadcn/ui em cinzas sem matiz, borda de 1 px, quase sem sombra.
-- Tokens, tema claro: tinta `oklch(0.145 0 0)`, papel `oklch(1 0 0)`, página `oklch(0.985 0 0)`,
-  névoa (hover) `oklch(0.97 0 0)`, selecionado `oklch(0.935 0 0)`, fio `oklch(0.922 0 0)`,
-  texto quieto `oklch(0.556 0 0)`, primário `oklch(0.205 0 0)` com texto `oklch(0.985 0 0)`.
-  Âmbar só para "espera você": fundo `oklch(0.965 0.06 88)`, texto `oklch(0.34 0.07 70)`.
-- Tema escuro (usado no mockup): tinta `0.985`, papel `0.205`, página `0.145`, névoa `0.25`, selecionado `0.30`,
-  fio `0.30`, quieto `0.708`, primário `0.922` com texto `0.205`; âmbar com fundo `oklch(0.34 0.06 75)` e
-  texto `oklch(0.93 0.08 88)`. Toggle no topo.
-- IBM Plex Sans (corpo 1rem/1.65, título 1.45rem/600) e IBM Plex Mono.
-- Raios: controle 4px, base 6px, cartão 8px. Botão 36px (pequeno 28px; os principais do painel de resposta 40px).
+## Identidade (a do plannotator)
+Desde 2026-11-27 o valida segue o visual do plannotator (tema `plannotator` em
+`~/.claude/plugins/marketplaces/plannotator/packages/ui/themes/plannotator.css`) e deixou de ser igual ao orq web.
+Os nomes dos tokens em `web/src/app.css` ficaram os mesmos; mudaram os valores.
+- Neutros frios (hue 260, croma 0,005–0,025) e um primário lavanda (hue 280): Aprovar, item escolhido em decidir,
+  foco, seleção de texto e cursor. Âmbar continua sendo a única cor de estado ("espera você").
+- Claro: página `oklch(0.97 0.005 260)`, papel branco, tinta `oklch(0.18 0.02 260)`, fio `oklch(0.88 0.01 260)`,
+  quieto `oklch(0.45 0.02 260)`, primário `oklch(0.5 0.25 280)` com texto branco.
+- Escuro: página `oklch(0.15 0.02 260)`, papel `oklch(0.22 0.02 260)`, tinta `oklch(0.9 0.01 260)`,
+  fio `oklch(0.32 0.02 260)`, quieto `oklch(0.72 0.02 260)`, primário `oklch(0.55 0.22 280)` com texto branco
+  (o lavanda claro do plannotator com texto escuro foi testado e recusado em 2026-11-27).
+- Inter Variable (corpo 15px/1.625; título 22px/700, tracking −0,025em) e Geist Mono, por `@fontsource-variable`.
+- Raios 6/8/10/14px. Cartões sem borda dura: `--card-shadow` (anel de 1px + sombra curta); `--float-shadow` no hover.
+- Lista: item atual é um cartão arredondado com fundo "selecionado", recuado 6px (o "Contents" do plannotator);
+  grupos são rótulos, não faixas. Navegação Anterior/Próximo num grupo em pílula, como a toolbar do plannotator.
+
+Referências (docs/referencias-ui.md): do plannotator, a base inteira (paleta, tipo, densidade, painéis);
+do Linear, hairline e tracking negativo no título, sem o escuro quase preto como padrão; do Raycast, os atalhos
+visíveis (`kbd`) em cada ação, sem o vidro. Daltonismo: o lavanda nunca é o único sinal; selos seguem com ícone e palavra.
 
 ## Estrutura (inspirada no Plannotator: Annotate + Inbox)
 - **Topo (48px):** marca "valida" + caminho da pasta em texto quieto · indicador "Salvo às hh:mm" ·
@@ -46,8 +54,12 @@ visual e de comportamento; ele está no formato de componentes do canvas, não e
 - **Em 390 px:** a lista vira o botão "Item 3 de 9", que abre por cima. O painel de resposta vira uma faixa fixa
   embaixo: campo de mudança com 2 linhas + [Aprovar] [Pedir mudança] [Pular]. Para decidir:
   [Aceitar a recomendada/Confirmar] [Pular], com o comentário logo abaixo das opções.
-- **Lightbox (E, ou clique na miniatura):** tela cheia, com ←/→ entre as evidências e Esc para fechar.
-  O antes × depois alterna entre "Lado a lado" e "Deslizante" (com controle de deslizar).
+- **Galeria (E, ou clique na miniatura):** Fancybox (`@fancyapps/ui` 6, licença Fancyapps, uso pessoal) num
+  `<dialog>` não modal, dentro de um palco que cobre lista + centro abaixo do topo. O painel "Sua resposta" fica
+  visível e editável para escrever o feedback olhando a evidência (em 390 px a galeria para acima da faixa).
+  Imagem com zoom, vídeo nativo; antes × depois e log/diff são slides HTML com os componentes do valida
+  (o antes × depois alterna "Lado a lado" e "Deslizante"). O teclado é do App: ←/→ trocam a evidência,
+  os demais atalhos seguem valendo, responder ou trocar de item fecha a galeria, Esc no campo só tira o foco.
 - **Resumo:** contagens (aprovados, decididos, com mudança, pulados, faltando em âmbar), lista das mudanças
   pedidas, decisões e o aviso "X itens ainda esperam você; voltam na próxima sessão". Botões
   **Enviar respostas Ctrl+Enter** e "Voltar aos itens Esc".
@@ -66,8 +78,8 @@ visual e de comportamento; ele está no formato de componentes do canvas, não e
 O teclado fica ativo quando o foco está na tela; o rodapé mostra se está ativo ou não.
 Os atalhos são ignorados enquanto o cursor está numa caixa de texto.
 - A aprovar / aceitar a recomendada / confirmar · M focar o campo de mudança ou comentário · P pular
-- J/→ próximo · K/← anterior · 1–9 escolher opção · E ampliar evidência · R resumo
-- Esc fecha o lightbox, sai da caixa de texto ou volta do resumo · Ctrl+Enter envia o pedido de mudança
+- J/→ próximo · K/← anterior (com a galeria aberta, ←/→ trocam a evidência) · 1–9 escolher opção · E ampliar evidência · R resumo
+- Esc sai da caixa de texto, fecha a galeria ou volta do resumo · Ctrl+Enter envia o pedido de mudança
   (na caixa de texto) ou as respostas (no resumo)
 - Depois de responder, a tela vai para o próximo item pendente. Sem pendentes, abre o resumo.
   Toda resposta é salva na hora e atualiza o indicador "Salvo".

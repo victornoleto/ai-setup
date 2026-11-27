@@ -8,6 +8,6 @@
 {/if}
 
 <style>
-  .ctx { font-size: 0.84rem; line-height: 1.5; padding: 8px 12px; background: var(--page); border: 1px solid var(--line); border-radius: var(--r-base); }
+  .ctx { font-size: 0.8125rem; line-height: 1.5; padding: 9px 14px; background: var(--page); border-radius: var(--r-card); box-shadow: var(--card-shadow); }
   .nome { font-weight: 600; }
 </style>

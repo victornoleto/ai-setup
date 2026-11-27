@@ -19,13 +19,14 @@
 
 <style>
   .linha {
-    display: flex; flex-direction: column; gap: 3px; padding: 9px 12px 10px; width: 100%; border: 0;
-    text-align: left; background: transparent; cursor: pointer; font-family: inherit; color: inherit;
+    display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 9px; margin: 1px 6px; width: calc(100% - 12px);
+    border: 0; border-radius: var(--r-base); text-align: left; background: transparent; cursor: pointer;
+    font-family: inherit; color: inherit; transition: background-color 120ms ease;
   }
   .linha:hover { background: var(--mist); }
   .linha.atual { background: var(--sel); }
   .topo { display: flex; align-items: center; gap: 8px; width: 100%; }
-  .meta { font-size: 0.74rem; line-height: 1.3; flex: 1; }
-  .titulo { font-size: 0.88rem; line-height: 1.4; }
-  .forte { font-weight: 500; }
+  .meta { font-size: 0.6875rem; line-height: 1.3; flex: 1; font-variant-numeric: tabular-nums; }
+  .titulo { font-size: 0.8125rem; line-height: 1.4; }
+  .forte { font-weight: 600; }
 </style>

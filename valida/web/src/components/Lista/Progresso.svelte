@@ -25,15 +25,15 @@
 </div>
 
 <style>
-  .prog { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
-  .linha { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.85rem; }
+  .prog { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .linha { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
   strong { font-weight: 600; }
   .amb { color: var(--amb-tx); background: var(--amb-bg); padding: 0 6px; border-radius: var(--r-ctl); font-size: 0.78rem; font-weight: 500; }
-  .barra { display: flex; height: 8px; border-radius: var(--r-ctl); overflow: hidden; gap: 2px; }
+  .barra { display: flex; height: 6px; border-radius: var(--r-ctl); overflow: hidden; gap: 2px; }
   .apr { background: var(--pri); }
   .dec { background: var(--quiet); }
   .mud { background: repeating-linear-gradient(135deg, var(--ink) 0 2px, var(--sel) 2px 5px); }
   .pul { background: repeating-linear-gradient(90deg, var(--stripe) 0 2px, var(--mist) 2px 5px); }
   .fal { flex: 1; background: var(--amb-bg); }
-  .legenda { font-size: 0.76rem; line-height: 1.5; display: flex; flex-wrap: wrap; gap: 2px 10px; }
+  .legenda { font-size: 0.72rem; line-height: 1.5; display: flex; flex-wrap: wrap; gap: 2px 10px; }
 </style>

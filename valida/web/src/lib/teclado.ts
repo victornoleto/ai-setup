@@ -10,9 +10,12 @@ export type Acao =
   | "evidencia"
   | "resumo"
   | "esc"
-  | "ctrlEnter";
+  | "ctrlEnter"
+  | "slideProximo"
+  | "slideAnterior";
 
-export type Contexto = { emCampo: boolean; lightbox: boolean; resumo: boolean };
+// galeria: Fancybox aberto ao lado do painel de resposta. O painel continua respondendo ao teclado.
+export type Contexto = { emCampo: boolean; galeria: boolean; resumo: boolean };
 export type Tecla = { key: string; ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean };
 
 const LETRAS: Record<string, Acao> = {
@@ -26,17 +29,17 @@ const LETRAS: Record<string, Acao> = {
 };
 
 export function acaoDaTecla(ev: Tecla, ctx: Contexto): Acao | null {
-  if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) return ctx.lightbox ? null : "ctrlEnter";
+  if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) return "ctrlEnter";
   if (ev.key === "Escape") return "esc";
   if (ev.ctrlKey || ev.altKey || ev.metaKey) return null;
   if (ctx.emCampo || ctx.resumo) return null;
 
   let acao: Acao | null = null;
-  if (ev.key === "ArrowRight") acao = "proximo";
-  else if (ev.key === "ArrowLeft") acao = "anterior";
+  if (ev.key === "ArrowRight") acao = ctx.galeria ? "slideProximo" : "proximo";
+  else if (ev.key === "ArrowLeft") acao = ctx.galeria ? "slideAnterior" : "anterior";
   else if (/^[1-9]$/.test(ev.key)) acao = { opcao: Number(ev.key) };
   else acao = LETRAS[ev.key.toLowerCase()] ?? null;
 
-  if (ctx.lightbox) return acao === "proximo" || acao === "anterior" ? acao : null;
+  if (ctx.galeria && acao === "evidencia") return null;
   return acao;
 }

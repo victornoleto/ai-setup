@@ -25,7 +25,7 @@
 </div>
 
 <style>
-  .cartao { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--page); padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 4px; }
+  .cartao { border-radius: var(--r-card); background: var(--page); box-shadow: var(--card-shadow); padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 4px; }
   .cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 0.76rem; flex-wrap: wrap; }
   .ops { display: flex; flex-direction: column; }
   .op {
@@ -33,9 +33,10 @@
     border: 1px solid var(--line); margin-bottom: 6px; cursor: pointer; text-align: left; width: 100%; font-family: inherit;
   }
   .op:hover { background: var(--mist); }
-  .op.sel { background: var(--sel); border-color: var(--ink); }
+  .op.sel { background: var(--pri-soft); border-color: var(--pri); }
   .bola { width: 18px; height: 18px; margin-top: 3px; border-radius: 9px; border: 1.5px solid var(--ink); display: flex; align-items: center; justify-content: center; flex: none; }
-  .bola span { width: 8px; height: 8px; border-radius: 4px; background: var(--ink); }
+  .bola span { width: 8px; height: 8px; border-radius: 4px; background: var(--pri); }
+  .op.sel .bola { border-color: var(--pri); }
   .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .rot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; font-size: 0.98rem; line-height: 1.45; }
   .rec { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--r-ctl); font-size: 0.74rem; font-weight: 500; border: 1px solid var(--ink); }

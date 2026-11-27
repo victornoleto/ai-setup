@@ -5,13 +5,13 @@
   import BarraNavegacao from "./components/Item/BarraNavegacao.svelte";
   import PainelResposta from "./components/Resposta/PainelResposta.svelte";
   import Icon from "./components/Icon.svelte";
-  import Lightbox from "./components/Lightbox.svelte";
   import Resumo from "./components/Resumo.svelte";
   import Enviado from "./components/Enviado.svelte";
   import { api } from "./lib/api";
   import { criarEstado } from "./lib/estado.svelte";
   import { criarAcoes } from "./lib/acoes";
   import { acaoDaTecla } from "./lib/teclado";
+  import { abrirGaleria, type Galeria } from "./lib/galeria";
 
   const estado = criarEstado(api);
   const acoes = criarAcoes(estado);
@@ -23,7 +23,9 @@
 
   let emCampo = $state(false);
   let listaAberta = $state(false);
-  let lightbox = $state<number | null>(null);
+  let galeria = $state.raw<Galeria | null>(null);
+  let palco = $state<HTMLElement>();
+  let faixaH = $state(0);
 
   const ehCampo = (el: Element | null) => !!el?.matches?.("textarea, input:not([type=range]), [contenteditable=true]");
 
@@ -33,23 +35,37 @@
     if (ehCampo(document.activeElement)) (document.activeElement as HTMLElement).blur();
   });
 
+  // A galeria é do item atual: responder (que leva ao próximo), navegar ou abrir o resumo a fecha.
+  $effect(() => {
+    estado.atualId;
+    estado.tela;
+    return () => galeria?.fechar();
+  });
+
   function focarCampo() {
     const campo = [...document.querySelectorAll<HTMLElement>("[data-campo]")].find((el) => el.offsetParent !== null);
     campo?.focus();
   }
 
   function abrirEvidencia(i: number) {
-    if (estado.atual?.evidencias?.length) lightbox = i;
+    const evs = estado.atual?.evidencias;
+    if (!evs?.length || !palco) return;
+    galeria?.fechar();
+    const g = abrirGaleria(evs, i, palco, () => {
+      if (galeria === g) galeria = null;
+    });
+    galeria = g;
   }
 
   function onkeydown(ev: KeyboardEvent) {
     if (estado.tela === "enviado" || estado.tela === "carregando" || estado.tela === "falhou") return;
-    const acao = acaoDaTecla(ev, { emCampo: ehCampo(document.activeElement), lightbox: lightbox !== null, resumo: estado.tela === "resumo" });
+    const acao = acaoDaTecla(ev, { emCampo: ehCampo(document.activeElement), galeria: galeria !== null, resumo: estado.tela === "resumo" });
     if (!acao) return;
     ev.preventDefault();
     if (acao === "esc") {
-      if (lightbox !== null) lightbox = null;
-      else if (ehCampo(document.activeElement)) (document.activeElement as HTMLElement).blur();
+      // Esc no campo só tira o foco: a galeria segue aberta enquanto você escreve.
+      if (ehCampo(document.activeElement)) (document.activeElement as HTMLElement).blur();
+      else if (galeria) galeria.fechar();
       else if (listaAberta) listaAberta = false;
       else estado.voltarAosItens();
       return;
@@ -60,12 +76,8 @@
       else acoes.decidir();
       return;
     }
-    if (lightbox !== null) {
-      const total = estado.atual?.evidencias?.length ?? 0;
-      if (acao === "proximo") lightbox = Math.min(lightbox + 1, total - 1);
-      if (acao === "anterior") lightbox = Math.max(lightbox - 1, 0);
-      return;
-    }
+    if (acao === "slideProximo") return galeria?.proximo();
+    if (acao === "slideAnterior") return galeria?.anterior();
     if (typeof acao === "object") return acoes.escolher(acao.opcao);
     switch (acao) {
       case "aprovar":
@@ -117,7 +129,7 @@
             <ItemView {estado} {acoes} item={estado.atual} {estreito} onabrir={abrirEvidencia} />
           {/key}
           {#if estreito}
-            <PainelResposta {estado} {acoes} item={estado.atual} variante="faixa" />
+            <div class="faixa-medida" bind:clientHeight={faixaH}><PainelResposta {estado} {acoes} item={estado.atual} variante="faixa" /></div>
           {:else}
             <BarraNavegacao onanterior={() => estado.anterior()} onproximo={() => estado.proximo()} tecladoAtivo={!emCampo} />
           {/if}
@@ -126,9 +138,7 @@
       {#if !estreito && estado.tela === "itens" && estado.atual}
         <PainelResposta {estado} {acoes} item={estado.atual} variante="lateral" />
       {/if}
-      {#if lightbox !== null && estado.atual?.evidencias?.length}
-        <Lightbox evidencias={estado.atual.evidencias} indice={lightbox} onmudar={(i) => (lightbox = i)} onfechar={() => (lightbox = null)} />
-      {/if}
+      <div class="palco-galeria" class:aberta={galeria !== null} style:--faixa-h="{estreito ? faixaH : 0}px" bind:this={palco}></div>
       {#if estreito && listaAberta}
         <div class="lista-sobre">
           <div class="cab-sobre"><span class="forte">Itens</span>
@@ -152,4 +162,11 @@
   .lista-sobre { position: absolute; inset: 0; z-index: 20; background: var(--page); display: flex; flex-direction: column; min-height: 0; }
   .cab-sobre { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); background: var(--paper); }
   .forte { font-weight: 600; }
+
+  /* Palco da galeria: cobre lista + centro e deixa o painel "Sua resposta" (340px) livre.
+     Em tela estreita cobre o centro até a faixa de resposta, que fica embaixo. */
+  .palco-galeria { position: absolute; inset: 0 340px 0 0; z-index: 15; pointer-events: none; }
+  .palco-galeria.aberta { pointer-events: auto; }
+  .estreito .palco-galeria { right: 0; bottom: var(--faixa-h, 0px); }
+  .faixa-medida { flex: none; }
 </style>

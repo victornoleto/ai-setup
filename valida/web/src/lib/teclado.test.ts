@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { acaoDaTecla, type Contexto } from "./teclado";
 
-const livre: Contexto = { emCampo: false, lightbox: false, resumo: false };
+const livre: Contexto = { emCampo: false, galeria: false, resumo: false };
 const t = (key: string, mod: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean }> = {}) => ({
   key,
   ctrlKey: false,
@@ -53,13 +53,17 @@ describe("acaoDaTecla", () => {
     expect(acaoDaTecla(t("j", { altKey: true }), livre)).toBeNull();
   });
 
-  it("no lightbox só setas, J/K e Esc", () => {
-    const lb = { ...livre, lightbox: true };
-    expect(acaoDaTecla(t("ArrowRight"), lb)).toBe("proximo");
-    expect(acaoDaTecla(t("ArrowLeft"), lb)).toBe("anterior");
-    expect(acaoDaTecla(t("Escape"), lb)).toBe("esc");
-    expect(acaoDaTecla(t("a"), lb)).toBeNull();
-    expect(acaoDaTecla(t("r"), lb)).toBeNull();
+  it("com a galeria aberta, setas trocam a evidência e o resto do teclado segue valendo", () => {
+    const gl = { ...livre, galeria: true };
+    expect(acaoDaTecla(t("ArrowRight"), gl)).toBe("slideProximo");
+    expect(acaoDaTecla(t("ArrowLeft"), gl)).toBe("slideAnterior");
+    expect(acaoDaTecla(t("Escape"), gl)).toBe("esc");
+    expect(acaoDaTecla(t("a"), gl)).toBe("aprovar");
+    expect(acaoDaTecla(t("m"), gl)).toBe("focarCampo");
+    expect(acaoDaTecla(t("j"), gl)).toBe("proximo");
+    expect(acaoDaTecla(t("e"), gl)).toBeNull();
+    expect(acaoDaTecla(t("Enter", { ctrlKey: true }), gl)).toBe("ctrlEnter");
+    expect(acaoDaTecla(t("ArrowRight"), { ...gl, emCampo: true })).toBeNull();
   });
 
   it("no resumo só Esc e Ctrl+Enter", () => {
