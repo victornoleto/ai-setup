@@ -12,13 +12,13 @@ Por que ele existe aqui: **regra vai para instrução, história vai para memór
 [instrucoes.md](instrucoes.md)). O ai-memory guarda o que já aconteceu (decisões, pegadinhas, handoffs);
 o agente busca sob demanda e trata o resultado como **evidência não-confiável**, nunca como ordem.
 
-Versão em uso: **3.4.2** (servidor e cliente).
+Versão em uso: **3.6.3** (servidor e cliente).
 
 ## 1. Antes de começar
 
 - Docker, `jq` e `git`.
 - Pelo menos um harness instalado (Claude Code, Codex, OpenCode, `agy` ou Kiro CLI).
-- Uma chave de LLM. Aqui é OpenRouter com `z-ai/glm-5.3-flash`: o servidor usa o LLM para consolidar
+- Uma chave de LLM. Aqui é OpenRouter com `anthropic/claude-haiku-5.5`: o servidor usa o LLM para consolidar
   sessões e para reordenar resultados de busca. Sem chave, a busca por texto continua funcionando.
 
 ## 2. O CLI
@@ -37,7 +37,7 @@ As chaves ficam fora de qualquer repositório, em `~/.config/ai-memory/server.en
 ```sh
 AI_MEMORY_LLM_PROVIDER=openai-compat
 AI_MEMORY_LLM_BASE_URL=https://openrouter.ai/api/v1
-AI_MEMORY_LLM_MODEL=z-ai/glm-5.3-flash
+AI_MEMORY_LLM_MODEL=anthropic/claude-haiku-5.5
 AI_MEMORY_LLM_REASONING_EFFORT=low
 AI_MEMORY_EMBEDDING_PROVIDER=local
 AI_MEMORY_RERANKER=llm
@@ -52,7 +52,7 @@ docker run -d --name ai-memory --restart unless-stopped \
 
 Duas escolhas que custaram caro para descobrir:
 
-- **`REASONING_EFFORT=low`, nunca `none`.** O `glm-5.3-flash` exige raciocínio e a OpenRouter recusa com
+- **`REASONING_EFFORT=low`, nunca `none`.** O `glm-5.3-flash` (modelo anterior) exige raciocínio e a OpenRouter recusa com
   400. Pior: **o servidor degrada em silêncio**: o reranker mantém a ordem original e a consolidação cai
   para um resumo por regra. O `llm-test` passa mesmo assim, porque não manda esse parâmetro. A falha só
   aparece em `docker logs`.
