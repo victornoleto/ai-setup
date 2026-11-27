@@ -1,0 +1,27 @@
+#!/bin/sh
+# Abre o herdr no workspace do diretório atual (usado como perfil de terminal do VS Code).
+# Procura um workspace com algum pane neste diretório; se não houver, cria um com o nome da pasta.
+# Limite: o foco é do servidor, então duas janelas anexadas trocam de workspace juntas.
+set -u
+dir=$(pwd -P)
+
+# Sem servidor, o herdr restauraria o último layout. Sobe o servidor antes para escolher o workspace.
+if ! herdr workspace list >/dev/null 2>&1; then
+	setsid herdr server >/dev/null 2>&1 </dev/null &
+	i=0
+	until herdr workspace list >/dev/null 2>&1; do
+		i=$((i + 1)); [ "$i" -ge 50 ] && exec herdr   # 5 s sem resposta: segue sem escolher
+		sleep 0.1
+	done
+fi
+
+ws=$(herdr pane list 2>/dev/null |
+	jq -r --arg d "$dir" '[.result.panes[] | select(.cwd == $d)][0].workspace_id // empty')
+
+if [ -n "$ws" ]; then
+	herdr workspace focus "$ws" >/dev/null 2>&1
+else
+	herdr workspace create --cwd "$dir" --label "$(basename "$dir")" --focus >/dev/null 2>&1
+fi
+
+exec herdr
