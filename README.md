@@ -18,6 +18,7 @@ história vai para memória ([ai-memory](https://github.com/akitaonrails/ai-memo
 | **Antigravity CLI** (`agy`): qual modelo Gemini para qual tarefa, cota e modo de permissão (`auto`, `xagy`) | [docs/antigravity.md](docs/antigravity.md) |
 | **Skills**: comportamento numa fonte só, em vez de plugin | [docs/skills.md](docs/skills.md) |
 | **Catálogo**: o que o ai-setup tem e o que não tem (skills, regras absorvidas, plugins que saíram e skills que ficaram no pacote de origem) | [docs/catalogo.md](docs/catalogo.md) |
+| **Referências de UI**: a direção visual e os produtos de referência (Linear, Vercel, Coinbase…) para interface nova, e quando o kit do projeto vence | [docs/referencias-ui.md](docs/referencias-ui.md) |
 | **Segurança**: GitHub pelo `gh`, permissões, credenciais negadas, sandbox do Codex | [docs/seguranca.md](docs/seguranca.md) |
 | **memory-ui**: o que o ai-memory guardou, no navegador, só leitura | [docs/memory-ui.md](docs/memory-ui.md) |
 | **valida**: o que precisa da sua validação depois que um agente trabalhou sozinho — contexto curto, evidências, Aprovar com uma tecla ou "o que quero que mude"; o agente espera e recebe as respostas | [docs/valida.md](docs/valida.md) |
