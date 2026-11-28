@@ -17,7 +17,7 @@ Skills pessoais ou de empresa ficam no `sync/` de cada um e não aparecem aqui.
 | Skill | Origem | Para quê | Entra |
 |---|---|---|---|
 | `orq-setup` | nossa | monta a fila do [orq](orq.md) para uma atividade; é a sessão que o `orq new` abre | por descrição |
-| `entrega` | nossa | relatório de leitura fácil do que uma branch, um commit ou um intervalo entregou, conferido contra o código (`bin/entrega-verifica`) | por descrição |
+| `roteiro` | nossa | `/roteiro <assunto e fontes>`: documento-base para gravar vídeo (o `roteiro.md` que aparece na tela, descritivo e neutro, e o bastidor de quem grava), conferido contra código e prints (`bin/roteiro-verifica` nos trechos) | só por comando |
 | `valida` | nossa | leva ao dono o que só ele valida ou decide: monta a pasta de sessão, abre o [valida](valida.md), espera o Enviar e aplica as respostas | por descrição |
 | `revisao` | nossa | roteiro de validação de um diff em uma tela: por onde começar a ler, o que mudou de comportamento, o que ficou sem teste | por descrição |
 | `handoff` | nossa | o handoff mais detalhado da sessão, impresso, copiado para o clipboard e salvo em `local/handoffs/`, para colar numa sessão nova quando o contexto passar de ~50% | só por comando |

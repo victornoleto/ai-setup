@@ -54,7 +54,7 @@ Passo a passo, com o ai-memory e a segunda conta do Claude: [docs/instalacao.md]
 │   ├── git/ignore         gitignore global
 │   └── shell/aliases.sh   claude2, xclaude, xclaude2, xcodex, xagy, xkiro
 ├── skills/                skills nossas e copiadas (UPSTREAM.md: origem e versão)
-├── bin/                   orq, memory-ui, valida, ai-usage, ai-usage-monitor, entrega-verifica, handoff-copia, verbosidade
+├── bin/                   orq, memory-ui, valida, ai-usage, ai-usage-monitor, roteiro-verifica, handoff-copia, verbosidade
 ├── orq/                   o motor do orq, a interface web (orq/web) e os testes
 ├── memory-ui/             o servidor do memory-ui
 ├── valida/                a GUI de validação: contrato, servidor, CLI e a tela (valida/web)

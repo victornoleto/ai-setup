@@ -1,7 +1,7 @@
 # Claude Code: contas e aliases
 
 Os atalhos dos agentes moram em [`adapters/shell/aliases.sh`](../adapters/shell/aliases.sh), carregado pelo
-rc do shell. Ele também põe o `bin/` deste repositório no PATH (`orq`, `memory-ui`, `entrega-verifica`,
+rc do shell. Ele também põe o `bin/` deste repositório no PATH (`orq`, `memory-ui`, `roteiro-verifica`,
 `handoff-copia`, `verbosidade`). Uma linha liga tudo:
 
 ```sh

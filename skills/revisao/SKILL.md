@@ -8,7 +8,7 @@ description: Roteiro de validação de um diff (branch, commit ou intervalo) em 
 O leitor não escreveu o código: ele valida. A saída é um **roteiro de validação** que cabe em uma tela
 e responde, nesta ordem: está certo confiar? por onde começo a ler? o que testo à mão?
 
-A `entrega` apresenta a mudança a outra pessoa; esta skill aponta onde ela pode estar errada.
+O `roteiro` apresenta a mudança a outra pessoa; esta skill aponta onde ela pode estar errada.
 
 ### Entrada
 

@@ -56,7 +56,7 @@ skill	../skills/security-audit
 link	../skills/impeccable-claude	.claude/skills/impeccable
 link	../skills/impeccable	.agents/skills/impeccable
 link	../skills/impeccable	.kiro/skills/impeccable
-skill	../skills/entrega
+skill	../skills/roteiro
 skill	../skills/revisao
 skill	../skills/valida
 skill	../skills/handoff

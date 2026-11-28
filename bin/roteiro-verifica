@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""entrega-verifica <doc.md> [doc.md ...]
+"""roteiro-verifica <doc.md> [doc.md ...]
 
 Confere que cada bloco de codigo ancorado no documento e identico ao codigo real.
 
