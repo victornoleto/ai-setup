@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "validator/sessao.v1.json",
-  "title": "validator — validator.json (pasta de sessão, v1)",
+  "$id": "validator/sessao.v2.json",
+  "title": "validator — validator.json (pasta de sessão, v2; lê v1)",
   "description": "Contrato de entrada do validator. Regras que o schema não expressa (grupo existente, ids únicos, uma recomendada, arquivo dentro de evidencias/ e existente, limites de arquivo) são conferidas por `validator check`.",
   "type": "object",
   "required": ["versao", "titulo", "grupos", "itens"],
   "additionalProperties": false,
   "properties": {
-    "versao": { "const": 1 },
+    "versao": { "enum": [1, 2] },
     "titulo": { "type": "string", "minLength": 1, "maxLength": 120 },
     "grupos": {
       "type": "array",
@@ -35,6 +35,7 @@
           "titulo": { "type": "string", "minLength": 1, "maxLength": 160 },
           "contexto": { "type": "string", "minLength": 1, "maxLength": 600, "description": "markdown curto" },
           "link": { "type": "string", "pattern": "^https?://\\S+$" },
+          "arquivos": { "type": "array", "items": { "type": "string" }, "description": "caminhos tocados pelo item, mostrados como chips" },
           "evidencias": { "type": "array", "items": { "$ref": "#/$defs/evidencia" } },
           "agente": {
             "type": "object",

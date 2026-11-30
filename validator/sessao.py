@@ -1,7 +1,7 @@
-"""Contrato da pasta de sessão do validator (v1) e persistência das respostas.
+"""Contrato da pasta de sessão do validator (v2, lê v1) e persistência das respostas.
 
 A conferência é feita à mão, sem dependência: acumula todos os erros antes de recusar, cada um no formato
-`caminho.do.campo: motivo`. O JSON Schema em schema/sessao.v1.json descreve o mesmo contrato para quem gera a pasta;
+`caminho.do.campo: motivo`. O JSON Schema em schema/sessao.v2.json descreve o mesmo contrato para quem gera a pasta;
 não é usado em runtime. Spec: docs/specs/2026-11-23-valida-design.md.
 """
 from __future__ import annotations
@@ -13,7 +13,8 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-VERSAO = 1
+VERSAO = 2
+VERSOES_ACEITAS = (1, 2)
 MAX_TITULO = 120
 MAX_TITULO_ITEM = 160
 MAX_CONTEXTO_GRUPO = 300
@@ -21,12 +22,16 @@ MAX_CONTEXTO = 600
 MAX_TEXTO_INLINE = 200_000
 MAX_ARQUIVO_TEXTO = 1_000_000
 MAX_RESPOSTA = 20_000
+MAX_ANOTACOES = 200
+MAX_TRECHO = 4_000
+MAX_ANCORA = 4_000
+ALVO_RE = re.compile(r"^(contexto|agente|evidencia:(\d{1,3}))$")
+HUNK_RE = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 ID_RE = re.compile(r"^[a-z0-9._-]{1,64}$")
 EXT_IMAGEM = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 EXT_VIDEO = {".mp4", ".webm"}
 TIPOS_EVIDENCIA = ("imagem", "antes_depois", "log", "diff", "video")
 ESTADOS = ("aprovado", "mudanca", "pulado", "decidido")
-SO_VALIDAR = {"aprovado", "mudanca"}
 
 
 class ErroSessao(Exception):
@@ -147,6 +152,49 @@ def _conferir_opcoes(erros: list[str], item: dict, onde: str) -> None:
         erros.append(f"{onde}.opcoes: no máximo uma recomendada")
 
 
+def parse_diff(texto: str) -> list[dict]:
+    """Diff unificado → [{arquivo, hunks: [{cabecalho, linhas: [{tipo, antigo, novo, texto}]}]}].
+
+    Tolerante: o que não é diff unificado devolve lista vazia, e a tela mostra o texto cru."""
+    arquivos: list[dict] = []
+    atual: dict | None = None
+    hunk: dict | None = None
+    antigo = novo = 0
+    for linha in texto.splitlines():
+        if linha.startswith("diff --git "):
+            m = re.match(r"^diff --git a/.+? b/(.+)$", linha)
+            atual, hunk = {"arquivo": m.group(1) if m else "", "hunks": []}, None
+            arquivos.append(atual)
+            continue
+        if (hunk is None or not hunk["linhas"] or linha.startswith("--- a/")) and linha.startswith("--- "):
+            hunk = None
+            continue
+        if linha.startswith("+++ ") and hunk is None:
+            if atual is None or atual["hunks"]:  # diff sem o cabeçalho "diff --git"
+                atual = {"arquivo": "", "hunks": []}
+                arquivos.append(atual)
+            if not atual["arquivo"]:
+                nome = linha[4:].split("\t")[0].strip()
+                atual["arquivo"] = nome[2:] if nome.startswith(("a/", "b/")) else nome
+            continue
+        m = HUNK_RE.match(linha)
+        if m and atual is not None:
+            antigo, novo = int(m.group(1)), int(m.group(2))
+            hunk = {"cabecalho": linha, "linhas": []}
+            atual["hunks"].append(hunk)
+            continue
+        if hunk is None or not linha or linha[0] not in " +-":
+            continue  # "\ No newline at end of file", index, mode...
+        tipo, corpo = linha[0], linha[1:]
+        hunk["linhas"].append({"tipo": tipo, "antigo": antigo if tipo != "+" else None,
+                               "novo": novo if tipo != "-" else None, "texto": corpo})
+        if tipo != "+":
+            antigo += 1
+        if tipo != "-":
+            novo += 1
+    return [a for a in arquivos if a["hunks"]]
+
+
 def _conferir_agente(erros: list[str], item: dict, onde: str) -> None:
     ag = item.get("agente")
     if ag is None:
@@ -158,6 +206,12 @@ def _conferir_agente(erros: list[str], item: dict, onde: str) -> None:
         v = ag.get(campo)
         if v is not None and (not isinstance(v, list) or not all(isinstance(x, str) for x in v)):
             erros.append(f"{onde}.agente.{campo}: precisa ser lista de textos")
+
+
+def _conferir_arquivos(erros: list[str], item: dict, onde: str) -> None:
+    v = item.get("arquivos")
+    if v is not None and (not isinstance(v, list) or not all(isinstance(x, str) for x in v)):
+        erros.append(f"{onde}.arquivos: precisa ser lista de textos")
 
 
 def _ler(pasta: Path) -> tuple[dict | None, list[str]]:
@@ -180,8 +234,8 @@ def conferir(pasta: Path) -> list[str]:
     if m is None:
         return erros
     pasta = Path(pasta)
-    if m.get("versao") != VERSAO:
-        erros.append("versao: precisa ser 1")
+    if m.get("versao") not in VERSOES_ACEITAS:
+        erros.append("versao: precisa ser 1 ou 2")
     _texto(erros, m, "titulo", "", MAX_TITULO)
 
     grupos = m.get("grupos")
@@ -236,6 +290,7 @@ def conferir(pasta: Path) -> list[str]:
             erros.append(f"{o}.tipo: use validar ou decidir")
         _conferir_evidencias(erros, pasta, it, o)
         _conferir_agente(erros, it, o)
+        _conferir_arquivos(erros, it, o)
     return erros
 
 
@@ -249,7 +304,82 @@ def carregar(pasta: Path) -> dict:
     for it in m["itens"]:
         if it["tipo"] == "decidir":
             it["opcoes"].sort(key=lambda o: o.get("recomendada") is not True)  # sort estável: só a recomendada sobe
+        for ev in it.get("evidencias") or []:
+            if ev["tipo"] == "diff":
+                bruto = ev.get("texto")
+                if bruto is None:
+                    alvo = _arquivo_manifesto(pasta, ev["arquivo"])
+                    bruto = alvo.read_text(encoding="utf-8", errors="replace") if alvo else ""
+                ev["arquivos_diff"] = parse_diff(bruto)
     return {"titulo": m["titulo"], "grupos": m["grupos"], "itens": m["itens"]}
+
+
+def _num(v: object, minimo: float, maximo: float) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and minimo <= v <= maximo
+
+
+def _conferir_anotacoes(item: dict, anotacoes: object) -> list[dict]:
+    """Valida as anotações de uma resposta; levanta ValueError no formato `anotacoes[i].campo: motivo`."""
+    if anotacoes is None:
+        return []
+    if not isinstance(anotacoes, list):
+        raise ValueError("anotacoes: precisa ser lista")
+    if len(anotacoes) > MAX_ANOTACOES:
+        raise ValueError(f"anotacoes: no máximo {MAX_ANOTACOES}")
+    n_evs = len(item.get("evidencias") or [])
+    ids: set[str] = set()
+    limpas = []
+    for i, an in enumerate(anotacoes):
+        o = f"anotacoes[{i}]"
+        if not isinstance(an, dict):
+            raise ValueError(f"{o}: precisa ser objeto")
+        aid = an.get("id")
+        if not isinstance(aid, str) or not ID_RE.match(aid):
+            raise ValueError(f"{o}.id: use [a-z0-9._-], até 64 caracteres")
+        if aid in ids:
+            raise ValueError(f"{o}.id: repetido ('{aid}')")
+        ids.add(aid)
+        m = ALVO_RE.match(an.get("alvo") or "") if isinstance(an.get("alvo"), str) else None
+        if not m or (m.group(2) is not None and int(m.group(2)) >= n_evs):
+            raise ValueError(f"{o}.alvo: use contexto, agente ou evidencia:N (N < {n_evs})")
+        tipo = an.get("tipo")
+        if tipo not in ("comentario", "riscar"):
+            raise ValueError(f"{o}.tipo: use comentario ou riscar")
+        texto = an.get("texto", "")
+        if not isinstance(texto, str) or len(texto) > MAX_RESPOSTA:
+            raise ValueError(f"{o}.texto: texto de até {MAX_RESPOSTA} caracteres")
+        if tipo == "comentario" and not texto.strip():
+            raise ValueError(f"{o}.texto: obrigatório em comentario")
+        limpa = {"id": aid, "alvo": an["alvo"], "tipo": tipo}
+        trecho = an.get("trecho")
+        if trecho is not None:
+            if not isinstance(trecho, str) or len(trecho) > MAX_TRECHO:
+                raise ValueError(f"{o}.trecho: texto de até {MAX_TRECHO} caracteres")
+            limpa["trecho"] = trecho
+        linhas = an.get("linhas")
+        if linhas is not None:
+            ok = (isinstance(linhas, dict) and isinstance(linhas.get("arquivo"), str)
+                  and linhas.get("lado") in ("novo", "antigo")
+                  and isinstance(linhas.get("de"), int) and isinstance(linhas.get("ate"), int)
+                  and 1 <= linhas["de"] <= linhas["ate"])
+            if not ok:
+                raise ValueError(f"{o}.linhas: {{arquivo, lado: novo|antigo, de >= 1, ate >= de}}")
+            limpa["linhas"] = {k: linhas[k] for k in ("arquivo", "lado", "de", "ate")}
+        regiao = an.get("regiao")
+        if regiao is not None:
+            ok = isinstance(regiao, dict) and all(_num(regiao.get(k), 0, 1) for k in ("x", "y", "w", "h"))
+            if not ok or regiao["x"] + regiao["w"] > 1.0001 or regiao["y"] + regiao["h"] > 1.0001:
+                raise ValueError(f"{o}.regiao: x, y, w, h entre 0 e 1, dentro da imagem")
+            limpa["regiao"] = {k: regiao[k] for k in ("x", "y", "w", "h")}
+        ancora = an.get("ancora")
+        if ancora is not None:
+            if len(json.dumps(ancora)) > MAX_ANCORA:
+                raise ValueError(f"{o}.ancora: grande demais")
+            limpa["ancora"] = ancora  # opaca: só a tela lê, para redesenhar o destaque
+        if texto:
+            limpa["texto"] = texto
+        limpas.append(limpa)
+    return limpas
 
 
 def _agora() -> str:
@@ -272,10 +402,11 @@ class Respostas:
             except (json.JSONDecodeError, UnicodeDecodeError):
                 doc = None
         if not isinstance(doc, dict) or not isinstance(doc.get("respostas"), dict):
-            self.doc = {"versao": VERSAO, "rodada": 1, "enviado_em": None, "respostas": {}}
+            self.doc = {"versao": VERSAO, "rodada": 1, "enviado_em": None, "comentario_geral": "", "respostas": {}}
         else:
+            geral = doc.get("comentario_geral")
             self.doc = {"versao": VERSAO, "rodada": int(doc.get("rodada", 0)) + 1, "enviado_em": None,
-                        "respostas": doc["respostas"]}
+                        "comentario_geral": geral if isinstance(geral, str) else "", "respostas": doc["respostas"]}
         self._escrever()
         return self.doc
 
@@ -288,7 +419,7 @@ class Respostas:
         if estado not in ESTADOS:
             raise ValueError("estado: use aprovado, mudanca, pulado ou decidido")
         tipo = item["tipo"]
-        if (tipo == "decidir" and estado in SO_VALIDAR) or (tipo == "validar" and estado == "decidido"):
+        if (tipo == "decidir" and estado == "aprovado") or (tipo == "validar" and estado == "decidido"):
             raise ValueError(f"estado: '{estado}' não vale para {tipo}")
         texto = corpo.get("texto") or ""
         if not isinstance(texto, str):
@@ -296,8 +427,9 @@ class Respostas:
         if len(texto) > MAX_RESPOSTA:
             raise ValueError(f"texto: no máximo {MAX_RESPOSTA} caracteres")
         opcao = corpo.get("opcao")
-        if estado == "mudanca" and not texto.strip():
-            raise ValueError("texto: obrigatório em mudanca")
+        anotacoes = _conferir_anotacoes(item, corpo.get("anotacoes"))
+        if estado == "mudanca" and not texto.strip() and not anotacoes:
+            raise ValueError("texto: obrigatório em mudanca (ou ao menos uma anotação)")
         if opcao is not None:
             if tipo != "decidir":
                 raise ValueError("opcao: só em decidir")
@@ -306,14 +438,22 @@ class Respostas:
         if estado == "decidido" and opcao is None and not texto.strip():
             raise ValueError("opcao: escolha uma opção ou escreva um texto")
         em = _agora()
-        self.doc["respostas"][item_id] = {"estado": estado, "texto": texto, "opcao": opcao, "em": em,
-                                          "rodada": self.doc["rodada"]}
+        resp = {"estado": estado, "texto": texto, "opcao": opcao, "em": em, "rodada": self.doc["rodada"]}
+        if anotacoes:
+            resp["anotacoes"] = anotacoes
+        self.doc["respostas"][item_id] = resp
         self._escrever()
         return em
 
     def apagar(self, item_id: str) -> None:
         self.itens[item_id]
         self.doc["respostas"].pop(item_id, None)
+        self._escrever()
+
+    def comentario_geral(self, texto: object) -> None:
+        if not isinstance(texto, str) or len(texto) > MAX_RESPOSTA:
+            raise ValueError(f"texto: texto de até {MAX_RESPOSTA} caracteres")
+        self.doc["comentario_geral"] = texto
         self._escrever()
 
     def enviar(self) -> dict:

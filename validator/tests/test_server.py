@@ -102,7 +102,7 @@ class TestServer(unittest.TestCase):
     def test_put_corpo_invalido_400(self):
         r, body = self.req("PUT", "/api/respostas/b110-01", {"estado": "mudanca"})
         self.assertEqual(r.status, 400)
-        self.assertEqual(json.loads(body), {"erro": "texto: obrigatório em mudanca", "campo": "texto"})
+        self.assertEqual(json.loads(body), {"erro": "texto: obrigatório em mudanca (ou ao menos uma anotação)", "campo": "texto"})
         r, body = self.req("PUT", "/api/respostas/b110-01", b"{nao json")
         self.assertEqual(r.status, 400)
 
@@ -111,8 +111,27 @@ class TestServer(unittest.TestCase):
         self.assertEqual(r.status, 404)
 
     def test_corpo_grande_413(self):
-        r, _ = self.req("PUT", "/api/respostas/b110-01", b"x" * 70_000)
+        r, _ = self.req("PUT", "/api/respostas/b110-01", b"x" * 520_000)
         self.assertEqual(r.status, 413)
+
+    def test_put_com_anotacoes_e_sessao_traz_diff(self):
+        an = {"id": "a1", "alvo": "evidencia:0", "tipo": "comentario", "texto": "aqui",
+              "linhas": {"arquivo": "x.html", "lado": "novo", "de": 13, "ate": 13}}
+        r, _ = self.req("PUT", "/api/respostas/b107-01", {"estado": "mudanca", "anotacoes": [an]})
+        self.assertEqual(r.status, 200)
+        _, body = self.req("GET", "/api/sessao")
+        d = json.loads(body)
+        self.assertEqual(d["respostas"]["b107-01"]["anotacoes"], [an])
+        ev = next(i for i in d["itens"] if i["id"] == "b107-01")["evidencias"][0]
+        self.assertEqual(len(ev["arquivos_diff"][0]["hunks"]), 1)
+
+    def test_comentario_geral(self):
+        r, _ = self.req("PUT", "/api/geral", {"texto": "geral"})
+        self.assertEqual(r.status, 200)
+        _, body = self.req("GET", "/api/sessao")
+        self.assertEqual(json.loads(body)["comentario_geral"], "geral")
+        r, _ = self.req("PUT", "/api/geral", {"texto": "x"}, token=False)
+        self.assertEqual(r.status, 403)
 
     def test_texto_acima_do_limite_400(self):
         r, body = self.req("PUT", "/api/respostas/b110-01", {"estado": "mudanca", "texto": "x" * 20_001})

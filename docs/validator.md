@@ -42,7 +42,7 @@ Dois tipos de item: **validar** (contexto curto, link "Abrir ao vivo", evidênci
 verificou"; Aprovar, Pedir mudança, Pular) e **decidir** (2 a 9 opções, a recomendada primeiro; Aceitar a
 recomendada, Confirmar, Pular). Evidências: `imagem`, `antes_depois`, `log`, `diff` (arquivo ou `texto`) e
 `video`. Exemplo completo: [`validator/fixtures/sessao-exemplo/validator.json`](../validator/fixtures/sessao-exemplo/validator.json).
-JSON Schema para quem gera: [`validator/schema/sessao.v1.json`](../validator/schema/sessao.v1.json).
+JSON Schema para quem gera: [`validator/schema/sessao.v2.json`](../validator/schema/sessao.v1.json).
 
 ## Teclado
 

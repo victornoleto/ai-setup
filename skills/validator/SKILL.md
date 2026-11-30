@@ -7,7 +7,7 @@ description: Leva ao dono o que só ele valida ou decide — monta a pasta de se
 
 O `validator` é uma GUI local: o dono lê cada item, aprova com uma tecla, pede mudança em texto ou escolhe uma
 opção, e clica em **Enviar**; o comando imprime as respostas e sai. Uso, códigos de saída e segurança:
-`~/.ai-setup/docs/validator.md`. Contrato completo: `~/.ai-setup/validator/schema/sessao.v1.json` e o exemplo
+`~/.ai-setup/docs/validator.md`. Contrato completo: `~/.ai-setup/validator/schema/sessao.v2.json` e o exemplo
 `~/.ai-setup/validator/fixtures/sessao-exemplo/validator.json`.
 
 ## 1. Filtrar

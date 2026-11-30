@@ -1,4 +1,5 @@
 import json
+import re
 import os
 import shutil
 import tempfile
@@ -42,7 +43,23 @@ class TestConferir(Base):
         self.assertEqual(len(s["itens"]), 9)
 
     def test_versao(self):
-        self.assertIn("versao: precisa ser 1", self.mutar(lambda m: m.update(versao=2)))
+        self.assertIn("versao: precisa ser 1 ou 2", self.mutar(lambda m: m.update(versao=3)))
+        self.assertEqual(self.mutar(lambda m: m.update(versao=2)), [])
+
+    def test_arquivos_do_item(self):
+        self.assertEqual(self.mutar(lambda m: m["itens"][3].update(arquivos=["web/a.ts"])), [])
+        self.assertIn("itens[3].arquivos: precisa ser lista de textos",
+                      self.mutar(lambda m: m["itens"][3].update(arquivos="web/a.ts")))
+
+    def test_diff_vem_parseado(self):
+        ev = next(it for it in carregar(self.pasta)["itens"] if it["id"] == "b107-01")["evidencias"][0]
+        arq = ev["arquivos_diff"][0]
+        self.assertEqual(arq["arquivo"], "web/src/app/backtest/results/stats-table.html")
+        linhas = arq["hunks"][0]["linhas"]
+        self.assertEqual(linhas[0], {"tipo": " ", "antigo": 12, "novo": 12, "texto": "  <th>CAGR</th>"})
+        self.assertEqual(linhas[1], {"tipo": "-", "antigo": 13, "novo": None, "texto": "  <th>Vol</th>"})
+        self.assertEqual(linhas[2], {"tipo": "+", "antigo": None, "novo": 13, "texto": "  <th>Volatility</th>"})
+        self.assertEqual(linhas[4], {"tipo": " ", "antigo": 14, "novo": 15, "texto": "  <th>Sharpe</th>"})
 
     def test_titulo_longo(self):
         self.assertIn("titulo: no máximo 120 caracteres", self.mutar(lambda m: m.update(titulo="x" * 121)))
@@ -141,7 +158,7 @@ class TestConferir(Base):
         self.mutar(lambda m: m.update(versao=3))
         with self.assertRaises(ErroSessao) as c:
             carregar(self.pasta)
-        self.assertIn("versao: precisa ser 1", c.exception.erros)
+        self.assertIn("versao: precisa ser 1 ou 2", c.exception.erros)
 
     def test_recomendada_vem_primeiro(self):
         item = carregar(self.pasta)["itens"][8]
@@ -164,7 +181,7 @@ class TestRespostas(Base):
         self.assertEqual(self.disco()["respostas"]["b110-01"]["estado"], "aprovado")
 
     def test_mudanca_exige_texto(self):
-        with self.assertRaisesRegex(ValueError, "^texto: obrigatório em mudanca$"):
+        with self.assertRaisesRegex(ValueError, "^texto: obrigatório em mudanca \\(ou ao menos uma anotação\\)$"):
             self.abrir().gravar("b110-01", {"estado": "mudanca", "texto": "  "})
 
     def test_aprovado_em_decidir_400(self):
@@ -243,7 +260,83 @@ class TestRespostas(Base):
 
     def test_primeira_abertura(self):
         doc = self.abrir().documento()
-        self.assertEqual(doc, {"versao": 1, "rodada": 1, "enviado_em": None, "respostas": {}})
+        self.assertEqual(doc, {"versao": 2, "rodada": 1, "enviado_em": None, "comentario_geral": "",
+                               "respostas": {}})
+
+
+class TestParseDiff(unittest.TestCase):
+    def test_varios_arquivos_e_hunks(self):
+        txt = ("diff --git a/x.py b/x.py\nindex 1..2 100644\n--- a/x.py\n+++ b/x.py\n@@ -1,2 +1,2 @@ def f():\n-a\n+b\n c\n"
+               "@@ -10 +10,2 @@\n z\n+w\n\\ No newline at end of file\n"
+               "diff --git a/novo.txt b/novo.txt\nnew file mode 100644\n--- /dev/null\n+++ b/novo.txt\n@@ -0,0 +1 @@\n+oi\n")
+        arqs = sessao.parse_diff(txt)
+        self.assertEqual([a["arquivo"] for a in arqs], ["x.py", "novo.txt"])
+        self.assertEqual(arqs[0]["hunks"][0]["cabecalho"], "@@ -1,2 +1,2 @@ def f():")
+        self.assertEqual(arqs[0]["hunks"][1]["linhas"], [{"tipo": " ", "antigo": 10, "novo": 10, "texto": "z"},
+                                                         {"tipo": "+", "antigo": None, "novo": 11, "texto": "w"}])
+        self.assertEqual(arqs[1]["hunks"][0]["linhas"], [{"tipo": "+", "antigo": None, "novo": 1, "texto": "oi"}])
+
+    def test_texto_que_nao_e_diff(self):
+        self.assertEqual(sessao.parse_diff("só um log\nqualquer"), [])
+
+
+class TestAnotacoes(Base):
+    def abrir(self) -> Respostas:
+        r = Respostas(self.pasta, carregar(self.pasta))
+        r.abrir()
+        return r
+
+    def disco(self) -> dict:
+        return json.loads((self.pasta / "respostas.json").read_text())
+
+    def test_mudanca_so_com_anotacao(self):
+        an = {"id": "a1", "alvo": "evidencia:0", "tipo": "comentario", "texto": "linha errada",
+              "linhas": {"arquivo": "web/x.html", "lado": "novo", "de": 13, "ate": 14}}
+        self.abrir().gravar("b107-01", {"estado": "mudanca", "anotacoes": [an]})
+        self.assertEqual(self.disco()["respostas"]["b107-01"]["anotacoes"], [an])
+
+    def test_aprovado_com_anotacao_vira_observacao(self):
+        an = {"id": "a1", "alvo": "contexto", "tipo": "comentario", "trecho": "botão", "texto": "ok, mas renomeie"}
+        self.abrir().gravar("b110-01", {"estado": "aprovado", "anotacoes": [an]})
+        self.assertEqual(self.disco()["respostas"]["b110-01"]["anotacoes"][0]["trecho"], "botão")
+
+    def test_mudanca_em_decidir_com_anotacao(self):
+        an = {"id": "a1", "alvo": "contexto", "tipo": "riscar", "trecho": "Domínio"}
+        self.abrir().gravar("d009", {"estado": "mudanca", "anotacoes": [an]})
+
+    def test_regiao_de_imagem(self):
+        an = {"id": "r1", "alvo": "evidencia:1", "tipo": "comentario", "texto": "corta",
+              "regiao": {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4}}
+        self.abrir().gravar("b110-01", {"estado": "mudanca", "anotacoes": [an]})
+
+    def test_invalidas(self):
+        r = self.abrir()
+        casos = [
+            ({"id": "a1", "alvo": "evidencia:9", "tipo": "comentario", "texto": "x"}, "anotacoes[0].alvo"),
+            ({"id": "a1", "alvo": "outro", "tipo": "comentario", "texto": "x"}, "anotacoes[0].alvo"),
+            ({"id": "a1", "alvo": "contexto", "tipo": "trocar", "texto": "x"}, "anotacoes[0].tipo"),
+            ({"id": "a1", "alvo": "contexto", "tipo": "comentario", "texto": " "}, "anotacoes[0].texto"),
+            ({"id": "A 1", "alvo": "contexto", "tipo": "riscar"}, "anotacoes[0].id"),
+            ({"id": "a1", "alvo": "contexto", "tipo": "riscar", "regiao": {"x": 2, "y": 0, "w": 1, "h": 1}},
+             "anotacoes[0].regiao"),
+            ({"id": "a1", "alvo": "contexto", "tipo": "riscar", "linhas": {"arquivo": "a", "lado": "novo", "de": 5,
+                                                                           "ate": 3}}, "anotacoes[0].linhas"),
+        ]
+        for an, campo in casos:
+            with self.subTest(campo=campo, an=an), self.assertRaisesRegex(ValueError, "^" + re.escape(campo)):
+                r.gravar("b110-01", {"estado": "mudanca", "anotacoes": [an]})
+
+    def test_ids_repetidos(self):
+        an = {"id": "a1", "alvo": "contexto", "tipo": "riscar"}
+        with self.assertRaisesRegex(ValueError, r"^anotacoes\[1\]\.id: repetido"):
+            self.abrir().gravar("b110-01", {"estado": "mudanca", "anotacoes": [an, an]})
+
+    def test_comentario_geral(self):
+        r = self.abrir()
+        r.comentario_geral("tudo certo, mas revise os nomes")
+        self.assertEqual(self.disco()["comentario_geral"], "tudo certo, mas revise os nomes")
+        r2 = self.abrir()
+        self.assertEqual(r2.documento()["comentario_geral"], "tudo certo, mas revise os nomes")
 
 
 if __name__ == "__main__":

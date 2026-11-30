@@ -19,7 +19,7 @@ from sessao import Respostas, caminho_evidencia, carregar
 DIST = Path(__file__).resolve().parent / "web" / "dist"
 CSP = ("default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-MAX_BODY = 64_000
+MAX_BODY = 512_000  # respostas com anotações (trecho + âncora) passam de 64 kB
 META = '<meta name="validator-token" content="">'
 MIME_EXTRA = {".svg": "image/svg+xml", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4",
               ".log": "text/plain; charset=utf-8", ".diff": "text/plain; charset=utf-8",
@@ -104,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
             return None
         if n > MAX_BODY:
             self.close_connection = True
-            self._erro(413, "corpo acima de 64 kB")
+            self._erro(413, "corpo acima de 512 kB")
             return None
         bruto = self.rfile.read(n) if n else b"{}"
         try:
@@ -155,7 +155,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._erro(403, "host não permitido")
         caminho = urlsplit(self.path).path
         rota_resposta = caminho.startswith("/api/respostas/")
-        if not ((metodo in ("PUT", "DELETE") and rota_resposta) or (metodo == "POST" and caminho == "/api/enviar")):
+        if not ((metodo in ("PUT", "DELETE") and rota_resposta) or (metodo == "POST" and caminho == "/api/enviar")
+                or (metodo == "PUT" and caminho == "/api/geral")):
             return self._nao_permitido()
         if not self._escrita_ok():
             return self._erro(403, "origem ou token inválido")
@@ -169,6 +170,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True})
                 srv.enviado.set()
                 return
+            if caminho == "/api/geral":
+                try:
+                    srv.respostas.comentario_geral(corpo.get("texto", ""))
+                except ValueError as e:
+                    return self._erro(400, str(e), "texto")
+                return self._json(200, {"ok": True})
             item_id = unquote(caminho[len("/api/respostas/"):])
             try:
                 if metodo == "DELETE":
@@ -195,7 +202,8 @@ class Handler(BaseHTTPRequestHandler):
         with srv.trava:
             doc = srv.respostas.documento()
             corpo = {"titulo": srv.sessao["titulo"], "pasta": str(srv.pasta), "grupos": srv.sessao["grupos"],
-                     "itens": srv.sessao["itens"], "respostas": doc["respostas"], "rodada": doc["rodada"]}
+                     "itens": srv.sessao["itens"], "respostas": doc["respostas"], "rodada": doc["rodada"],
+                     "comentario_geral": doc.get("comentario_geral", "")}
         self._json(200, corpo)
 
     def _evidencia(self, rel: str) -> None:
