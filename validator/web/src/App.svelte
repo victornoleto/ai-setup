@@ -43,10 +43,13 @@
   // Destaque dos trechos anotados (lê as anotações do item atual, o pendente e o ativo).
   $effect(() => anotador.repintar());
 
+  // Soltar o ponteiro lê a seleção na hora; selectionchange (teclado, toque) espera a seleção assentar.
+  // Timers separados: o selectionchange que chega depois do pointerup não adia a leitura imediata.
   let lerTimer: ReturnType<typeof setTimeout> | undefined;
-  const lerSelecao = (atraso = 0) => {
+  const lerAoSoltar = () => setTimeout(() => anotador.lerSelecao());
+  const lerAoMudar = () => {
     clearTimeout(lerTimer);
-    lerTimer = setTimeout(() => anotador.lerSelecao(), atraso);
+    lerTimer = setTimeout(() => anotador.lerSelecao(), 250);
   };
 
   // A galeria é do item atual: responder (que leva ao próximo), navegar ou abrir o resumo a fecha.
@@ -129,10 +132,10 @@
   }
 </script>
 
-<svelte:document onpointerup={() => lerSelecao(0)} onselectionchange={() => lerSelecao(250)} />
+<svelte:document onpointerup={lerAoSoltar} onselectionchange={lerAoMudar} />
 <svelte:window {onkeydown} onfocusin={() => (emCampo = ehCampo(document.activeElement))} onfocusout={() => setTimeout(() => (emCampo = ehCampo(document.activeElement)))} />
 
-<div class="raiz" class:estreito>
+<div class="raiz" class:estreito style:--faixa-h="{estreito && estado.tela === "itens" ? faixaH : 0}px">
   {#if estado.tela === "carregando"}
     <p class="quiet centro">Carregando…</p>
   {:else if estado.tela === "falhou"}
@@ -170,7 +173,7 @@
       {#if !estreito && estado.tela === "itens" && estado.atual}
         <PainelResposta {estado} {acoes} item={estado.atual} variante="lateral" />
       {/if}
-      <div class="palco-galeria" class:aberta={galeria !== null} style:--faixa-h="{estreito ? faixaH : 0}px" bind:this={palco}></div>
+      <div class="palco-galeria" class:aberta={galeria !== null} bind:this={palco}></div>
       {#if galeria && palco && estado.atual && estado.tela === "itens"}
         {#key galeria}<Regioes {galeria} {palco} item={estado.atual} />{/key}
       {/if}

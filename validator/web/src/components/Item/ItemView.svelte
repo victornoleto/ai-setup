@@ -5,6 +5,7 @@
   import CartaoDecidir from "./CartaoDecidir.svelte";
   import Evidencias from "./Evidencias.svelte";
   import Agente from "./Agente.svelte";
+  import Anotacoes from "../Resposta/Anotacoes.svelte";
   import { md } from "../../lib/md";
   import { anotavel } from "../../lib/anotador.svelte";
   import { escolhaDe, textoDe, type Acoes } from "../../lib/acoes";
@@ -54,6 +55,9 @@
       <Evidencias evidencias={item.evidencias} {onabrir} {estreito} />
     {/if}
     <Agente conferido={item.agente?.conferido} naoVerificado={item.agente?.nao_verificado} />
+    {#if estreito && estado.anotacoesDe(item.id).length}
+      <Anotacoes {estado} {item} solto />
+    {/if}
   </article>
 </div>
 

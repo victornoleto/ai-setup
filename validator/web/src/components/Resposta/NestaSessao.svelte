@@ -17,7 +17,7 @@
 </script>
 
 <div class="nesta">
-  <div class="cab"><span class="forte" id="nesta-titulo">Nesta sessão</span><span class="quiet">{historico.length} respostas</span></div>
+  <div class="cab"><span class="forte" id="nesta-titulo">Nesta sessão</span><span class="quiet">{historico.length === 1 ? "1 resposta" : `${historico.length} respostas`}</span></div>
   {#if !historico.length}<p class="quiet vazio">Nada respondido ainda.</p>{/if}
   <ul aria-labelledby="nesta-titulo">
     {#each historico as h (h.it.id)}

@@ -31,7 +31,9 @@
 {:else}
   <aside class="faixa" aria-label="Sua resposta">
     {#if estado.anotacoesDe(item.id).length}
-      <span class="quiet n-anot"><Icon name="comentario" size={13} />{estado.anotacoesDe(item.id).length === 1 ? "1 anotação" : `${estado.anotacoesDe(item.id).length} anotações`} neste item</span>
+      <button class="n-anot" onclick={() => document.getElementById("anotacoes")?.scrollIntoView({ block: "start", behavior: "smooth" })}>
+        <Icon name="comentario" size={13} />{estado.anotacoesDe(item.id).length === 1 ? "1 anotação" : `${estado.anotacoesDe(item.id).length} anotações`} neste item
+        <span class="ver">Ver</span></button>
     {/if}
     {#if item.tipo === "validar"}
       <RespostaValidar {estado} {acoes} {item} faixa />
@@ -48,6 +50,8 @@
   .corpo { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
   .acoes { padding: 14px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); }
   .cheio { width: 100%; }
-  .n-anot { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; }
+  .n-anot { all: unset; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; color: var(--quiet); cursor: pointer; }
+  .n-anot:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; border-radius: var(--r-ctl); }
+  .ver { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
   .faixa { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--line); background: var(--paper); }
 </style>

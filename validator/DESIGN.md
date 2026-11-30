@@ -78,8 +78,11 @@ visíveis (`kbd`) em cada ação, sem o vidro. Daltonismo: o lavanda nunca é o 
 - **Região na imagem**: retângulo com borda lavanda e anel claro (lê sobre qualquer imagem), com o número numa
   pílula no canto. A região sendo desenhada é tracejada.
 - **Cartões** no painel "Sua resposta", abaixo das ações: nº em pílula, ícone + onde ("Contexto",
-  "stats.diff · x.html:13–14"), trecho em mono (3 linhas no máximo; tachado se for riscar), texto, e
-  Editar / Remover. O cartão ativo ganha anel de 2px.
+  "stats.diff · x.html:13–14") e, à direita, os ícones Editar (lápis) e Remover (lixeira), com nome acessível.
+  Abaixo: trecho (3 linhas no máximo; sans para prosa, mono só para diff e log; tachado se for riscar) e o texto.
+  Passar o mouse sobre o cartão inteiro o deixa com anel de 2px e escurece o trecho no item.
+- **Tela estreita:** barra e popover ficam presos embaixo, acima da faixa de resposta, para não cobrir a
+  seleção nem as linhas do diff. Os cartões aparecem no fim do item; a faixa mostra "N anotações neste item · Ver".
 
 ## Estados (selo = ícone + palavra)
 | Estado | Visual |

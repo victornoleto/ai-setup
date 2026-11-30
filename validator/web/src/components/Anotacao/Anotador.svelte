@@ -9,6 +9,10 @@
   let largura = $state(0);
   let altura = $state(0);
   const MARGEM = 12;
+  // Tela estreita: a barra e o popover ficam presos embaixo, acima da faixa de resposta, sem cobrir a seleção.
+  const mq = matchMedia("(max-width: 720px)");
+  let preso = $state(mq.matches);
+  mq.addEventListener("change", (e) => (preso = e.matches));
 
   const pos = $derived.by(() => {
     const p = anotador.pendente;
@@ -37,8 +41,8 @@
 <svelte:document onpointerdown={fora} />
 
 {#if anotador.pendente}
-  <div class="flutua" bind:this={caixa} bind:clientWidth={largura} bind:clientHeight={altura}
-    style:left="{pos.x}px" style:top="{pos.y}px" role="dialog" aria-label={anotador.editando ? "Comentar o trecho" : "Anotar a seleção"}>
+  <div class="flutua" class:preso bind:this={caixa} bind:clientWidth={largura} bind:clientHeight={altura}
+    style:left={preso ? null : `${pos.x}px`} style:top={preso ? null : `${pos.y}px`} role="dialog" aria-label={anotador.editando ? "Comentar o trecho" : "Anotar a seleção"}>
     {#if !anotador.editando}
       <div class="barra" role="toolbar" aria-label="Anotar a seleção">
         <button class="btn sm ghost" onclick={() => anotador.comentar()}><Icon name="comentario" size={14} />Comentar <kbd>C</kbd></button>
@@ -68,6 +72,9 @@
 
 <style>
   .flutua { position: fixed; z-index: 40; max-width: calc(100vw - 24px); border-radius: var(--r-card); background: var(--paper); box-shadow: var(--float-shadow); }
+  .flutua.preso { left: 12px; right: 12px; bottom: calc(var(--faixa-h, 0px) + 12px); max-width: none; }
+  .preso .pop { width: auto; }
+  .preso .barra { justify-content: center; }
   .barra { display: flex; align-items: center; gap: 2px; padding: 4px; flex-wrap: wrap; }
   .sep { width: 1px; align-self: stretch; margin: 4px 4px; background: var(--line); }
   .chip { color: var(--quiet); }

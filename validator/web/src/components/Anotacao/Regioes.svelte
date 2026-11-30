@@ -60,12 +60,10 @@
     arrasto = null;
     const regiao = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
     if (regiao.w < 0.01 || regiao.h < 0.01) return;
-    const legenda = item.evidencias?.[indice]?.legenda;
     anotador.desenhando = false;
     anotador.pendente = {
       alvo,
       regiao,
-      trecho: legenda ? `Região em ${legenda}` : undefined,
       rect: { x: caixa.x + regiao.x * caixa.w, y: caixa.y + regiao.y * caixa.h, w: regiao.w * caixa.w, h: regiao.h * caixa.h },
     };
     anotador.editando = true;
