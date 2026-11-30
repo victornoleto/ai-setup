@@ -21,7 +21,7 @@ história vai para memória ([ai-memory](https://github.com/akitaonrails/ai-memo
 | **Referências de UI**: a direção visual e os produtos de referência (Linear, Vercel, Coinbase…) para interface nova, e quando o kit do projeto vence | [docs/referencias-ui.md](docs/referencias-ui.md) |
 | **Segurança**: GitHub pelo `gh`, permissões, credenciais negadas, sandbox do Codex | [docs/seguranca.md](docs/seguranca.md) |
 | **memory-ui**: o que o ai-memory guardou, no navegador, só leitura | [docs/memory-ui.md](docs/memory-ui.md) |
-| **valida**: o que precisa da sua validação depois que um agente trabalhou sozinho — contexto curto, evidências, Aprovar com uma tecla ou "o que quero que mude"; o agente espera e recebe as respostas | [docs/valida.md](docs/valida.md) |
+| **validator**: o que precisa da sua validação depois que um agente trabalhou sozinho — contexto curto, evidências, Aprovar com uma tecla ou "o que quero que mude"; o agente espera e recebe as respostas | [docs/validator.md](docs/validator.md) |
 | **ai-usage-monitor** (opcional): uso das assinaturas (Claude, Codex, agy…) em SQLite, com histórico filtrável no navegador | [docs/usage.md](docs/usage.md) |
 
 ## Instalar
@@ -53,10 +53,10 @@ Passo a passo, com o ai-memory e a segunda conta do Claude: [docs/instalacao.md]
 │   ├── git/ignore         gitignore global
 │   └── shell/aliases.sh   claude2, xclaude, xclaude2, xcodex, xagy, xkiro
 ├── skills/                skills nossas e copiadas (UPSTREAM.md: origem e versão)
-├── bin/                   orq, memory-ui, valida, ai-usage, ai-usage-monitor, roteiro-verifica, handoff-copia, verbosidade
+├── bin/                   orq, memory-ui, validator, ai-usage, ai-usage-monitor, roteiro-verifica, handoff-copia, verbosidade
 ├── orq/                   o motor do orq, a interface web (orq/web) e os testes
 ├── memory-ui/             o servidor do memory-ui
-├── valida/                a GUI de validação: contrato, servidor, CLI e a tela (valida/web)
+├── validator/             a GUI de validação: contrato, servidor, CLI e a tela (validator/web)
 ├── usage/                 coletores do ai-usage, o ai-usage-monitor e a página dele
 ├── docs/                  um doc por funcionalidade
 ├── tests/                 test_install.sh (install.sh com HOME falso)

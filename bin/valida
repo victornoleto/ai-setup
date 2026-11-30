@@ -1,4 +1,0 @@
-#!/bin/sh
-# valida — GUI local para validar o que agentes fizeram. Documentação: ~/.ai-setup/docs/valida.md
-dir=$(dirname "$(readlink -f "$0")")
-exec python3 "$dir/../valida/cli.py" "$@"
