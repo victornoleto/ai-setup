@@ -21,7 +21,6 @@ história vai para memória ([ai-memory](https://github.com/akitaonrails/ai-memo
 | **Referências de UI**: a direção visual e os produtos de referência (Linear, Vercel, Coinbase…) para interface nova, e quando o kit do projeto vence | [docs/referencias-ui.md](docs/referencias-ui.md) |
 | **Segurança**: GitHub pelo `gh`, permissões, credenciais negadas, sandbox do Codex | [docs/seguranca.md](docs/seguranca.md) |
 | **memory-ui**: o que o ai-memory guardou, no navegador, só leitura | [docs/memory-ui.md](docs/memory-ui.md) |
-| **Zellij**: terminal com split livre e abas dentro do VS Code, uma sessão por aba, com atalhos do Terminator | [docs/zellij.md](docs/zellij.md) |
 | **valida**: o que precisa da sua validação depois que um agente trabalhou sozinho — contexto curto, evidências, Aprovar com uma tecla ou "o que quero que mude"; o agente espera e recebe as respostas | [docs/valida.md](docs/valida.md) |
 | **ai-usage-monitor** (opcional): uso das assinaturas (Claude, Codex, agy…) em SQLite, com histórico filtrável no navegador | [docs/usage.md](docs/usage.md) |
 
