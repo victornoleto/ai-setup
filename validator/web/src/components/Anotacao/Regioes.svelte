@@ -12,6 +12,7 @@
 
   let caixa = $state<{ x: number; y: number; w: number; h: number } | null>(null);
   let indice = $state(-1);
+  let botao = $state({ x: 8, y: 56 });
   let arrasto = $state<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
 
   let quadro = requestAnimationFrame(function seguir() {
@@ -21,6 +22,10 @@
     const ok = r && r.width > 4 && item.evidencias?.[indice]?.tipo === "imagem";
     const nova = ok ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
     if (JSON.stringify(nova) !== JSON.stringify(caixa)) caixa = nova;
+    // O botão mora na barra da galeria, ao lado do contador: sobre a imagem ele escondia o canto do print.
+    const c = palco.querySelector(".f-counter")?.getBoundingClientRect();
+    const b = c ? { x: c.right + 8, y: c.top + (c.height - 30) / 2 } : { x: 8, y: 56 };
+    if (b.x !== botao.x || b.y !== botao.y) botao = b;
     quadro = requestAnimationFrame(seguir);
   });
   onDestroy(() => {
@@ -83,9 +88,10 @@
     {/if}
   </div>
   <button class="btn sm modo" class:on={anotador.desenhando} aria-pressed={anotador.desenhando}
-    style:left="{caixa.x + 8}px" style:top="{Math.max(caixa.y + 8, 56)}px"
+    aria-label={anotador.desenhando ? "Arraste sobre a imagem" : "Marcar região"}
+    style:left="{botao.x}px" style:top="{botao.y}px"
     onclick={() => (anotador.desenhando = !anotador.desenhando)}>
-    <Icon name="regiao" size={14} />{anotador.desenhando ? "Arraste sobre a imagem" : "Marcar região"} <kbd>G</kbd></button>
+    <Icon name="regiao" size={14} /><span class="rot">{anotador.desenhando ? "Arraste sobre a imagem" : "Marcar região"} <kbd>G</kbd></span></button>
 {/if}
 
 <style>
@@ -98,5 +104,7 @@
   .num { position: absolute; top: -10px; left: -10px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--pri); color: var(--on-pri); font: 600 0.7rem/20px var(--sans); text-align: center; box-shadow: 0 0 0 2px var(--paper); }
   .modo { position: fixed; z-index: 31; box-shadow: var(--card-shadow); }
   .modo.on { background: var(--pri); color: var(--on-pri); border-color: var(--pri); }
+  /* Estreito: só o ícone, para caber entre o contador e os botões do meio da barra. */
+  @media (max-width: 640px) { .rot { display: none; } }
   .modo.on kbd { color: inherit; background: transparent; border-color: transparent; }
 </style>
