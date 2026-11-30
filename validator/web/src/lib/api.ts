@@ -36,4 +36,7 @@ export const api: Api = {
   enviar: async () => {
     await pedir("POST", "/api/enviar", {});
   },
+  gravarGeral: async (texto: string) => {
+    await pedir("PUT", "/api/geral", { texto });
+  },
 };

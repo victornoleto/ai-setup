@@ -84,3 +84,17 @@ test("galeria funciona e deixa a faixa de resposta à vista", async ({ page, val
   await expect(faixa(page)).toBeVisible();
   await expect(faixa(page).getByRole("button", { name: /Aprovar/ })).toBeVisible();
 });
+
+test("diff e barra de anotação cabem em 390 px", async ({ page, validator }) => {
+  await abrir(page, validator.url);
+  for (let i = 0; i < 3; i++) await page.keyboard.press("j");
+  await expect(cabecalho(page)).toContainText("Item 4 de 9");
+  await semRolagemHorizontal(page);
+  await page.getByRole("button", { name: /Selecionar linha 14 de/ }).first().click();
+  const barra = page.getByRole("toolbar", { name: "Anotar a seleção" });
+  await expect(barra).toBeVisible();
+  const b = (await barra.boundingBox())!;
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(390);
+  await semRolagemHorizontal(page);
+});

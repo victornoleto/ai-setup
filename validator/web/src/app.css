@@ -99,6 +99,13 @@ textarea::placeholder { color: var(--quiet); }
 .md p:last-child { margin-bottom: 0; }
 .md ul, .md ol { margin: 0 0 0.6em; padding-left: 1.3em; }
 
+/* Trechos anotados (CSS Custom Highlight API, lib/anotador.svelte.ts). Nunca só cor: comentário é sublinhado
+   grosso + fundo; riscar é tachado; o ativo (cartão sob o mouse) escurece o fundo; o pendente é tracejado. */
+::highlight(anot-comentario) { background-color: var(--pri-soft); text-decoration: underline 2px var(--pri); text-underline-offset: 3px; }
+::highlight(anot-riscar) { background-color: var(--mist); text-decoration: line-through 2px var(--ink); }
+::highlight(anot-ativa) { background-color: color-mix(in oklch, var(--pri) 30%, transparent); }
+::highlight(anot-pendente) { background-color: var(--pri-soft); text-decoration: underline dashed 2px var(--pri); text-underline-offset: 3px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }

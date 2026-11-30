@@ -73,4 +73,14 @@ describe("acaoDaTecla", () => {
     expect(acaoDaTecla(t("a"), rs)).toBeNull();
     expect(acaoDaTecla(t("j"), rs)).toBeNull();
   });
+
+  it("C e D só com seleção pendente; G só na galeria", () => {
+    expect(acaoDaTecla(t("c"), { ...livre, selecao: true })).toBe("comentar");
+    expect(acaoDaTecla(t("D"), { ...livre, selecao: true })).toBe("riscar");
+    expect(acaoDaTecla(t("c"), livre)).toBeNull();
+    expect(acaoDaTecla(t("d"), livre)).toBeNull();
+    expect(acaoDaTecla(t("g"), { ...livre, galeria: true })).toBe("regiao");
+    expect(acaoDaTecla(t("g"), livre)).toBeNull();
+    expect(acaoDaTecla(t("c"), { ...livre, selecao: true, emCampo: true })).toBeNull();
+  });
 });

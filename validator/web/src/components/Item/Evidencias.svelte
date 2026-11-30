@@ -3,6 +3,8 @@
   import Miniatura from "./Miniatura.svelte";
   import AntesDepois from "./AntesDepois.svelte";
   import BlocoTexto from "./BlocoTexto.svelte";
+  import Diff from "./Diff.svelte";
+  import { anotavel } from "../../lib/anotador.svelte";
   import type { Evidencia } from "../../lib/tipos";
 
   let { evidencias, onabrir, estreito = false }: { evidencias: Evidencia[]; onabrir: (i: number) => void; estreito?: boolean } = $props();
@@ -48,7 +50,11 @@
           <span class="mono">{legenda(ev, i)} <span class="quiet">· {TIPO[ev.tipo]}</span></span>
           <button class="btn ghost sm" onclick={() => onabrir(i)} aria-label="Ampliar evidência: {legenda(ev, i)}"><Icon name="ampliar" size={13} />Ampliar</button>
         </div>
-        <BlocoTexto tipo={ev.tipo} arquivo={ev.arquivo} texto={ev.texto} />
+        {#if ev.tipo === "diff" && ev.arquivos_diff?.length}
+          <Diff arquivos={ev.arquivos_diff} indice={i} />
+        {:else}
+          <div use:anotavel={`evidencia:${i}`}><BlocoTexto tipo={ev.tipo} arquivo={ev.arquivo} texto={ev.texto} /></div>
+        {/if}
       </div>
     {/if}
   {/each}

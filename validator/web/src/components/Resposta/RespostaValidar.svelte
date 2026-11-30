@@ -22,7 +22,7 @@
   <button class="btn pri lg cheio" onclick={() => acoes.aprovar()} aria-label="Aprovar (A)"><Icon name="check" traco={2.5} />Aprovar <kbd>A</kbd></button>
   <div class="quiet ou"><span></span>ou peça uma mudança<span></span></div>
   <label for="mudanca-lateral" class="rot">O que quero que mude <kbd>M</kbd></label>
-  <textarea id="mudanca-lateral" data-campo rows="5" maxlength={MAX} placeholder="Ex.: a coluna CAGR precisa de largura mínima" value={texto}
+  <textarea id="mudanca-lateral" data-campo rows="5" maxlength={MAX} placeholder="Ex.: a coluna CAGR precisa de largura mínima. Para um trecho, selecione-o no centro." value={texto}
     oninput={(e) => (estado.rascunhos[item.id] = e.currentTarget.value)}></textarea>
   {#if texto.length > MAX * 0.9}<span class="quiet cont">{texto.length}/{MAX}</span>{/if}
   <button class="btn cheio" disabled={!acoes.podePedirMudanca()} onclick={() => acoes.pedirMudanca()} aria-label="Pedir mudança (Ctrl+Enter)">

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { criarEstado } from "./estado.svelte";
-import type { Api, Resposta, SessaoApi } from "./tipos";
+import type { Anotacao, Api, Resposta, SessaoApi } from "./tipos";
 
 function sessao(respostas: Record<string, Resposta> = {}): SessaoApi {
   const v = (id: string) => ({ id, grupo: "g", tipo: "validar" as const, titulo: id, contexto: "c" });
@@ -28,6 +28,7 @@ function api(s: SessaoApi, falhar = false): Api {
     }),
     apagar: vi.fn(async () => {}),
     enviar: vi.fn(async () => {}),
+    gravarGeral: vi.fn(async () => {}),
   };
 }
 
@@ -143,5 +144,77 @@ describe("estado", () => {
     await e.enviar();
     expect(a.enviar).toHaveBeenCalled();
     expect(e.tela).toBe("enviado");
+  });
+
+  describe("anotações", () => {
+    const an = (id: string, extra: Partial<Anotacao> = {}): Anotacao => ({ id, alvo: "contexto", tipo: "comentario", trecho: "t", texto: "x", ...extra });
+
+    it("carrega as anotações salvas", async () => {
+      const e = criarEstado(api(sessao({ a: { ...r("mudanca"), anotacoes: [an("a1")] } })));
+      await e.carregar();
+      expect(e.anotacoesDe("a").map((x) => x.id)).toEqual(["a1"]);
+    });
+
+    it("anotar item sem resposta grava mudança e não navega", async () => {
+      const a = api(sessao());
+      const e = criarEstado(a);
+      await e.carregar();
+      await e.anotar("a", an("a1"));
+      expect(a.gravar).toHaveBeenCalledWith("a", { estado: "mudanca", texto: "", opcao: null, anotacoes: [an("a1")] });
+      expect(e.estadoDe("a")).toBe("mudanca");
+      expect(e.atualId).toBe("a");
+    });
+
+    it("anotar item aprovado mantém aprovado", async () => {
+      const a = api(sessao({ a: r("aprovado") }));
+      const e = criarEstado(a);
+      await e.carregar();
+      await e.anotar("a", an("a1"));
+      expect(a.gravar).toHaveBeenCalledWith("a", expect.objectContaining({ estado: "aprovado", anotacoes: [an("a1")] }));
+    });
+
+    it("responder leva as anotações junto", async () => {
+      const a = api(sessao());
+      const e = criarEstado(a);
+      await e.carregar();
+      await e.anotar("a", an("a1"));
+      await e.responder("a", { estado: "aprovado" });
+      expect(a.gravar).toHaveBeenLastCalledWith("a", { estado: "aprovado", anotacoes: [an("a1")] });
+      expect(e.respostas.a.anotacoes).toEqual([an("a1")]);
+    });
+
+    it("editar troca o texto; remover a última de uma mudança sem texto apaga a resposta", async () => {
+      const a = api(sessao());
+      const e = criarEstado(a);
+      await e.carregar();
+      await e.anotar("a", an("a1"));
+      await e.editarAnotacao("a", "a1", "novo");
+      expect(e.anotacoesDe("a")[0].texto).toBe("novo");
+      await e.removerAnotacao("a", "a1");
+      expect(a.apagar).toHaveBeenCalledWith("a");
+      expect(e.respostas.a).toBeUndefined();
+      expect(e.anotacoesDe("a")).toEqual([]);
+    });
+
+    it("enviar grava antes o rascunho do comentário geral", async () => {
+      const a = api(sessao());
+      const e = criarEstado(a);
+      await e.carregar();
+      e.rascunhoGeral = "nota final";
+      await e.enviar();
+      expect(a.gravarGeral).toHaveBeenCalledWith("nota final");
+      expect(a.enviar).toHaveBeenCalled();
+    });
+
+    it("comentário geral carrega e grava", async () => {
+      const s = { ...sessao(), comentario_geral: "antes" };
+      const a = api(s);
+      const e = criarEstado(a);
+      await e.carregar();
+      expect(e.comentarioGeral).toBe("antes");
+      await e.gravarGeral("depois");
+      expect(a.gravarGeral).toHaveBeenCalledWith("depois");
+      expect(e.comentarioGeral).toBe("depois");
+    });
   });
 });

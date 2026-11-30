@@ -2,9 +2,11 @@
   // Conteúdo dos slides HTML da galeria: antes × depois (com Lado a lado / Deslizante) e log/diff inteiros.
   import AntesDepois from "./Item/AntesDepois.svelte";
   import BlocoTexto from "./Item/BlocoTexto.svelte";
+  import Diff from "./Item/Diff.svelte";
+  import { anotavel } from "../lib/anotador.svelte";
   import type { Evidencia } from "../lib/tipos";
 
-  let { ev, legenda }: { ev: Evidencia; legenda: string } = $props();
+  let { ev, legenda, indice }: { ev: Evidencia; legenda: string; indice: number } = $props();
   let modo = $state<"lado" | "deslizante">("lado");
 </script>
 
@@ -15,8 +17,10 @@
       <button class="btn sm" role="radio" aria-checked={modo === "deslizante"} class:on={modo === "deslizante"} onclick={() => (modo = "deslizante")}>Deslizante</button>
     </div>
     <div class="palco"><AntesDepois antes="/{ev.antes}" depois="/{ev.depois}" {legenda} {modo} /></div>
+  {:else if ev.tipo === "diff" && ev.arquivos_diff?.length}
+    <div class="texto"><Diff arquivos={ev.arquivos_diff} {indice} cheio /></div>
   {:else if ev.tipo === "log" || ev.tipo === "diff"}
-    <div class="texto"><BlocoTexto tipo={ev.tipo} arquivo={ev.arquivo} texto={ev.texto} cheio /></div>
+    <div class="texto" use:anotavel={`evidencia:${indice}`}><BlocoTexto tipo={ev.tipo} arquivo={ev.arquivo} texto={ev.texto} cheio /></div>
   {/if}
 </div>
 

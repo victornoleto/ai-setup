@@ -1,5 +1,5 @@
 // Estado da sessão em runes. Toda ação que grava passa pela api; a tela só avança depois do servidor confirmar.
-import type { Api, CorpoResposta, EstadoResposta, Grupo, Item, Resposta } from "./tipos";
+import type { Anotacao, Api, CorpoResposta, EstadoResposta, Grupo, Item, Resposta } from "./tipos";
 
 export type Tela = "carregando" | "itens" | "resumo" | "enviado" | "falhou";
 export type Progresso = {
@@ -25,6 +25,10 @@ export function criarEstado(api: Api) {
   let salvando = $state(false);
   const rascunhos = $state<Record<string, string>>({});
   const escolhas = $state<Record<string, string>>({});
+  // Anotações por item: a fonte é esta lista; cada mudança grava na hora (sem navegar).
+  const anotacoes = $state<Record<string, Anotacao[]>>({});
+  let comentarioGeral = $state("");
+  let rascunhoGeral = $state<string | null>(null);
 
   const progresso = $derived.by<Progresso>(() => {
     const porEstado: Record<EstadoResposta, number> = { aprovado: 0, mudanca: 0, pulado: 0, decidido: 0 };
@@ -81,8 +85,12 @@ export function criarEstado(api: Api) {
     get enviando() { return enviando; },
     get salvando() { return salvando; },
     get progresso() { return progresso; },
+    get comentarioGeral() { return comentarioGeral; },
+    get rascunhoGeral() { return rascunhoGeral ?? comentarioGeral; },
+    set rascunhoGeral(v: string) { rascunhoGeral = v; },
     rascunhos,
     escolhas,
+    anotacoesDe: (id: string): Anotacao[] => anotacoes[id] ?? [],
     pendentes,
     puladoAntes,
     estadoDe,
@@ -97,6 +105,8 @@ export function criarEstado(api: Api) {
         grupos = s.grupos;
         itens = s.itens;
         respostas = s.respostas;
+        comentarioGeral = s.comentario_geral ?? "";
+        for (const [id, r] of Object.entries(s.respostas)) if (r.anotacoes?.length) anotacoes[id] = [...r.anotacoes];
         const p = pendentes();
         if (p.length) {
           atualId = p[0];
@@ -115,9 +125,11 @@ export function criarEstado(api: Api) {
       // Uma gravação por vez: a tecla repetida antes do servidor confirmar não responde o mesmo item de novo.
       if (salvando) return false;
       salvando = true;
+      const ans = anotacoes[id] ?? [];
+      if (ans.length) corpo = { ...corpo, anotacoes: $state.snapshot(ans) };
       try {
         const { em } = await api.gravar(id, corpo);
-        respostas[id] = { estado: corpo.estado, texto: corpo.texto ?? "", opcao: corpo.opcao ?? null, em, rodada };
+        respostas[id] = { estado: corpo.estado, texto: corpo.texto ?? "", opcao: corpo.opcao ?? null, em, rodada, anotacoes: corpo.anotacoes };
         naoSalvo.delete(id);
         naoSalvo = new Set(naoSalvo);
         salvoEm = em;
@@ -133,6 +145,60 @@ export function criarEstado(api: Api) {
         return false;
       } finally {
         salvando = false;
+      }
+    },
+
+    // Grava a lista de anotações do item sem navegar. Sem resposta (ou pulado), o item vira "mudança";
+    // uma mudança que fica sem texto e sem anotação deixa de existir.
+    async salvarAnotacoes(id: string): Promise<boolean> {
+      const ans = $state.snapshot(anotacoes[id] ?? []);
+      const r = respostas[id];
+      const base = r && r.estado !== "pulado"
+        ? { estado: r.estado, texto: r.texto ?? "", opcao: r.opcao ?? null }
+        : { estado: "mudanca" as const, texto: (rascunhos[id] ?? "").trim(), opcao: null };
+      try {
+        if (base.estado === "mudanca" && !base.texto.trim() && !ans.length) {
+          if (r) await api.apagar(id);
+          delete respostas[id];
+          erro = null;
+          return true;
+        }
+        const corpo: CorpoResposta = { ...base, anotacoes: ans };
+        const { em } = await api.gravar(id, corpo);
+        respostas[id] = { ...base, em, rodada, anotacoes: ans.length ? ans : undefined };
+        salvoEm = em;
+        erro = null;
+        return true;
+      } catch (e) {
+        naoSalvo = new Set(naoSalvo).add(id);
+        erro = `Não salvou: ${mensagem(e)}`;
+        return false;
+      }
+    },
+
+    async anotar(id: string, an: Anotacao): Promise<boolean> {
+      anotacoes[id] = [...(anotacoes[id] ?? []), an];
+      return this.salvarAnotacoes(id);
+    },
+
+    async editarAnotacao(id: string, anId: string, texto: string): Promise<boolean> {
+      anotacoes[id] = (anotacoes[id] ?? []).map((a) => (a.id === anId ? { ...a, texto } : a));
+      return this.salvarAnotacoes(id);
+    },
+
+    async removerAnotacao(id: string, anId: string): Promise<boolean> {
+      anotacoes[id] = (anotacoes[id] ?? []).filter((a) => a.id !== anId);
+      return this.salvarAnotacoes(id);
+    },
+
+    async gravarGeral(texto: string): Promise<void> {
+      try {
+        await api.gravarGeral(texto);
+        comentarioGeral = texto;
+        if (rascunhoGeral === texto) rascunhoGeral = null;
+        erro = null;
+      } catch (e) {
+        erro = `Não salvou: ${mensagem(e)}`;
       }
     },
 
@@ -169,6 +235,11 @@ export function criarEstado(api: Api) {
       if (enviando) return;
       enviando = true;
       try {
+        if (rascunhoGeral !== null && rascunhoGeral !== comentarioGeral) {
+          await api.gravarGeral(rascunhoGeral);
+          comentarioGeral = rascunhoGeral;
+          rascunhoGeral = null;
+        }
         await api.enviar();
         tela = "enviado";
         erro = null;

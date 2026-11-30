@@ -12,6 +12,9 @@
   import { criarAcoes } from "./lib/acoes";
   import { acaoDaTecla } from "./lib/teclado";
   import { abrirGaleria, type Galeria } from "./lib/galeria";
+  import Anotador from "./components/Anotacao/Anotador.svelte";
+  import Regioes from "./components/Anotacao/Regioes.svelte";
+  import { anotador } from "./lib/anotador.svelte";
 
   const estado = criarEstado(api);
   const acoes = criarAcoes(estado);
@@ -30,10 +33,21 @@
   const ehCampo = (el: Element | null) => !!el?.matches?.("textarea, input:not([type=range]), [contenteditable=true]");
 
   // Trocar de item tira o foco do campo: senão a próxima tecla (P, J…) vira texto no item seguinte.
+  // A seleção pendente de anotação também é do item: some junto.
   $effect(() => {
     estado.atualId;
     if (ehCampo(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    anotador.descartar();
   });
+
+  // Destaque dos trechos anotados (lê as anotações do item atual, o pendente e o ativo).
+  $effect(() => anotador.repintar());
+
+  let lerTimer: ReturnType<typeof setTimeout> | undefined;
+  const lerSelecao = (atraso = 0) => {
+    clearTimeout(lerTimer);
+    lerTimer = setTimeout(() => anotador.lerSelecao(), atraso);
+  };
 
   // A galeria é do item atual: responder (que leva ao próximo), navegar ou abrir o resumo a fecha.
   $effect(() => {
@@ -56,12 +70,29 @@
     });
     galeria = g;
   }
+  anotador.ligar(estado, abrirEvidencia);
 
   function onkeydown(ev: KeyboardEvent) {
     if (estado.tela === "enviado" || estado.tela === "carregando" || estado.tela === "falhou") return;
-    const acao = acaoDaTecla(ev, { emCampo: ehCampo(document.activeElement), galeria: galeria !== null, resumo: estado.tela === "resumo" });
+    const acao = acaoDaTecla(ev, {
+      emCampo: ehCampo(document.activeElement),
+      galeria: galeria !== null,
+      resumo: estado.tela === "resumo",
+      selecao: !!anotador.pendente && !anotador.editando,
+    });
     if (!acao) return;
+    // O popover de comentário é dono de Esc e Ctrl+Enter enquanto está aberto.
+    if (anotador.editando && (acao === "esc" || acao === "ctrlEnter")) {
+      ev.preventDefault();
+      if (acao === "esc") anotador.descartar();
+      else anotador.criar("comentario", anotador.rascunho);
+      return;
+    }
     ev.preventDefault();
+    if (acao === "comentar") return anotador.comentar();
+    if (acao === "riscar") return void anotador.criar("riscar");
+    if (acao === "regiao") return void (anotador.desenhando = !anotador.desenhando);
+    if (acao === "esc" && (anotador.pendente || anotador.desenhando)) return anotador.descartar();
     if (acao === "esc") {
       // Esc no campo só tira o foco: a galeria segue aberta enquanto você escreve.
       if (ehCampo(document.activeElement)) (document.activeElement as HTMLElement).blur();
@@ -98,6 +129,7 @@
   }
 </script>
 
+<svelte:document onpointerup={() => lerSelecao(0)} onselectionchange={() => lerSelecao(250)} />
 <svelte:window {onkeydown} onfocusin={() => (emCampo = ehCampo(document.activeElement))} onfocusout={() => setTimeout(() => (emCampo = ehCampo(document.activeElement)))} />
 
 <div class="raiz" class:estreito>
@@ -139,6 +171,9 @@
         <PainelResposta {estado} {acoes} item={estado.atual} variante="lateral" />
       {/if}
       <div class="palco-galeria" class:aberta={galeria !== null} style:--faixa-h="{estreito ? faixaH : 0}px" bind:this={palco}></div>
+      {#if galeria && palco && estado.atual && estado.tela === "itens"}
+        {#key galeria}<Regioes {galeria} {palco} item={estado.atual} />{/key}
+      {/if}
       {#if estreito && listaAberta}
         <div class="lista-sobre">
           <div class="cab-sobre"><span class="forte">Itens</span>
@@ -147,6 +182,7 @@
         </div>
       {/if}
     </div>
+    <Anotador />
   {/if}
 </div>
 

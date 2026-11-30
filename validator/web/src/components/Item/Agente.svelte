@@ -1,10 +1,11 @@
 <script lang="ts">
   import Icon from "../Icon.svelte";
+  import { anotavel } from "../../lib/anotador.svelte";
   let { conferido = [], naoVerificado = [] }: { conferido?: string[]; naoVerificado?: string[] } = $props();
 </script>
 
 {#if conferido.length || naoVerificado.length}
-  <div class="agente">
+  <div class="agente" use:anotavel={"agente"}>
     {#if conferido.length}
       <div class="caixa">
         <h2>O agente conferiu</h2>

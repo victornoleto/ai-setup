@@ -7,7 +7,7 @@ import { mount, unmount } from "svelte";
 import SlideEvidencia from "../components/SlideEvidencia.svelte";
 import type { Evidencia } from "./tipos";
 
-export type Galeria = { proximo(): void; anterior(): void; fechar(): void };
+export type Galeria = { proximo(): void; anterior(): void; fechar(): void; indice(): number };
 
 const legendaDe = (ev: Evidencia, i: number) => ev.legenda || `Evidência ${i + 1}`;
 
@@ -19,7 +19,7 @@ export function abrirGaleria(evidencias: Evidencia[], indice: number, palco: HTM
     if (ev.tipo === "video") return { src: `/${ev.arquivo}`, type: "html5video", caption };
     const div = document.createElement("div");
     div.className = "slide-html";
-    montados.push(mount(SlideEvidencia, { target: div, props: { ev, legenda: caption } }));
+    montados.push(mount(SlideEvidencia, { target: div, props: { ev, legenda: caption, indice: i } }));
     return { html: div, caption };
   });
 
@@ -52,5 +52,6 @@ export function abrirGaleria(evidencias: Evidencia[], indice: number, palco: HTM
     proximo: () => inst?.getCarousel()?.next(),
     anterior: () => inst?.getCarousel()?.prev(),
     fechar: () => inst?.close(),
+    indice: () => inst?.getCarousel()?.getPageIndex() ?? -1,
   };
 }

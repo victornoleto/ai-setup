@@ -9,7 +9,8 @@
       .map((it) => {
         const r = estado.respostas[it.id];
         const op = it.tipo === "decidir" ? it.opcoes.find((o) => o.id === r.opcao)?.rotulo : undefined;
-        return { it, r, nota: [op, r.texto].filter(Boolean).join(" · ") };
+        const n = r.anotacoes?.length ?? 0;
+        return { it, r, nota: [op, r.texto, n === 1 ? "1 anotação" : n ? `${n} anotações` : ""].filter(Boolean).join(" · ") };
       })
       .sort((a, b) => b.r.em.localeCompare(a.r.em)),
   );

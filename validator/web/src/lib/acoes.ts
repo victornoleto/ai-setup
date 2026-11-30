@@ -22,13 +22,13 @@ export function criarAcoes(e: Estado) {
     },
     podePedirMudanca(): boolean {
       const it = e.atual;
-      return !!it && textoDe(e, it.id).trim().length > 0;
+      return !!it && (textoDe(e, it.id).trim().length > 0 || e.anotacoesDe(it.id).length > 0);
     },
     pedirMudanca() {
       const it = e.atual;
       if (it?.tipo !== "validar") return;
       const texto = textoDe(e, it.id).trim();
-      if (texto) e.responder(it.id, { estado: "mudanca", texto });
+      if (texto || e.anotacoesDe(it.id).length) e.responder(it.id, { estado: "mudanca", texto });
     },
     pular() {
       const it = e.atual;

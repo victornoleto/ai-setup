@@ -1,5 +1,5 @@
 {
-  "versao": 1,
+  "versao": 2,
   "titulo": "Portfolio — validações pós-run 2026-11-23",
   "grupos": [
     { "id": "B-110", "nome": "Redesign", "contexto": "Identidade C aplicada ao kit e ao backtest. Base visual das outras telas." },
@@ -39,7 +39,8 @@
     {
       "id": "b107-01", "grupo": "B-107", "tipo": "validar",
       "titulo": "Diff do botão de informação",
-      "contexto": "Mudança no template da tabela.",
+      "contexto": "Mudança no template da tabela. Clique no número de uma linha para comentar ali.",
+      "arquivos": ["web/src/app/backtest/results/stats-table.html"],
       "evidencias": [ { "tipo": "diff", "arquivo": "evidencias/stats.diff" } ]
     },
     {

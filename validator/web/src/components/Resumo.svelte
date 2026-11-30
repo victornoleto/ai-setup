@@ -6,6 +6,9 @@
   const p = $derived(estado.progresso);
   const esperam = $derived(p.faltando + p.porEstado.pulado);
   const mudancas = $derived(estado.itens.filter((it) => estado.estadoDe(it.id) === "mudanca"));
+  const observacoes = $derived(estado.itens.filter((it) => estado.estadoDe(it.id) !== "mudanca" && estado.anotacoesDe(it.id).length));
+  const nAnot = (id: string) => estado.anotacoesDe(id).length;
+  const plural = (n: number) => (n === 1 ? "1 anotação" : `${n} anotações`);
   const decisoes = $derived(
     estado.itens.flatMap((it) => {
       if (it.tipo !== "decidir" || estado.estadoDe(it.id) !== "decidido") return [];
@@ -34,7 +37,19 @@
         <h2>Mudanças pedidas</h2>
         {#each mudancas as it (it.id)}
           <button class="cartao" onclick={() => estado.ir(it.id)}>
-            <span class="forte">{it.titulo}</span><span class="quiet nota">“{estado.respostas[it.id].texto}”</span>
+            <span class="forte">{it.titulo}</span>
+            {#if estado.respostas[it.id].texto}<span class="quiet nota">“{estado.respostas[it.id].texto}”</span>{/if}
+            {#if nAnot(it.id)}<span class="quiet nota"><Icon name="comentario" size={12} /> {plural(nAnot(it.id))}</span>{/if}
+          </button>
+        {/each}
+      </section>
+    {/if}
+    {#if observacoes.length}
+      <section class="bloco">
+        <h2>Com observações</h2>
+        {#each observacoes as it (it.id)}
+          <button class="cartao" onclick={() => estado.ir(it.id)}>
+            <span class="forte">{it.titulo}</span><span class="quiet nota"><Icon name="comentario" size={12} /> {plural(nAnot(it.id))}</span>
           </button>
         {/each}
       </section>
@@ -50,6 +65,12 @@
         {/each}
       </section>
     {/if}
+    <section class="bloco">
+      <label for="comentario-geral"><h2>Comentário geral <span class="quiet peq">· opcional, vale para a entrega inteira</span></h2></label>
+      <textarea id="comentario-geral" rows="3" maxlength="20000" placeholder="Algo que não cabe num item só"
+        value={estado.rascunhoGeral} oninput={(e) => (estado.rascunhoGeral = e.currentTarget.value)}
+        onchange={(e) => estado.gravarGeral(e.currentTarget.value)}></textarea>
+    </section>
     {#if esperam}
       <div class="aviso">
         <Icon name="relogio" />
