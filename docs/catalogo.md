@@ -18,7 +18,7 @@ Skills pessoais ou de empresa ficam no `sync/` de cada um e não aparecem aqui.
 |---|---|---|---|
 | `orq-setup` | nossa | monta a fila do [orq](orq.md) para uma atividade; é a sessão que o `orq new` abre | por descrição |
 | `roteiro` | nossa | `/roteiro <assunto e fontes>`: documento-base para gravar vídeo (o `roteiro.md` que aparece na tela, descritivo e neutro, e o bastidor de quem grava), conferido contra código e prints (`bin/roteiro-verifica` nos trechos) | só por comando |
-| `validator` | nossa | leva ao dono o que só ele valida ou decide: monta a pasta de sessão, abre o [validator](validator.md), espera o Enviar e aplica as respostas | por descrição |
+| `validator` | nossa | `/validator [commit\|intervalo\|texto]`: prova sozinho o que dá e leva ao dono o que só ele valida ou decide, com anotação por trecho, linha de diff e região de imagem no [validator](validator.md); aplica as respostas | por descrição |
 | `revisao` | nossa | roteiro de validação de um diff em uma tela: por onde começar a ler, o que mudou de comportamento, o que ficou sem teste | por descrição |
 | `handoff` | nossa | o handoff mais detalhado da sessão, impresso, copiado para o clipboard e salvo em `local/handoffs/`, para colar numa sessão nova quando o contexto passar de ~50% | só por comando |
 | `spec-review` | nossa | `/spec-review <ponto>`: confere o diff contra a issue, o plano ou o card que o pediu; complementa o `/code-review`, que caça bug | só por comando |

@@ -65,6 +65,22 @@ visíveis (`kbd`) em cada ação, sem o vidro. Daltonismo: o lavanda nunca é o 
   **Enviar respostas Ctrl+Enter** e "Voltar aos itens Esc".
 - **Enviado:** "Respostas enviadas. Pode fechar esta aba."
 
+## Anotação (2026-11-30, molde: plannotator)
+- **Barra flutuante** sobre a seleção: cartão `--float-shadow`, botões fantasma "Comentar C", "Riscar D" e rótulos
+  rápidos em texto quieto. No diff, a barra fica à direita da linha, para não cobrir os números do Shift+clique.
+- **Popover** de comentário: trecho citado (barra lavanda à esquerda), campo de 3 linhas, "Cancelar Esc" e
+  "Comentar Ctrl+Enter" (primário).
+- **Trecho anotado** (CSS Custom Highlight): comentário = sublinhado lavanda de 2px + fundo `--pri-soft`;
+  riscar = tachado na cor da tinta + fundo `--mist`; o pendente fica com o sublinhado tracejado; passar o mouse
+  sobre o cartão escurece o fundo.
+- **Diff**: tabela com nº antigo e nº novo num só botão, sinal `+`/`−` em negrito, linha removida tachada.
+  Linha selecionada ou anotada tem barra de 3px à esquerda + fundo lavanda, e a marca em pílula traz ícone + número.
+- **Região na imagem**: retângulo com borda lavanda e anel claro (lê sobre qualquer imagem), com o número numa
+  pílula no canto. A região sendo desenhada é tracejada.
+- **Cartões** no painel "Sua resposta", abaixo das ações: nº em pílula, ícone + onde ("Contexto",
+  "stats.diff · x.html:13–14"), trecho em mono (3 linhas no máximo; tachado se for riscar), texto, e
+  Editar / Remover. O cartão ativo ganha anel de 2px.
+
 ## Estados (selo = ícone + palavra)
 | Estado | Visual |
 |---|---|
