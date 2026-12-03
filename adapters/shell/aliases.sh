@@ -8,8 +8,9 @@ case ":$PATH:" in
 	*) PATH="$HOME/.ai-setup/bin:$PATH"; export PATH ;;
 esac
 
-# plannotator: ao ligar, o Inbox conectaria os agentes que acha e escreveria uma nota nas instruções de cada um,
-# arquivos que este repositório governa por link. As duas coisas ficam desligadas, e o compartilhamento também.
+# plannotator: o Inbox está desligado (docs/plannotator.md). Aberto à mão, ele conectaria os agentes que acha e
+# escreveria uma nota nas instruções de cada um, arquivos que este repositório governa por link. As duas coisas
+# ficam desligadas, e o compartilhamento também.
 # As mesmas três variáveis estão no env do settings.json do Claude (docs/plannotator.md).
 export PLANNOTATOR_SHARE=disabled PLANNOTATOR_INBOX_NOTES=0 PLANNOTATOR_INBOX_CONNECT=0
 

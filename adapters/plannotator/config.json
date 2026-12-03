@@ -1,8 +1,4 @@
 {
   "share": "disabled",
-  "prompts": {
-    "inbox": {
-      "reminder": "Plannotator Inbox ligado. Use plannotator_inbox em dois casos: a skill revisao manda entregar um guia, ou falta uma decisão que só o dono toma e que trava o trabalho (send_message com um bloco :::question). Status, resumo e novidade ficam no chat. Uma thread por frente de trabalho. A resposta dele volta aqui."
-    }
-  }
+  "inboxTool": false
 }

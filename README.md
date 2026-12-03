@@ -51,7 +51,7 @@ Passo a passo, com o ai-memory e a segunda conta do Claude: [docs/instalacao.md]
 │   ├── antigravity/       skills.json, settings.json, apparmor/ (sandbox), plugin/ (regras e hook só do agy)
 │   ├── kiro/              ai-memory.md (steering)
 │   ├── playwright/        cli.config.json (config global do playwright-cli)
-│   ├── plannotator/       guide-instructions.md (instruções dos guias), config.json (chaves governadas)
+│   ├── plannotator/       config.json (chaves governadas: sem compartilhar, Inbox desligado)
 │   ├── git/ignore         gitignore global
 │   └── shell/aliases.sh   claude2, xclaude, xclaude2, xcodex, xagy, xkiro
 ├── skills/                skills nossas e copiadas (UPSTREAM.md: origem e versão)

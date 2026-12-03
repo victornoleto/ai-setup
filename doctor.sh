@@ -35,7 +35,7 @@ governadas() {
 	case "$1" in
 	.claude/settings.json) echo '{permissions, hooks, env, autoMemoryEnabled, statusLine, enabledPlugins}' ;;
 	.gemini/antigravity-cli/settings.json) echo '{permissions, enableTerminalSandbox, colorScheme, clearScrollbackOnResize, showTips, showFeedbackSurvey}' ;;
-	.plannotator/config.json) echo '{share, prompts}' ;;
+	.plannotator/config.json) echo '{share, inboxTool}' ;;
 	*) return 1 ;;
 	esac
 }
@@ -266,9 +266,10 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null && ok 
 if [ "$(sh "$SETUP/review/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/review/web/dist/src.hash" 2>/dev/null)" ]; then ok "review: dist/ bate com a fonte"
 else bad "review: dist/ mais velho que a fonte — cd review/web && npm install && npm run build"; fi
 
-# plannotator (docs/plannotator.md): ao ligar, o Inbox conecta os agentes que acha e escreve uma nota nas
-# instruções de cada um. Esses arquivos são links para adapters/ e para o GLOBAL.md, então as duas coisas ficam
-# desligadas por variável de ambiente. Opcional: só confere onde o plannotator está instalado.
+# plannotator (docs/plannotator.md): a ferramenta do Inbox fica desligada pelo config.json (conferido acima, na
+# cópia). Se o Inbox for aberto à mão, ele conecta os agentes que acha e escreve uma nota nas instruções de cada
+# um. Esses arquivos são links para adapters/ e para o GLOBAL.md, então as duas coisas ficam desligadas por
+# variável de ambiente. Opcional: só confere onde o plannotator está instalado.
 if command -v plannotator >/dev/null 2>&1; then
 	falta=""
 	for v in PLANNOTATOR_SHARE=disabled PLANNOTATOR_INBOX_NOTES=0 PLANNOTATOR_INBOX_CONNECT=0; do
@@ -280,10 +281,8 @@ if command -v plannotator >/dev/null 2>&1; then
 	[ -e "$HOME/.claude/rules/plannotator-inbox.md" ] && nota="$nota~/.claude/rules/plannotator-inbox.md "
 	[ -z "$nota" ] && ok "plannotator: sem nota do Inbox nas instruções" \
 		|| bad "plannotator: nota do Inbox em $nota— desligue em Settings → Agents do Inbox"
-	[ -f "$HOME/.plannotator/inbox/inbox.json" ] && ok "plannotator: Inbox ligado" \
-		|| note "plannotator: Inbox nunca ligado — PLANNOTATOR_INBOX_NOTES=0 PLANNOTATOR_INBOX_CONNECT=0 plannotator inbox --open"
 else
-	note "plannotator ausente: /revisao entrega o roteiro em texto (docs/plannotator.md)"
+	note "plannotator ausente: a revisão do plano fica no chat (docs/plannotator.md)"
 fi
 
 # Sem esta checagem o docs/catalogo.md envelhece na primeira skill nova.

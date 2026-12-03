@@ -12,41 +12,41 @@ A revisão da **entrega** foi pilotada nele em 2026-12-03 e saiu no mesmo dia: o
 | Para quê | Como |
 |---|---|
 | Revisar o plano antes de executar | automático: o agente sai do modo de plano e a tela abre |
-| Decisão que trava o trabalho, com você longe do chat | **Inbox**: o agente manda a pergunta e a sua resposta volta à sessão |
 
-Ler uma entrega, anotar um diff e pedir ajuste: `/revisao`, no [review](review.md).
+Ler uma entrega, anotar um diff e pedir ajuste: `/revisao`, no [review](review.md). O **Inbox** está desligado
+desde 2026-12-03: decisão que trava o trabalho é perguntada no chat.
 
 ## Instalar
 
 ```sh
 curl -fsSL https://plannotator.ai/install.sh | bash -s -- --minimal   # só o binário
-PLANNOTATOR_INBOX_NOTES=0 PLANNOTATOR_INBOX_CONNECT=0 plannotator inbox --open   # liga o Inbox, uma vez
 ```
 
 Use `--minimal`: o instalador completo configura hooks, skills e comandos em cada agente que encontra, e aqui
 quem faz isso é o `MANIFEST`. O plugin do Claude vem declarado em `adapters/claude/settings.json`
 (`plannotator@plannotator`), junto do companheiro `plannotator-run@plannotator`: um hook pequeno que encaminha
-a chamada ao plugin principal no Claude Code 2.1.326 ou mais novo. Depois de ligar o Inbox, reinicie o Claude
-Code: a ferramenta `plannotator_inbox` só entra na partida.
+a chamada ao plugin principal no Claude Code 2.1.326 ou mais novo.
 
 ## O que este repositório governa
 
-Ao ligar, o Inbox conecta os agentes que encontra e escreve uma nota nas instruções de cada um. Esses arquivos
-são links para `adapters/` e para o `GLOBAL.md`, então a nota sujaria o repositório e entraria em todo turno.
-O lembrete padrão ainda pede ao agente que seja proativo no Inbox, o oposto de uma leitura obrigatória.
+A ferramenta do Inbox e o lembrete dela ficam desligados: o lembrete entrava em todo turno, e a entrega passou
+para o `review`. Aberto à mão, o Inbox ainda conectaria os agentes que encontra e escreveria uma nota nas
+instruções de cada um. Esses arquivos são links para `adapters/` e para o `GLOBAL.md`, então as duas coisas
+ficam bloqueadas por variável.
 
 | O quê | Onde | Efeito |
 |---|---|---|
+| `"inboxTool": false` | `adapters/plannotator/config.json` → `~/.plannotator/config.json` | nenhum harness carrega a ferramenta `plannotator_inbox`, e o lembrete some com ela |
 | `PLANNOTATOR_INBOX_NOTES=0` | `env` do `settings.json` do Claude e `adapters/shell/aliases.sh` | o Inbox não escreve nota nas instruções dos agentes |
 | `PLANNOTATOR_INBOX_CONNECT=0` | idem | o Inbox não registra MCP nos agentes por conta própria |
 | `PLANNOTATOR_SHARE=disabled` e `"share": "disabled"` | idem, e `~/.plannotator/config.json` | sem link de compartilhamento: nada sobe para fora da máquina |
-| `prompts.inbox.reminder` | `adapters/plannotator/config.json` → `~/.plannotator/config.json` | o agente usa o Inbox só para decisão que trava o trabalho (o texto ainda cita o guia do `/revisao`, que saiu) |
-| instruções do guia | `adapters/plannotator/guide-instructions.md` → `~/.plannotator/guide-instructions.md` | valiam para o Guided Review do piloto; o `/revisao` não gera mais guia |
 
-Os dois arquivos de `adapters/plannotator/` são `copy` no `MANIFEST`, porque a tela do plannotator os reescreve.
-O `doctor.sh` compara o `config.json` só em `share` e `prompts`; quando diferem, o comando que ele imprime mescla
-essas duas chaves e mantém o resto do arquivo. Ele também acusa variável faltando e nota do Inbox em arquivo de
-instrução, e avisa quando o Inbox nunca foi ligado.
+O `config.json` é `copy` no `MANIFEST`, porque a tela do plannotator o reescreve. O `doctor.sh` o compara só em
+`share` e `inboxTool`; quando diferem, o comando que ele imprime mescla essas duas chaves e mantém o resto do
+arquivo. Ele também acusa variável faltando e nota do Inbox em arquivo de instrução.
+
+Para religar o Inbox: `"inboxTool": true` em `adapters/plannotator/config.json`, o comando de aplicar que o
+`doctor.sh` imprime, `plannotator inbox --open` e reiniciar o Claude Code.
 
 Duas coisas o plannotator faz sozinho, fora dessas chaves. Ele instala o companheiro no Claude
 (`claude plugin install plannotator-run@plannotator`), o que muda `enabledPlugins` no `settings.json` vivo; a
@@ -56,7 +56,8 @@ e atualização).
 
 ## Privacidade
 
-- Tudo fica em `~/.plannotator/`; o Inbox guarda cada projeto em `inbox/projects/`, em arquivos JSONL.
+- Tudo fica em `~/.plannotator/`; o que o Inbox guardou enquanto esteve ligado está em `inbox/projects/`, em
+  arquivos JSONL.
 - Ask AI e o Guided Review gerado pela tela rodam pelo `claude` local, na conta em que ele já está logado.
 - Um guia exportado como HTML carrega o visualizador de `guides.show`; o conteúdo do guia não sai da máquina.
 - Uma vez por dia cada ferramenta do plannotator manda um ping anônimo (nome, versão, semanas de uso).
@@ -65,7 +66,7 @@ e atualização).
 ## Limites conhecidos
 
 - A tela é em inglês.
-- O lembrete e a ferramenta do Inbox só mudam quando o Claude Code reinicia.
+- A ferramenta do Inbox só muda quando o Claude Code reinicia: sessão já aberta continua com ela até fechar.
 
 ## Piloto
 
@@ -94,5 +95,5 @@ Decisões que o piloto deixou:
 | Aposentar o validator | não: virou o `review` |
 | Abrir um fork | não: o review copia layout e interação, sem o código |
 | Ligar os outros harnesses ao Inbox | sem efeito: o `review` é um comando, e qualquer harness o roda |
-| Desligar o Inbox ou mantê-lo só para decisões | aberta: pergunta feita ao dono na revisão da entrega do `review` |
+| Desligar o Inbox ou mantê-lo só para decisões | desligado em 2026-12-03: resposta do dono na revisão da entrega do `review` |
 | Gerar a revisão sozinha ao fim de todo trabalho | aberta |

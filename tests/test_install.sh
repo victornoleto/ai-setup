@@ -102,20 +102,19 @@ rm -rf "$t"
 t=$(novo)
 instala "$t"
 c="$t/home/.plannotator/config.json"; r="$t/repo/adapters/plannotator/config.json"
-[ -f "$c" ] && [ -f "$t/home/.plannotator/guide-instructions.md" ] \
-	&& ok "plannotator: install cria config.json e guide-instructions.md" || bad "plannotator: install não criou os arquivos"
+[ -f "$c" ] && ok "plannotator: install cria config.json" || bad "plannotator: install não criou o config.json"
 printf '{"share":"enabled","displayOptions":{"x":1}}\n' > "$c"
 dica() { HOME="$t/home" sh "$t/repo/doctor.sh" 2>/dev/null | grep -A1 "$1" | tail -1 | sed 's/^nota *//'; }
 aplicar=$(dica 'Para aplicar sem perder')
 [ -n "$aplicar" ] && HOME="$t/home" sh -c "$aplicar"
-[ "$(jq -c '[.share, .displayOptions.x, (.prompts.inbox.reminder | type)]' "$c" 2>/dev/null)" = '["disabled",1,"string"]' ] \
+[ "$(jq -c '[.share, .displayOptions.x, .inboxTool]' "$c" 2>/dev/null)" = '["disabled",1,false]' ] \
 	&& ok "doctor: aplicar mescla as chaves governadas e mantém o resto" || bad "doctor: aplicar não mesclou ($(cat "$c"))"
 HOME="$t/home" sh "$t/repo/doctor.sh" 2>/dev/null | grep -q '^ok    copy  .plannotator/config.json' \
 	&& ok "doctor: depois de aplicar, config.json confere" || bad "doctor: config.json ainda difere depois de aplicar"
 printf '{"share":"enabled","displayOptions":{"x":1}}\n' > "$c"
 aceitar=$(dica 'Para aceitar só essas chaves')
 [ -n "$aceitar" ] && HOME="$t/home" sh -c "$aceitar"
-[ "$(jq -c 'keys' "$r" 2>/dev/null)" = '["prompts","share"]' ] && [ "$(jq -r .share "$r")" = enabled ] \
+[ "$(jq -c 'keys' "$r" 2>/dev/null)" = '["inboxTool","share"]' ] && [ "$(jq -r .share "$r")" = enabled ] \
 	&& ok "doctor: aceitar leva só as chaves governadas à referência" || bad "doctor: aceitar gravou outra coisa ($(jq -c keys "$r" 2>&1))"
 rm -rf "$t"
 
