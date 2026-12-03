@@ -80,7 +80,7 @@ O que você tem decide o caminho:
 | Você tem | Caminho |
 |---|---|
 | a ferramenta `plannotator_inbox` (no Claude Code, `mcp__plannotator__plannotator_inbox`, às vezes atrás do ToolSearch) | **Inbox:** `get_guide_brief` traz o método, o formato e as instruções do dono; escreva o guia e envie com `submit_guide` |
-| só o comando `plannotator` (Inbox desligado, outro harness) | **Guia salvo:** formato em `plannotator guide --help`, instruções do dono em `~/.plannotator/guide-instructions.md`; grave `guide.json` e `guide.patch` numa pasta temporária fora do repositório, rode `plannotator guide import --guide guide.json --patch guide.patch` e abra `plannotator review --base <de>` |
+| só o comando `plannotator` (Inbox desligado, outro harness) | **Guia salvo:** formato em `plannotator guide --help`, instruções do dono em `~/.plannotator/guide-instructions.md`; grave `guide.json` e `guide.patch` numa pasta temporária fora do repositório, rode `plannotator guide import --guide guide.json --patch guide.patch` e abra a revisão com `gate` (abaixo) |
 | nenhum dos dois | **Texto:** o roteiro do fim desta skill, na resposta |
 
 A ferramenta respondeu que o Inbox está desligado: siga pelo guia salvo. Sem dono presente (fila sem
@@ -107,8 +107,10 @@ Use em `thread` o nome da frente de trabalho (a branch ou o assunto), para as ro
 conversa. Depois de enviar, diga ao dono em uma linha o assunto e o link da thread e termine o turno: a resposta
 dele chega sozinha.
 
-No guia salvo, a resposta do dono é a saída do `plannotator review`, ou a mensagem que o plannotator manda à
-sessão quando ele envia.
+No guia salvo, abra a revisão com `gate`: é ele que faz a aprovação sem comentário chegar até você, e o passo 8
+depende dela. No Claude Code, pela ferramenta `mcp__plannotator__plannotator` (`action: review`,
+`options.base: <de>`, `gate: true`); nos outros, `plannotator review --base <de> --gate`. A resposta do dono é a
+saída do comando, ou a mensagem que o plannotator manda à sessão quando ele envia.
 
 Feito quando o envio devolveu o id da thread (Inbox), `plannotator guide list` mostra o guia (guia salvo), ou
 o roteiro está na resposta (texto).
