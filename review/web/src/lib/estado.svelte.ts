@@ -1,234 +1,231 @@
-// Estado da sessão em runes. Toda ação que grava passa pela api; a tela só avança depois do servidor confirmar.
-import type { Anotacao, Api, CorpoResposta, EstadoResposta, Grupo, Item, Resposta } from "./tipos";
+// Estado da página em runes. Toda ação que grava passa pela api; a tela só muda depois do servidor confirmar.
+import { ErroApi } from "./api";
+import { aberto, vereditoDe } from "./regras";
+import type { Anotacao, Api, ArquivoPatch, Bloco, Cabecalho, CorpoAnotacao, Decisao, Secao, Veredito } from "./tipos";
 
-export type Tela = "carregando" | "itens" | "resumo" | "enviado" | "falhou";
-export type Progresso = {
-  total: number;
-  respondidos: number;
-  faltando: number;
-  porEstado: Record<EstadoResposta, number>;
-};
+export type Tela = "carregando" | "documento" | "resumo" | "enviado" | "falhou";
+export type Progresso = { total: number; aprovadas: number; faltando: number };
 
-export function criarEstado(api: Api) {
+const INTERVALO_PULSO = 1500;
+const novoId = () => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** `recarregar`: a rodada nova vem de outra subida do servidor, com outro token: só a página inteira o traz. */
+export function criarEstado(api: Api, recarregar: () => void = () => location.reload()) {
   let titulo = $state("");
   let pasta = $state("");
   let rodada = $state(1);
-  let grupos = $state<Grupo[]>([]);
-  let itens = $state<Item[]>([]);
-  let respostas = $state<Record<string, Resposta>>({});
+  let cabecalho = $state<Cabecalho>({ repositorio: null, alvo: null, patch: null, veredito: null });
+  let abertura = $state<Bloco[]>([]);
+  let secoes = $state<Secao[]>([]);
+  let arquivos = $state<ArquivoPatch[]>([]);
+  let anotacoes = $state<Anotacao[]>([]);
+  let decisoes = $state<Record<string, Decisao>>({});
+  let comentarioGeral = $state("");
+  let rascunhoGeral = $state<string | null>(null);
   let atualId = $state<string | null>(null);
+  // Pedido de rolagem: muda de identidade a cada pedido (teclado, sumário, aprovar). A rolagem do leitor não pede.
+  let rolagem = $state<{ id: string } | null>(null);
   let salvoEm = $state<string | null>(null);
   let naoSalvo = $state(new Set<string>());
   let erro = $state<string | null>(null);
   let tela = $state<Tela>("carregando");
   let enviando = $state(false);
   let salvando = $state(false);
-  const rascunhos = $state<Record<string, string>>({});
-  const escolhas = $state<Record<string, string>>({});
-  // Anotações por item: a fonte é esta lista; cada mudança grava na hora (sem navegar).
-  const anotacoes = $state<Record<string, Anotacao[]>>({});
-  let comentarioGeral = $state("");
-  let rascunhoGeral = $state<string | null>(null);
+  // Anotação que nunca chegou ao servidor: tentar de novo manda o alvo inteiro, não só o texto.
+  const naoCriadas = new Map<string, CorpoAnotacao>();
 
   const progresso = $derived.by<Progresso>(() => {
-    const porEstado: Record<EstadoResposta, number> = { aprovado: 0, mudanca: 0, pulado: 0, decidido: 0 };
-    for (const it of itens) {
-      const r = respostas[it.id];
-      if (r) porEstado[r.estado]++;
-    }
-    const respondidos = porEstado.aprovado + porEstado.mudanca + porEstado.decidido;
-    return { total: itens.length, respondidos, faltando: itens.length - respondidos - porEstado.pulado, porEstado };
+    const aprovadas = secoes.filter((s) => s.estado === "aprovada").length;
+    return { total: secoes.length, aprovadas, faltando: secoes.length - aprovadas };
   });
+  const pedidosAbertos = $derived(anotacoes.filter(aberto));
+  const veredito = $derived<Veredito>(vereditoDe(secoes, anotacoes, decisoes, abertura));
 
-  function puladoAntes(id: string): boolean {
-    const r = respostas[id];
-    return r?.estado === "pulado" && (r.rodada ?? 0) < rodada;
+  const indice = (id: string | null) => secoes.findIndex((s) => s.id === id);
+
+  function ir(id: string): void {
+    if (indice(id) < 0) return;
+    atualId = id;
+    rolagem = { id };
+    if (tela === "resumo") tela = "documento";
   }
 
-  function estadoDe(id: string): EstadoResposta | "espera" {
-    const r = respostas[id];
-    return !r || puladoAntes(id) ? "espera" : r.estado;
+  function falhou(e: unknown, prefixo = "Não salvou"): void {
+    erro = e instanceof ErroApi && e.status === 403
+      ? "Esta página é de uma rodada anterior. Recarregue."
+      : `${prefixo}: ${mensagem(e)}`;
   }
 
-  function pendentes(): string[] {
-    return itens.filter((it) => !respostas[it.id] || puladoAntes(it.id)).map((it) => it.id);
+  function marcar(id: string, salvo: boolean): void {
+    const s = new Set(naoSalvo);
+    if (salvo) s.delete(id);
+    else s.add(id);
+    naoSalvo = s;
   }
 
-  function indice(id: string | null): number {
-    return itens.findIndex((it) => it.id === id);
-  }
-
-  function irAoProximoPendente(): void {
-    const p = pendentes();
-    if (!p.length) {
-      tela = "resumo";
-      return;
+  /** Roda uma gravação; devolve o resultado, ou null se falhou (com o aviso já posto). */
+  async function gravar<T>(fn: () => Promise<T>): Promise<T | null> {
+    try {
+      const r = await fn();
+      erro = null;
+      return r;
+    } catch (e) {
+      falhou(e);
+      return null;
     }
-    const i = indice(atualId);
-    atualId = p.find((id) => indice(id) > i) ?? p[0];
-    tela = "itens";
+  }
+
+  async function aprovarUma(id: string): Promise<boolean> {
+    const r = await gravar(() => api.aprovarSecao(id));
+    const s = secoes[indice(id)];
+    if (!r || !s) return false;
+    s.estado = "aprovada";
+    salvoEm = r.em;
+    return true;
+  }
+
+  async function gravarAnotacao(id: string, corpo: Parameters<Api["gravarAnotacao"]>[1]): Promise<Anotacao | null> {
+    const an = await gravar(() => api.gravarAnotacao(id, corpo));
+    marcar(id, an !== null);
+    if (!an) return null;
+    naoCriadas.delete(id);
+    const i = anotacoes.findIndex((a) => a.id === id);
+    if (i < 0) anotacoes.push(an);
+    else anotacoes[i] = an;
+    salvoEm = an.conversa.at(-1)?.em || salvoEm;
+    return an;
   }
 
   return {
     get titulo() { return titulo; },
     get pasta() { return pasta; },
     get rodada() { return rodada; },
-    get grupos() { return grupos; },
-    get itens() { return itens; },
-    get respostas() { return respostas; },
+    get cabecalho() { return cabecalho; },
+    get abertura() { return abertura; },
+    get secoes() { return secoes; },
+    get arquivos() { return arquivos; },
+    get anotacoes() { return anotacoes; },
+    get decisoes() { return decisoes; },
     get atualId() { return atualId; },
-    get atual(): Item | undefined { return itens.find((it) => it.id === atualId); },
+    get atual(): Secao | undefined { return secoes[indice(atualId)]; },
+    get rolagem() { return rolagem; },
     get salvoEm() { return salvoEm; },
     get naoSalvo() { return naoSalvo; },
     get erro() { return erro; },
     get tela() { return tela; },
     get enviando() { return enviando; },
-    get salvando() { return salvando; },
     get progresso() { return progresso; },
+    get pedidosAbertos() { return pedidosAbertos; },
+    get veredito() { return veredito; },
     get comentarioGeral() { return comentarioGeral; },
     get rascunhoGeral() { return rascunhoGeral ?? comentarioGeral; },
     set rascunhoGeral(v: string) { rascunhoGeral = v; },
-    rascunhos,
-    escolhas,
-    anotacoesDe: (id: string): Anotacao[] => anotacoes[id] ?? [],
-    pendentes,
-    puladoAntes,
-    estadoDe,
     indice,
+    anotacoesDe: (secaoId: string): Anotacao[] => anotacoes.filter((a) => a.secao === secaoId),
+    /** O número do cartão: a posição na lista, a partir de 1. */
+    numero: (anId: string): number => anotacoes.findIndex((a) => a.id === anId) + 1,
 
     async carregar(): Promise<void> {
       try {
         const s = await api.carregarSessao();
-        titulo = s.titulo;
-        pasta = s.pasta;
-        rodada = s.rodada;
-        grupos = s.grupos;
-        itens = s.itens;
-        respostas = s.respostas;
-        comentarioGeral = s.comentario_geral ?? "";
-        for (const [id, r] of Object.entries(s.respostas)) if (r.anotacoes?.length) anotacoes[id] = [...r.anotacoes];
-        const p = pendentes();
-        if (p.length) {
-          atualId = p[0];
-          tela = "itens";
-        } else {
-          atualId = itens[0]?.id ?? null;
-          tela = "resumo";
-        }
+        ({ titulo, pasta, rodada, cabecalho, abertura, secoes, arquivos, anotacoes, decisoes } = s);
+        comentarioGeral = s.comentario_geral;
+        const primeira = secoes.find((x) => x.estado !== "aprovada") ?? secoes[0];
+        atualId = primeira?.id ?? null;
+        if (primeira && primeira !== secoes[0]) rolagem = { id: primeira.id };
+        tela = "documento";
       } catch (e) {
         erro = mensagem(e);
         tela = "falhou";
       }
     },
 
-    async responder(id: string, corpo: CorpoResposta): Promise<boolean> {
-      // Uma gravação por vez: a tecla repetida antes do servidor confirmar não responde o mesmo item de novo.
-      if (salvando) return false;
+    ir,
+    /** A seção em leitura mudou porque o leitor rolou: não pede rolagem. */
+    marcarLeitura(id: string): void {
+      if (indice(id) >= 0) atualId = id;
+    },
+    proxima(): void {
+      const i = indice(atualId);
+      if (i >= 0 && i < secoes.length - 1) ir(secoes[i + 1].id);
+    },
+    anterior(): void {
+      const i = indice(atualId);
+      if (i > 0) ir(secoes[i - 1].id);
+    },
+
+    /** Aprova e vai à próxima seção não aprovada (depois desta, ou a primeira que falta); sem nenhuma, o resumo. */
+    async aprovar(id: string): Promise<void> {
+      // Uma gravação por vez: a tecla repetida antes do servidor confirmar não aprova a seção seguinte.
+      if (salvando) return;
       salvando = true;
-      const ans = anotacoes[id] ?? [];
-      if (ans.length) corpo = { ...corpo, anotacoes: $state.snapshot(ans) };
       try {
-        const { em } = await api.gravar(id, corpo);
-        respostas[id] = { estado: corpo.estado, texto: corpo.texto ?? "", opcao: corpo.opcao ?? null, em, rodada, anotacoes: corpo.anotacoes };
-        naoSalvo.delete(id);
-        naoSalvo = new Set(naoSalvo);
-        salvoEm = em;
-        erro = null;
-        delete rascunhos[id];
-        delete escolhas[id];
-        atualId = id;
-        irAoProximoPendente();
-        return true;
-      } catch (e) {
-        naoSalvo = new Set(naoSalvo).add(id);
-        erro = `Não salvou: ${mensagem(e)}`;
-        return false;
+        if (!(await aprovarUma(id))) return;
+        const faltam = secoes.filter((s) => s.estado !== "aprovada");
+        const i = indice(id);
+        const alvo = faltam.find((s) => indice(s.id) > i) ?? faltam[0];
+        if (alvo) ir(alvo.id);
+        else tela = "resumo";
       } finally {
         salvando = false;
       }
     },
 
-    // Grava a lista de anotações do item sem navegar. Sem resposta (ou pulado), o item vira "mudança";
-    // uma mudança que fica sem texto e sem anotação deixa de existir.
-    async salvarAnotacoes(id: string): Promise<boolean> {
-      const ans = $state.snapshot(anotacoes[id] ?? []);
-      const r = respostas[id];
-      const base = r && r.estado !== "pulado"
-        ? { estado: r.estado, texto: r.texto ?? "", opcao: r.opcao ?? null }
-        : { estado: "mudanca" as const, texto: (rascunhos[id] ?? "").trim(), opcao: null };
-      try {
-        if (base.estado === "mudanca" && !base.texto.trim() && !ans.length) {
-          if (r) await api.apagar(id);
-          delete respostas[id];
-          erro = null;
-          return true;
-        }
-        const corpo: CorpoResposta = { ...base, anotacoes: ans };
-        const { em } = await api.gravar(id, corpo);
-        respostas[id] = { ...base, em, rodada, anotacoes: ans.length ? ans : undefined };
-        salvoEm = em;
-        erro = null;
-        return true;
-      } catch (e) {
-        naoSalvo = new Set(naoSalvo).add(id);
-        erro = `Não salvou: ${mensagem(e)}`;
-        return false;
-      }
+    async desaprovar(id: string): Promise<void> {
+      const s = secoes[indice(id)];
+      if (s && (await gravar(() => api.desaprovarSecao(id).then(() => true)))) s.estado = "pendente";
     },
 
-    async anotar(id: string, an: Anotacao): Promise<boolean> {
-      anotacoes[id] = [...(anotacoes[id] ?? []), an];
-      return this.salvarAnotacoes(id);
+    async aprovarFaltantes(): Promise<void> {
+      for (const s of secoes.filter((x) => x.estado !== "aprovada")) if (!(await aprovarUma(s.id))) return;
     },
 
-    async editarAnotacao(id: string, anId: string, texto: string): Promise<boolean> {
-      anotacoes[id] = (anotacoes[id] ?? []).map((a) => (a.id === anId ? { ...a, texto } : a));
-      return this.salvarAnotacoes(id);
+    /** Cria a anotação. Se não gravar, ela fica na lista marcada como não salva, para o texto não se perder. */
+    async anotar(corpo: CorpoAnotacao): Promise<Anotacao | null> {
+      const id = novoId();
+      const an = await gravarAnotacao(id, corpo);
+      if (an) return an;
+      const { texto, ...alvo } = corpo;
+      naoCriadas.set(id, corpo);
+      anotacoes.push({ ...alvo, id, conversa: texto ? [{ de: "dono", texto, rodada, em: "" }] : [] });
+      return null;
     },
 
-    async removerAnotacao(id: string, anId: string): Promise<boolean> {
-      anotacoes[id] = (anotacoes[id] ?? []).filter((a) => a.id !== anId);
-      return this.salvarAnotacoes(id);
+    /** Texto do dono num cartão: edita a mensagem dele desta rodada ou responde ao agente (o servidor decide). */
+    async responder(anId: string, texto: string): Promise<boolean> {
+      const an = anotacoes.find((a) => a.id === anId);
+      if (!an) return false;
+      const criar = naoCriadas.get(anId);
+      return (await gravarAnotacao(anId, criar ? { ...criar, texto } : { tipo: an.tipo, texto })) !== null;
+    },
+
+    async remover(anId: string): Promise<void> {
+      // A que nunca chegou ao servidor sai só daqui.
+      if (!naoCriadas.has(anId) && !(await gravar(() => api.removerAnotacao(anId).then(() => true)))) return;
+      naoCriadas.delete(anId);
+      marcar(anId, true);
+      anotacoes = anotacoes.filter((a) => a.id !== anId);
+    },
+
+    async decidir(id: string, corpo: { opcao?: string; texto?: string }): Promise<void> {
+      const r = await gravar(() => api.decidir(id, corpo));
+      if (!r) return;
+      decisoes[id] = { opcao: corpo.opcao ?? null, texto: corpo.texto ?? "", em: r.em, rodada };
+      salvoEm = r.em;
+    },
+
+    async desfazerDecisao(id: string): Promise<void> {
+      if (await gravar(() => api.desfazerDecisao(id).then(() => true))) delete decisoes[id];
     },
 
     async gravarGeral(texto: string): Promise<void> {
-      try {
-        await api.gravarGeral(texto);
-        comentarioGeral = texto;
-        if (rascunhoGeral === texto) rascunhoGeral = null;
-        erro = null;
-      } catch (e) {
-        erro = `Não salvou: ${mensagem(e)}`;
-      }
+      if (!(await gravar(() => api.gravarGeral(texto).then(() => true)))) return;
+      comentarioGeral = texto;
+      if (rascunhoGeral === texto) rascunhoGeral = null;
     },
 
-    async desfazer(id: string): Promise<void> {
-      try {
-        await api.apagar(id);
-        delete respostas[id];
-        erro = null;
-      } catch (e) {
-        erro = `Não salvou: ${mensagem(e)}`;
-      }
-    },
-
-    ir(id: string): void {
-      if (indice(id) >= 0) {
-        atualId = id;
-        tela = "itens";
-      }
-    },
-    proximo(): void {
-      const i = indice(atualId);
-      if (i >= 0 && i < itens.length - 1) atualId = itens[i + 1].id;
-    },
-    anterior(): void {
-      const i = indice(atualId);
-      if (i > 0) atualId = itens[i - 1].id;
-    },
-    proximoPendente: irAoProximoPendente,
-    abrirResumo(): void { tela = "resumo"; },
-    voltarAosItens(): void { if (tela === "resumo") tela = "itens"; },
+    abrirResumo(): void { if (tela === "documento") tela = "resumo"; },
+    voltar(): void { if (tela === "resumo") tela = "documento"; },
     limparErro(): void { erro = null; },
 
     async enviar(): Promise<void> {
@@ -244,10 +241,33 @@ export function criarEstado(api: Api) {
         tela = "enviado";
         erro = null;
       } catch (e) {
-        erro = `Não enviou: ${mensagem(e)}`;
+        falhou(e, "Não enviou");
       } finally {
         enviando = false;
       }
+    },
+
+    /** Depois do envio: consulta o servidor até a rodada seguinte abrir nesta pasta, e recarrega. Devolve o parar. */
+    esperarVersao(): () => void {
+      let parado = false;
+      let timer: ReturnType<typeof setTimeout>;
+      const consultar = async () => {
+        try {
+          const p = await api.pulso(pasta);
+          if (!parado && p.pasta === pasta && p.rodada > rodada) {
+            parado = true;
+            return recarregar();
+          }
+        } catch {
+          // entre as rodadas o servidor está fora do ar: segue consultando
+        }
+        if (!parado) timer = setTimeout(consultar, INTERVALO_PULSO);
+      };
+      timer = setTimeout(consultar, INTERVALO_PULSO);
+      return () => {
+        parado = true;
+        clearTimeout(timer);
+      };
     },
   };
 }

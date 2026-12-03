@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { acaoDaTecla, type Contexto } from "./teclado";
 
-const livre: Contexto = { emCampo: false, galeria: false, resumo: false };
+const livre: Contexto = { emCampo: false, galeria: false, modal: false, resumo: false };
 const t = (key: string, mod: Partial<{ ctrlKey: boolean; altKey: boolean; metaKey: boolean; shiftKey: boolean }> = {}) => ({
   key,
   ctrlKey: false,
@@ -13,74 +13,72 @@ const t = (key: string, mod: Partial<{ ctrlKey: boolean; altKey: boolean; metaKe
 
 describe("acaoDaTecla", () => {
   it.each([
+    ["j", "proxima"],
+    ["J", "proxima"],
+    ["k", "anterior"],
     ["a", "aprovar"],
     ["A", "aprovar"],
-    ["m", "focarCampo"],
-    ["p", "pular"],
-    ["j", "proximo"],
-    ["ArrowRight", "proximo"],
-    ["k", "anterior"],
-    ["ArrowLeft", "anterior"],
     ["e", "evidencia"],
     ["r", "resumo"],
     ["Escape", "esc"],
-  ])("%s → %s", (key, acao) => {
+  ])("lendo: %s → %s", (key, acao) => {
     expect(acaoDaTecla(t(key), livre)).toBe(acao);
   });
 
-  it("números escolhem opção de 1 a 9", () => {
-    expect(acaoDaTecla(t("3"), livre)).toEqual({ opcao: 3 });
-    expect(acaoDaTecla(t("9"), livre)).toEqual({ opcao: 9 });
-    expect(acaoDaTecla(t("0"), livre)).toBeNull();
+  it.each(["m", "p", "1", "9", "x", "Enter", " ", "ArrowRight", "ArrowLeft", "c", "q", "d", "l", "g"])("lendo: %s não faz nada", (key) => {
+    expect(acaoDaTecla(t(key), livre)).toBeNull();
   });
 
-  it("Ctrl+Enter", () => {
-    expect(acaoDaTecla(t("Enter", { ctrlKey: true }), livre)).toBe("ctrlEnter");
-    expect(acaoDaTecla(t("Enter", { metaKey: true }), livre)).toBe("ctrlEnter");
-    expect(acaoDaTecla(t("Enter"), livre)).toBeNull();
+  it.each([
+    ["c", "comentar"],
+    ["C", "comentar"],
+    ["q", "perguntar"],
+    ["d", "riscar"],
+    ["l", "joinha"],
+  ])("com seleção: %s → %s", (key, acao) => {
+    expect(acaoDaTecla(t(key), { ...livre, selecao: true })).toBe(acao);
+    expect(acaoDaTecla(t(key), { ...livre, galeria: true, selecao: true })).toBe(acao);
+    expect(acaoDaTecla(t(key), { ...livre, modal: true, selecao: true })).toBe(acao);
   });
 
-  it("dentro do campo só Esc e Ctrl+Enter passam", () => {
-    const campo = { ...livre, emCampo: true };
-    for (const k of ["a", "m", "p", "j", "k", "1", "e", "r", "ArrowRight"]) expect(acaoDaTecla(t(k), campo)).toBeNull();
-    expect(acaoDaTecla(t("Escape"), campo)).toBe("esc");
-    expect(acaoDaTecla(t("Enter", { ctrlKey: true }), campo)).toBe("ctrlEnter");
+  it("setas trocam a evidência na galeria e o arquivo no modal", () => {
+    expect(acaoDaTecla(t("ArrowRight"), { ...livre, galeria: true })).toBe("slideProximo");
+    expect(acaoDaTecla(t("ArrowLeft"), { ...livre, galeria: true })).toBe("slideAnterior");
+    expect(acaoDaTecla(t("ArrowRight"), { ...livre, modal: true })).toBe("arquivoProximo");
+    expect(acaoDaTecla(t("ArrowLeft"), { ...livre, modal: true })).toBe("arquivoAnterior");
   });
 
-  it("modificadores passam direto para o navegador", () => {
-    expect(acaoDaTecla(t("r", { ctrlKey: true }), livre)).toBeNull();
-    expect(acaoDaTecla(t("a", { metaKey: true }), livre)).toBeNull();
-    expect(acaoDaTecla(t("j", { altKey: true }), livre)).toBeNull();
-  });
-
-  it("com a galeria aberta, setas trocam a evidência e o resto do teclado segue valendo", () => {
-    const gl = { ...livre, galeria: true };
-    expect(acaoDaTecla(t("ArrowRight"), gl)).toBe("slideProximo");
-    expect(acaoDaTecla(t("ArrowLeft"), gl)).toBe("slideAnterior");
-    expect(acaoDaTecla(t("Escape"), gl)).toBe("esc");
-    expect(acaoDaTecla(t("a"), gl)).toBe("aprovar");
-    expect(acaoDaTecla(t("m"), gl)).toBe("focarCampo");
-    expect(acaoDaTecla(t("j"), gl)).toBe("proximo");
-    expect(acaoDaTecla(t("e"), gl)).toBeNull();
-    expect(acaoDaTecla(t("Enter", { ctrlKey: true }), gl)).toBe("ctrlEnter");
-    expect(acaoDaTecla(t("ArrowRight"), { ...gl, emCampo: true })).toBeNull();
-  });
-
-  it("no resumo só Esc e Ctrl+Enter", () => {
-    const rs = { ...livre, resumo: true };
-    expect(acaoDaTecla(t("Escape"), rs)).toBe("esc");
-    expect(acaoDaTecla(t("Enter", { ctrlKey: true }), rs)).toBe("ctrlEnter");
-    expect(acaoDaTecla(t("a"), rs)).toBeNull();
-    expect(acaoDaTecla(t("j"), rs)).toBeNull();
-  });
-
-  it("C e D só com seleção pendente; G só na galeria", () => {
-    expect(acaoDaTecla(t("c"), { ...livre, selecao: true })).toBe("comentar");
-    expect(acaoDaTecla(t("D"), { ...livre, selecao: true })).toBe("riscar");
-    expect(acaoDaTecla(t("c"), livre)).toBeNull();
-    expect(acaoDaTecla(t("d"), livre)).toBeNull();
+  it("G marca região só na galeria", () => {
     expect(acaoDaTecla(t("g"), { ...livre, galeria: true })).toBe("regiao");
-    expect(acaoDaTecla(t("g"), livre)).toBeNull();
-    expect(acaoDaTecla(t("c"), { ...livre, selecao: true, emCampo: true })).toBeNull();
+    expect(acaoDaTecla(t("g"), { ...livre, modal: true })).toBeNull();
+  });
+
+  // Galeria e modal cobrem a leitura: aprovar ou trocar de seção sem ver o texto seria um engano.
+  it.each(["a", "j", "k", "e", "r"])("com a leitura coberta, %s não faz nada", (key) => {
+    expect(acaoDaTecla(t(key), { ...livre, galeria: true })).toBeNull();
+    expect(acaoDaTecla(t(key), { ...livre, modal: true })).toBeNull();
+  });
+
+  it.each(["a", "j", "k", "e", "r", "c", "q", "d", "l", "g", "ArrowRight"])("em campo de texto, %s não faz nada", (key) => {
+    expect(acaoDaTecla(t(key), { ...livre, emCampo: true, selecao: true, galeria: true })).toBeNull();
+  });
+
+  it("em campo de texto, Esc e Ctrl+Enter passam", () => {
+    const ctx = { ...livre, emCampo: true };
+    expect(acaoDaTecla(t("Escape"), ctx)).toBe("esc");
+    expect(acaoDaTecla(t("Enter", { ctrlKey: true }), ctx)).toBe("ctrlEnter");
+    expect(acaoDaTecla(t("Enter", { metaKey: true }), ctx)).toBe("ctrlEnter");
+    expect(acaoDaTecla(t("Enter"), ctx)).toBeNull();
+  });
+
+  it("no Resumo só Esc e Ctrl+Enter", () => {
+    const ctx = { ...livre, resumo: true };
+    expect(acaoDaTecla(t("Escape"), ctx)).toBe("esc");
+    expect(acaoDaTecla(t("Enter", { ctrlKey: true }), ctx)).toBe("ctrlEnter");
+    for (const key of ["a", "j", "k", "r", "e"]) expect(acaoDaTecla(t(key), ctx)).toBeNull();
+  });
+
+  it.each(["ctrlKey", "altKey", "metaKey"] as const)("com %s a tecla é do navegador", (mod) => {
+    for (const key of ["a", "j", "r", "c", "l"]) expect(acaoDaTecla(t(key, { [mod]: true }), { ...livre, selecao: true })).toBeNull();
   });
 });
