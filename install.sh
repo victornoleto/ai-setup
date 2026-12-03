@@ -90,6 +90,17 @@ done <<EOF
 $(manifest_lines)
 EOF
 
+# Skill renomeada ou removida deixa o link antigo quebrado. Sai o link cujo alvo era deste repositório e não
+# existe mais; link quebrado que aponta para fora não é nosso e fica.
+for d in .claude .agents .kiro; do
+	for l in "$HOME/$d/skills"/*; do
+		[ -L "$l" ] && [ ! -e "$l" ] || continue
+		case "$(readlink "$l")" in
+		"$SETUP"/*) rm "$l"; say "link  $d/skills/$(basename "$l") removido (o alvo saiu do repositório)" ;;
+		esac
+	done
+done
+
 # --- CLIs do npm global ---
 npm_global() {   # binário pacote
 	command -v "$1" >/dev/null 2>&1 && return 0

@@ -119,4 +119,17 @@ aceitar=$(dica 'Para aceitar só essas chaves')
 	&& ok "doctor: aceitar leva só as chaves governadas à referência" || bad "doctor: aceitar gravou outra coisa ($(jq -c keys "$r" 2>&1))"
 rm -rf "$t"
 
+# 9. Skill renomeada ou removida: o link quebrado que aponta para dentro do repositório sai no install seguinte.
+#    Link quebrado que aponta para fora não é do ai-setup e fica.
+t=$(novo)
+instala "$t"
+ln -s "$t/repo/skills/nao-existe-mais" "$t/home/.claude/skills/nao-existe-mais"
+ln -s "$t/fora/qualquer" "$t/home/.claude/skills/de-fora"
+instala "$t"
+[ ! -L "$t/home/.claude/skills/nao-existe-mais" ] && ok "skill removida: o link quebrado do repositório sai" \
+	|| bad "skill removida: o link quebrado continua"
+[ -L "$t/home/.claude/skills/de-fora" ] && ok "skill removida: link quebrado de fora fica" \
+	|| bad "skill removida: apagou um link que não é do repositório"
+rm -rf "$t"
+
 exit $falhas
