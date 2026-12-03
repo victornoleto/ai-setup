@@ -1,25 +1,30 @@
 """Servidor HTTP do review: uma pasta de sessão, só em 127.0.0.1. Molde de orq/src/orq/web/server.py.
 
-Serve a página compilada (web/dist) com um token injetado, a sessão, as evidências (só de <pasta>/evidencias) e
-grava as respostas. Escrita só com Host e Origin locais e o token. Spec: docs/specs/2026-11-23-valida-design.md.
+Serve a página compilada (web/dist) com um token injetado, o documento lido do review.md, o diff de um arquivo do
+patch, as evidências (só de <pasta>/evidencias) e grava as respostas. Escrita só com Host e Origin locais e o token.
+Spec: docs/specs/2026-12-03-review-design.md.
 """
 from __future__ import annotations
 
 import hmac
 import json
 import mimetypes
+import re
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
-from sessao import Respostas, caminho_evidencia, carregar
+from documento import carregar
+from sessao import Respostas, caminho_evidencia
 
 DIST = Path(__file__).resolve().parent / "web" / "dist"
 CSP = ("default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-MAX_BODY = 512_000  # respostas com anotações (trecho + âncora) passam de 64 kB
+MAX_BODY = 512_000  # uma anotação com trecho e texto longos passa de 64 kB
+ROTA_RE = re.compile(r"^/api/(secoes|anotacoes|decisoes)/([^/]+)$")
+NOMES = {"secoes": "seção", "anotacoes": "anotação", "decisoes": "decisão"}
 META = '<meta name="review-token" content="">'
 MIME_EXTRA = {".svg": "image/svg+xml", ".webp": "image/webp", ".webm": "video/webm", ".mp4": "video/mp4",
               ".log": "text/plain; charset=utf-8", ".diff": "text/plain; charset=utf-8",
@@ -32,11 +37,12 @@ class ReviewServer(ThreadingHTTPServer):
 
     def __init__(self, pasta: Path, porta: int):
         self.pasta = Path(pasta).resolve()
-        self.sessao = carregar(self.pasta)
-        self.respostas = Respostas(self.pasta, self.sessao)
+        self.doc = carregar(self.pasta)
+        self.respostas = Respostas(self.pasta, self.doc)
         self.respostas.abrir()
-        self.token = secrets.token_urlsafe(32)
+        self.token = secrets.token_urlsafe(32)  # novo a cada subida: a aba de uma rodada anterior não escreve nesta
         self.enviado = threading.Event()
+        self.pulso = threading.Event()  # uma página desta pasta está aberta, esperando a versão nova
         self.trava = threading.Lock()
         super().__init__(("127.0.0.1", porta), Handler)
 
@@ -127,11 +133,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if not self._host_ok():
             return self._erro(403, "host não permitido")
-        caminho = urlsplit(self.path).path
+        url = urlsplit(self.path)
+        caminho = url.path
         if caminho in ("/", "/index.html"):
             return self._index()
         if caminho == "/api/sessao":
             return self._sessao()
+        if caminho == "/api/pulso":
+            return self._pulso(parse_qs(url.query).get("pasta", [""])[0])
+        if caminho == "/api/arquivo":
+            return self._arquivo(parse_qs(url.query).get("caminho", [""])[0])
         if caminho.startswith("/evidencias/"):
             return self._evidencia(unquote(caminho[len("/evidencias/"):]))
         if caminho.startswith("/assets/") or caminho == "/favicon.svg":
@@ -154,9 +165,12 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_ok():
             return self._erro(403, "host não permitido")
         caminho = urlsplit(self.path).path
-        rota_resposta = caminho.startswith("/api/respostas/")
-        if not ((metodo in ("PUT", "DELETE") and rota_resposta) or (metodo == "POST" and caminho == "/api/enviar")
-                or (metodo == "PUT" and caminho == "/api/geral")):
+        rota = ROTA_RE.match(caminho) if metodo in ("PUT", "DELETE") else None
+        if rota:
+            recurso, alvo = rota.group(1), unquote(rota.group(2))
+        elif (metodo, caminho) in (("POST", "/api/enviar"), ("PUT", "/api/geral")):
+            recurso, alvo = caminho[len("/api/"):], ""
+        else:
             return self._nao_permitido()
         if not self._escrita_ok():
             return self._erro(403, "origem ou token inválido")
@@ -165,29 +179,36 @@ class Handler(BaseHTTPRequestHandler):
             return
         srv = self.server
         with srv.trava:
-            if metodo == "POST":
-                srv.respostas.enviar()
-                self._json(200, {"ok": True})
-                srv.enviado.set()
-                return
-            if caminho == "/api/geral":
-                try:
-                    srv.respostas.comentario_geral(corpo.get("texto", ""))
-                except ValueError as e:
-                    return self._erro(400, str(e), "texto")
-                return self._json(200, {"ok": True})
-            item_id = unquote(caminho[len("/api/respostas/"):])
             try:
-                if metodo == "DELETE":
-                    srv.respostas.apagar(item_id)
-                    return self._json(200, {"ok": True})
-                em = srv.respostas.gravar(item_id, corpo)
+                resposta = self._aplicar(metodo, recurso, alvo, corpo)
             except KeyError:
-                return self._erro(404, f"item '{item_id}' não existe")
+                return self._erro(404, f"{NOMES[recurso]} '{alvo}' não existe")
             except ValueError as e:
                 msg = str(e)
                 return self._erro(400, msg, msg.split(":", 1)[0])
-        self._json(200, {"em": em})
+            self._json(200, resposta)
+            if recurso == "enviar":
+                srv.enviado.set()
+
+    def _aplicar(self, metodo: str, recurso: str, alvo: str, corpo: dict) -> dict:
+        r = self.server.respostas
+        if recurso == "enviar":
+            return {"ok": True, "veredito": r.enviar()["veredito"]}
+        if recurso == "geral":
+            r.comentario_geral(corpo.get("texto", ""))
+        elif recurso == "secoes":
+            if metodo == "PUT":
+                return {"em": r.aprovar(alvo)}
+            r.desaprovar(alvo)
+        elif recurso == "anotacoes":
+            if metodo == "PUT":
+                return r.anotar(alvo, corpo)
+            r.remover_anotacao(alvo)
+        else:
+            if metodo == "PUT":
+                return {"em": r.decidir(alvo, corpo)}
+            r.desfazer_decisao(alvo)
+        return {"ok": True}
 
     def _index(self) -> None:
         arq = DIST / "index.html"
@@ -200,11 +221,25 @@ class Handler(BaseHTTPRequestHandler):
     def _sessao(self) -> None:
         srv = self.server
         with srv.trava:
-            doc = srv.respostas.documento()
-            corpo = {"titulo": srv.sessao["titulo"], "pasta": str(srv.pasta), "grupos": srv.sessao["grupos"],
-                     "itens": srv.sessao["itens"], "respostas": doc["respostas"], "rodada": doc["rodada"],
-                     "comentario_geral": doc.get("comentario_geral", "")}
+            r, estados = srv.respostas.documento(), srv.respostas.estado_secoes()
+            corpo = {"titulo": srv.doc["titulo"], "pasta": str(srv.pasta), "cabecalho": srv.doc["cabecalho"],
+                     "abertura": srv.doc["abertura"],
+                     "secoes": [{**s, **estados[s["id"]]} for s in srv.doc["secoes"]],
+                     "arquivos": srv.doc["arquivos"], "anotacoes": r["anotacoes"], "decisoes": r["decisoes"],
+                     "comentario_geral": r["comentario_geral"], "rodada": r["rodada"]}
         self._json(200, corpo)
+
+    def _pulso(self, pasta: str) -> None:
+        srv = self.server
+        if pasta == str(srv.pasta):  # página de outra pasta que ficou nesta porta não conta
+            srv.pulso.set()
+        self._json(200, {"rodada": srv.respostas.documento()["rodada"], "pasta": str(srv.pasta)})
+
+    def _arquivo(self, caminho: str) -> None:
+        hunks = self.server.doc["patch"].get(caminho)
+        if hunks is None:
+            return self._erro(404, "arquivo sem alteração neste alvo")
+        self._json(200, {"caminho": caminho, "hunks": hunks})
 
     def _evidencia(self, rel: str) -> None:
         alvo = caminho_evidencia(self.server.pasta, rel)

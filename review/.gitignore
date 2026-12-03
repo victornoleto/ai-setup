@@ -1,3 +1,5 @@
 __pycache__/
-# Respostas gravadas ao abrir a fixture à mão (bin/review review/fixtures/sessao-exemplo).
+# O que o review grava ao abrir a fixture à mão (bin/review review/fixtures/sessao-exemplo).
 fixtures/*/respostas.json
+fixtures/*/respostas.json.descartado
+fixtures/*/.porta

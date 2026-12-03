@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "review/respostas.v3.json",
+  "title": "review — respostas.json (versão 3)",
+  "description": "O que `review <pasta>` imprime no stdout ao enviar e grava em respostas.json. Só o review escreve este arquivo; o agente lê. Um teste (tests/test_sessao.py, TestSchema) mantém este schema igual ao código.",
+  "type": "object",
+  "required": ["versao", "rodada", "enviado_em", "veredito", "comentario_geral", "secoes", "lido", "decisoes", "anotacoes"],
+  "additionalProperties": false,
+  "properties": {
+    "versao": { "const": 3 },
+    "rodada": { "type": "integer", "minimum": 1, "description": "1 na primeira abertura; soma 1 a cada abertura depois de um envio." },
+    "enviado_em": { "type": ["string", "null"], "description": "ISO 8601 com fuso; null enquanto a rodada não foi enviada." },
+    "veredito": {
+      "enum": ["aprovada", "mudancas", "pendente", null],
+      "description": "Calculado no envio. aprovada: toda seção aprovada, nenhum pedido aberto, toda decisão respondida. mudancas: há pedido aberto. pendente: o resto."
+    },
+    "comentario_geral": { "type": "string", "maxLength": 20000 },
+    "secoes": {
+      "type": "object",
+      "description": "Só a seção aprovada tem chave (o id da seção). Aprovação de texto que mudou é descartada ao abrir.",
+      "additionalProperties": { "$ref": "#/$defs/aprovacao" }
+    },
+    "lido": {
+      "type": "object",
+      "description": "Hash de cada seção no último envio: diz o que mudou e o que é novo na rodada seguinte.",
+      "additionalProperties": { "type": "string" }
+    },
+    "decisoes": {
+      "type": "object",
+      "description": "Resposta a cada bloco :::decidir, pelo id da decisão (o slug da pergunta).",
+      "additionalProperties": { "$ref": "#/$defs/decisao" }
+    },
+    "anotacoes": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/anotacao" } }
+  },
+  "$defs": {
+    "aprovacao": {
+      "type": "object",
+      "required": ["estado", "hash", "em", "rodada"],
+      "additionalProperties": false,
+      "properties": {
+        "estado": { "const": "aprovada" },
+        "hash": { "type": "string" },
+        "em": { "type": "string" },
+        "rodada": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "decisao": {
+      "type": "object",
+      "required": ["opcao", "texto", "em", "rodada"],
+      "additionalProperties": false,
+      "properties": {
+        "opcao": { "type": ["string", "null"], "description": "Id da opção (o slug do rótulo); null quando o dono só escreveu." },
+        "texto": { "type": "string", "maxLength": 20000 },
+        "em": { "type": "string" },
+        "rodada": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "anotacao": {
+      "type": "object",
+      "description": "Aponta para um destes: um trecho (trecho + ancora), linhas ou região de um bloco; a seção inteira (bloco e arquivo null); um arquivo do modal (arquivo, com linhas ou sem). É pedido quando o tipo é comentario, pergunta ou riscar, e está aberto enquanto a última mensagem da conversa não é do agente.",
+      "required": ["id", "tipo", "secao", "bloco", "arquivo", "conversa"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9._-]{1,64}$" },
+        "tipo": {
+          "enum": ["comentario", "pergunta", "riscar", "joinha"],
+          "description": "comentario: pedido de ajuste. pergunta: dúvida, o código fica como está. riscar: tirar o trecho. joinha: está bom, nunca é pedido."
+        },
+        "secao": { "type": "string", "description": "Id da seção; `inicio` é a abertura, antes da primeira seção." },
+        "bloco": { "type": ["integer", "null"], "minimum": 0, "description": "Índice do bloco na seção." },
+        "arquivo": { "type": ["string", "null"], "description": "Caminho relativo ao repositório, quando a anotação nasceu no modal do arquivo." },
+        "trecho": { "type": "string", "minLength": 1, "maxLength": 4000, "description": "O texto citado." },
+        "ancora": {
+          "type": "object",
+          "description": "Deslocamento em caracteres no texto do bloco.",
+          "required": ["de", "ate"],
+          "additionalProperties": false,
+          "properties": { "de": { "type": "integer", "minimum": 0 }, "ate": { "type": "integer", "minimum": 1 } }
+        },
+        "linhas": {
+          "type": "object",
+          "required": ["arquivo", "lado", "de", "ate"],
+          "additionalProperties": false,
+          "properties": {
+            "arquivo": { "type": "string" },
+            "lado": { "enum": ["novo", "antigo"] },
+            "de": { "type": "integer", "minimum": 1 },
+            "ate": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "regiao": {
+          "type": "object",
+          "description": "Retângulo na imagem, em fração da largura e da altura.",
+          "required": ["x", "y", "w", "h"],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "type": "number", "minimum": 0, "maximum": 1 },
+            "y": { "type": "number", "minimum": 0, "maximum": 1 },
+            "w": { "type": "number", "minimum": 0, "maximum": 1 },
+            "h": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "conversa": { "type": "array", "items": { "$ref": "#/$defs/mensagem" } }
+      }
+    },
+    "mensagem": {
+      "type": "object",
+      "required": ["de", "texto", "rodada", "em"],
+      "additionalProperties": false,
+      "properties": {
+        "de": { "enum": ["dono", "agente"] },
+        "texto": { "type": "string", "minLength": 1, "maxLength": 20000 },
+        "rodada": { "type": "integer", "minimum": 1 },
+        "em": { "type": "string" },
+        "estado": { "enum": ["feito", "respondido", "pendente"], "description": "Só na mensagem do agente (vem do replicas.json)." },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$", "description": "Só na mensagem do agente, opcional." }
+      }
+    }
+  }
+}

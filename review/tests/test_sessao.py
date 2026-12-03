@@ -463,5 +463,32 @@ class TestGravacao(Base):
         self.assertEqual([p.name for p in self.pasta.glob("respostas*.tmp")], [])
 
 
+class TestSchema(Base):
+    """O schema publicado para quem lê a saída não é usado em runtime: este teste o mantém igual ao código."""
+
+    def test_bate_com_o_documento_gravado(self):
+        schema = json.loads((FIXTURE.parent.parent / "schema" / "respostas.v3.json").read_text(encoding="utf-8"))
+        r = self.abrir()
+        self.assertEqual(schema["required"], list(r.documento()))
+        self.assertEqual(set(schema["properties"]), set(r.documento()))
+        self.assertEqual(schema["properties"]["versao"], {"const": sessao.VERSAO})
+        self.assertEqual(schema["properties"]["anotacoes"]["maxItems"], sessao.MAX_ANOTACOES)
+        defs = schema["$defs"]
+        self.assertEqual(defs["anotacao"]["properties"]["tipo"]["enum"], list(sessao.TIPOS_ANOTACAO))
+        self.assertEqual(defs["mensagem"]["properties"]["estado"]["enum"], list(sessao.ESTADOS_REPLICA))
+        r.aprovar("resumo")
+        r.decidir(D1, {"opcao": "quantfolio"})
+        an = r.anotar("a1", TEXTO)
+        r.anotar("a2", {"tipo": "comentario", "secao": S1, "arquivo": ARQ, "linhas": LINHAS, "texto": "x"})
+        r.anotar("a3", {"tipo": "comentario", "secao": S1, "bloco": 1, "regiao": REGIAO, "texto": "x"})
+        doc = r.enviar()
+        chaves = set().union(*(a.keys() for a in doc["anotacoes"]))
+        self.assertEqual(chaves, set(defs["anotacao"]["properties"]))
+        self.assertEqual(set(defs["anotacao"]["required"]), {"id", "tipo", "secao", "bloco", "arquivo", "conversa"})
+        self.assertEqual(set(doc["secoes"]["resumo"]), set(defs["aprovacao"]["required"]))
+        self.assertEqual(set(doc["decisoes"][D1]), set(defs["decisao"]["required"]))
+        self.assertEqual(set(an["conversa"][0]), set(defs["mensagem"]["required"]))
+
+
 if __name__ == "__main__":
     unittest.main()
