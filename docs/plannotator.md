@@ -52,7 +52,7 @@ Aceita também uma branch, um commit, `-N` e `a..b` (skill em `skills/revisao/SK
 5. Você aprova (👍 Looks good). O agente grava uma página `entregas/AAAA-MM-DD-<slug>.md` no ai-memory: alvo,
    intenção, o que mudou, suas decisões e pedidos, pendências e onde ver.
 
-Sem o Inbox, o agente salva o guia (`plannotator guide import`) e abre `plannotator review --base <sha>`; o
+Sem o Inbox, o agente salva o guia (`plannotator guide import`) e abre `plannotator review --base <sha> --gate`; o
 guia aparece em **Guides**, atrás do botão **Guide** do cabeçalho. Sem o plannotator, ele entrega um roteiro
 em texto de até 25 linhas.
 
@@ -116,7 +116,8 @@ a classe que a resolve.
 
 | Data | Lacuna | Classe (configuração, upstream ou fork) | Situação |
 |---|---|---|---|
-| | | | |
+| 2026-12-03 | Os seis rótulos do capítulo não têm lugar para o que foi provado; na primeira entrega a prova foi parar em "Não verificado: nada: …" | configuração (`guide-instructions.md`) | aberta: decidir se entra um rótulo "Provado" |
+| 2026-12-03 | `plannotator guide import` nunca substitui um guia, e a CLI não apaga guia salvo: um guia refeito deixa o anterior na lista | upstream | aberta; contorno: apagar o par `.json` e `.patch` em `~/.plannotator/guides/<repositório>/` |
 
 Decisões para o fim do piloto: aposentar o validator; gerar a entrega sozinha ao fim de todo trabalho; abrir um
 fork; ligar os outros quatro harnesses.
