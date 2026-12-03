@@ -26,6 +26,11 @@ link	playwright/cli.config.json	.playwright/cli.config.json
 # gitignore global (o git lê sem core.excludesFile); .playwright-cli/ era posto por workspace pelo
 # `playwright-cli install`, que a instalação global não faz.
 link	git/ignore	.config/git/ignore
+# plannotator (docs/plannotator.md): as instruções fixas do Guided Review e as chaves que governamos do
+# config.json. São copy porque a tela do plannotator reescreve os dois; o doctor.sh compara o config só em
+# `share` e `prompts`.
+copy	plannotator/guide-instructions.md	.plannotator/guide-instructions.md
+copy	plannotator/config.json	.plannotator/config.json
 # codex/config.toml fica fora: mistura config portável com estado da máquina (trust de
 #   projetos, cache de modelos, estado de hooks) que o Codex reescreve o tempo todo.
 # Antigravity CLI (`agy`): não tem @import nem lista `instructions`, e lê exatamente

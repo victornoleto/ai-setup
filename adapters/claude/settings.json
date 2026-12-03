@@ -1,6 +1,9 @@
 {
   "env": {
-    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
+    "PLANNOTATOR_SHARE": "disabled",
+    "PLANNOTATOR_INBOX_NOTES": "0",
+    "PLANNOTATOR_INBOX_CONNECT": "0"
   },
   "attribution": {
     "commit": "",
@@ -162,9 +165,17 @@
     "padding": 0
   },
   "enabledPlugins": {
-    "commit-commands@claude-plugins-official": true
+    "commit-commands@claude-plugins-official": true,
+    "plannotator@plannotator": true
   },
-  "extraKnownMarketplaces": {},
+  "extraKnownMarketplaces": {
+    "plannotator": {
+      "source": {
+        "source": "github",
+        "repo": "backnotprop/plannotator"
+      }
+    }
+  },
   "outputStyle": "Concise",
   "language": "Brazilian Portuguese (pt-BR)",
   "effortLevel": "medium",

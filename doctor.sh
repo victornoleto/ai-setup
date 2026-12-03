@@ -35,6 +35,7 @@ governadas() {
 	case "$1" in
 	.claude/settings.json) echo '{permissions, hooks, env, autoMemoryEnabled, statusLine, enabledPlugins}' ;;
 	.gemini/antigravity-cli/settings.json) echo '{permissions, enableTerminalSandbox, colorScheme, clearScrollbackOnResize, showTips, showFeedbackSurvey}' ;;
+	.plannotator/config.json) echo '{share, prompts}' ;;
 	*) return 1 ;;
 	esac
 }
@@ -52,7 +53,15 @@ while IFS='	' read -r mode src dst; do
 			ok "copy  $dst igual à referência nas chaves governadas"
 		else
 			bad "copy  $dst difere de $rel"
-			if [ "$to" -nt "$from" ]; then
+			if [ -n "$g" ] && [ "$(jq -S "$g" "$from" 2>/dev/null)" = "$(jq -S . "$from" 2>/dev/null)" ]; then
+				# A referência só tem as chaves governadas, e o resto do vivo é da ferramenta. As dicas mesclam:
+				# copiar o arquivo inteiro apagaria o vivo, ou levaria o vivo inteiro para a referência.
+				# Limite: sem @HOME@, que nenhuma referência parcial usa; a que usar precisa do sed das dicas abaixo.
+				note "      a referência só tem as chaves governadas. Para aplicar sem perder o resto do vivo:"
+				note "      t=\$(jq -s '.[0] + .[1]' \"$to\" \"$from\") && printf '%s\\n' \"\$t\" > \"$to\""
+				note "      Para aceitar só essas chaves do vivo:"
+				note "      t=\$(jq '$g' \"$to\") && printf '%s\\n' \"\$t\" > \"$from\""
+			elif [ "$to" -nt "$from" ]; then
 				note "      o vivo é mais novo (a ferramenta reescreveu). Para aceitar:"
 				note "      sed \"s|\$HOME|@HOME@|g\" \"$to\" > \"$from\""
 			else
@@ -256,6 +265,26 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null && ok 
 	|| bad "validator: web/dist/index.html não existe — cd validator/web && npm install && npm run build"
 if [ "$(sh "$SETUP/validator/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/validator/web/dist/src.hash" 2>/dev/null)" ]; then ok "validator: dist/ bate com a fonte"
 else bad "validator: dist/ mais velho que a fonte — cd validator/web && npm install && npm run build"; fi
+
+# plannotator (docs/plannotator.md): ao ligar, o Inbox conecta os agentes que acha e escreve uma nota nas
+# instruções de cada um. Esses arquivos são links para adapters/ e para o GLOBAL.md, então as duas coisas ficam
+# desligadas por variável de ambiente. Opcional: só confere onde o plannotator está instalado.
+if command -v plannotator >/dev/null 2>&1; then
+	falta=""
+	for v in PLANNOTATOR_SHARE=disabled PLANNOTATOR_INBOX_NOTES=0 PLANNOTATOR_INBOX_CONNECT=0; do
+		[ "$(jq -r --arg k "${v%%=*}" '.env[$k] // empty' "$HOME/.claude/settings.json" 2>/dev/null)" = "${v#*=}" ] || falta="$falta $v"
+	done
+	[ -z "$falta" ] && ok "plannotator: env do Claude sem compartilhar, sem nota e sem conexão automática" \
+		|| bad "plannotator: falta no env de ~/.claude/settings.json:$falta"
+	nota=$(grep -ls 'plannotator-inbox:start' "$SETUP/adapters/codex/AGENTS.md" "$SETUP/adapters/opencode/AGENTS.md" "$SETUP/sync/memory/GLOBAL.md" | tr '\n' ' ')
+	[ -e "$HOME/.claude/rules/plannotator-inbox.md" ] && nota="$nota~/.claude/rules/plannotator-inbox.md "
+	[ -z "$nota" ] && ok "plannotator: sem nota do Inbox nas instruções" \
+		|| bad "plannotator: nota do Inbox em $nota— desligue em Settings → Agents do Inbox"
+	[ -f "$HOME/.plannotator/inbox/inbox.json" ] && ok "plannotator: Inbox ligado" \
+		|| note "plannotator: Inbox nunca ligado — PLANNOTATOR_INBOX_NOTES=0 PLANNOTATOR_INBOX_CONNECT=0 plannotator inbox --open"
+else
+	note "plannotator ausente: /revisao entrega o roteiro em texto (docs/plannotator.md)"
+fi
 
 # Sem esta checagem o docs/catalogo.md envelhece na primeira skill nova.
 falta=$(for s in "$SETUP/skills"/*/; do n=$(basename "$s"); grep -qF "\`$n\`" "$SETUP/docs/catalogo.md" || printf '%s ' "$n"; done)
