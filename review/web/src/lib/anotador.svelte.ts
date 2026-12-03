@@ -1,50 +1,73 @@
-// Anotação no estilo do plannotator: selecione um trecho (texto, linhas do diff ou região de imagem) e comente ali.
-// Um só anotador por página. Os alvos de texto se registram com `use:anotavel`. O destaque usa a CSS Custom
-// Highlight API (::highlight), que pinta sem tocar no DOM que o Svelte controla.
+// Anotação no estilo do plannotator: selecione um trecho (texto, linhas do diff ou região de imagem) e anote ali.
+// Um só anotador por página. Os alvos de texto se registram com `use:anotavel={"<secaoId>/<bloco>"}`. O destaque usa
+// a CSS Custom Highlight API (::highlight), que pinta sem tocar no DOM que o Svelte controla.
+import { tick } from "svelte";
 import { ancoraDe, rangeDe } from "./ancora";
 import type { Estado } from "./estado.svelte";
-import type { Anotacao, Item } from "./tipos";
+import type { Anotacao, Bloco, CorpoAnotacao, Linhas, Regiao, TipoAnotacao } from "./tipos";
 
 export type Retangulo = { x: number; y: number; w: number; h: number };
 export type Pendente = {
-  alvo: string;
+  secao: string;
+  /** null: a seção inteira, ou o arquivo do modal */
+  bloco: number | null;
+  arquivo: string | null;
   trecho?: string;
   ancora?: { de: number; ate: number };
-  linhas?: Anotacao["linhas"];
-  regiao?: Anotacao["regiao"];
+  linhas?: Linhas;
+  regiao?: Regiao;
   /** seleção de linhas no diff: arquivo e intervalo de linhas (índices na lista do arquivo) */
   diff?: { arquivo: number; de: number; ate: number };
   rect: Retangulo;
 };
+export type TipoTexto = "comentario" | "pergunta";
 
-export const ROTULOS_RAPIDOS = ["Está errado", "Por quê?", "Teste isto"] as const;
+export const ROTULOS_RAPIDOS: readonly { rotulo: string; tipo: TipoTexto }[] = [
+  { rotulo: "Está errado", tipo: "comentario" },
+  { rotulo: "Por quê?", tipo: "pergunta" },
+  { rotulo: "Teste isto", tipo: "comentario" },
+];
+export const PALAVRA_TIPO: Record<TipoAnotacao, string> = {
+  comentario: "Comentário",
+  pergunta: "Pergunta",
+  riscar: "Riscar",
+  joinha: "Joinha",
+};
+export const AVISO_BLOCO = "Selecione dentro de um bloco só";
 const MAX_TRECHO = 4000;
 
+export const alvoDe = (secao: string, bloco: number) => `${secao}/${bloco}`;
 const retangulo = (r: DOMRect): Retangulo => ({ x: r.left, y: r.top, w: r.width, h: r.height });
-const novoId = () => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const temHighlight = () => typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
 
 class Anotador {
   estado: Estado | null = null;
-  abrirEvidencia: ((i: number) => void) | null = null;
+  abrirEvidencia: ((secao: string, bloco: number) => void) | null = null;
+  abrirArquivo: ((caminho: string, linha: number | undefined, secao: string) => void) | null = null;
   pendente = $state<Pendente | null>(null);
-  editando = $state(false);
+  /** o popover está aberto, escrevendo um comentário ou uma pergunta */
+  editando = $state<TipoTexto | null>(null);
   rascunho = $state("");
   ativa = $state<string | null>(null);
+  /** a seleção saiu do bloco: nada a anotar, só o aviso */
+  aviso = $state<Retangulo | null>(null);
   /** modo de desenhar região na imagem aberta na galeria */
   desenhando = $state(false);
   private raizes = new Map<string, Set<HTMLElement>>();
   private ativaTimer: ReturnType<typeof setTimeout> | undefined;
+  private origem: HTMLElement | null = null;
 
-  ligar(estado: Estado, abrirEvidencia: (i: number) => void): void {
+  ligar(estado: Estado, abrirEvidencia: Anotador["abrirEvidencia"], abrirArquivo: Anotador["abrirArquivo"] = null): void {
     this.estado = estado;
     this.abrirEvidencia = abrirEvidencia;
+    this.abrirArquivo = abrirArquivo;
   }
 
   registrar(alvo: string, el: HTMLElement): () => void {
     let s = this.raizes.get(alvo);
     if (!s) this.raizes.set(alvo, (s = new Set()));
     s.add(el);
+    el.dataset.alvo = alvo;
     queueMicrotask(() => this.repintar());
     return () => {
       s.delete(el);
@@ -52,116 +75,158 @@ class Anotador {
     };
   }
 
-  /** Lê a seleção da página; se cair inteira num alvo registrado, vira o pendente. */
+  private raizDe(no: Node): HTMLElement | null {
+    const el = (no instanceof Element ? no : no.parentElement)?.closest<HTMLElement>("[data-alvo]");
+    return el && this.raizes.get(el.dataset.alvo!)?.has(el) ? el : null;
+  }
+
+  /** Lê a seleção da página; se cair inteira num alvo registrado, vira o pendente. Se sair do bloco, avisa. */
   lerSelecao(): void {
     if (this.editando) return;
     const sel = typeof getSelection === "function" ? getSelection() : null;
     if (!sel || sel.isCollapsed || !sel.rangeCount) {
+      this.aviso = null;
       if (this.pendente?.ancora) this.pendente = null;
       return;
     }
     const range = sel.getRangeAt(0);
     const trecho = range.toString();
     if (!trecho.trim()) return;
-    for (const [alvo, els] of this.raizes) {
-      for (const el of els) {
-        if (el.contains(range.startContainer) && el.contains(range.endContainer)) {
-          this.pendente = { alvo, trecho: trecho.slice(0, MAX_TRECHO), ancora: ancoraDe(el, range), rect: retangulo(range.getBoundingClientRect()) };
-          return;
-        }
-      }
+    const raiz = this.raizDe(range.startContainer) ?? this.raizDe(range.endContainer);
+    if (!raiz) {
+      this.aviso = null;
+      return;
     }
+    // O clique triplo costuma terminar no começo do bloco seguinte: vale se o que sobra dentro do alvo é o mesmo texto.
+    const dentro = range.cloneRange();
+    if (!raiz.contains(range.startContainer)) dentro.setStart(raiz, 0);
+    if (!raiz.contains(range.endContainer)) dentro.setEnd(raiz, raiz.childNodes.length);
+    const rect = retangulo(range.getBoundingClientRect());
+    if (dentro.toString().trim() !== trecho.trim()) {
+      if (this.pendente?.ancora) this.pendente = null;
+      this.aviso = rect;
+      return;
+    }
+    const [secao, bloco] = separar(raiz.dataset.alvo!);
+    this.aviso = null;
+    this.pendente = { secao, bloco, arquivo: null, trecho: dentro.toString().slice(0, MAX_TRECHO), ancora: ancoraDe(raiz, dentro), rect: retangulo(dentro.getBoundingClientRect()) };
   }
 
   descartar(): void {
     this.pendente = null;
-    this.editando = false;
+    this.editando = null;
     this.rascunho = "";
     this.desenhando = false;
+    this.aviso = null;
     getSelection?.()?.removeAllRanges();
+    this.origem?.focus();
+    this.origem = null;
   }
 
-  comentar(): void {
-    if (this.pendente) this.editando = true;
+  /** Riscar pede um trecho; joinha, um ponto (trecho, linhas ou região). A seção inteira só aceita texto. */
+  pode(tipo: TipoAnotacao): boolean {
+    const p = this.pendente;
+    if (!p) return false;
+    if (tipo === "riscar") return !!p.trecho;
+    if (tipo === "joinha") return !!(p.trecho || p.linhas || p.regiao);
+    return true;
   }
 
-  async criar(tipo: Anotacao["tipo"], texto?: string): Promise<boolean> {
+  comentar(tipo: TipoTexto = "comentario"): void {
+    if (this.pendente) this.editando = tipo;
+  }
+
+  /** Abre o popover para a seção inteira. `origem`: o botão, para o popover nascer ao lado e o foco voltar a ele. */
+  comentarSecao(secaoId: string, origem?: HTMLElement): void {
+    this.descartar();
+    const r = origem?.getBoundingClientRect();
+    this.origem = origem ?? null;
+    this.pendente = { secao: secaoId, bloco: null, arquivo: null, rect: r ? retangulo(r) : { x: innerWidth / 2, y: innerHeight / 3, w: 0, h: 0 } };
+    this.editando = "comentario";
+  }
+
+  async criar(tipo: TipoAnotacao, texto?: string): Promise<boolean> {
     const p = this.pendente;
     const e = this.estado;
-    const id = e?.atualId;
-    if (!p || !e || !id) return false;
+    if (!p || !e || !this.pode(tipo)) return false;
     const t = (texto ?? "").trim();
-    if (tipo === "comentario" && !t) return false;
-    const an: Anotacao = { id: novoId(), alvo: p.alvo, tipo };
-    if (p.trecho) an.trecho = p.trecho;
-    if (p.ancora) an.ancora = p.ancora;
-    if (p.linhas) an.linhas = p.linhas;
-    if (p.regiao) an.regiao = p.regiao;
-    if (t) an.texto = t;
-    // Riscar e rótulo rápido liberam a seleção na hora (dá para selecionar o próximo trecho enquanto grava);
-    // o popover só fecha depois de salvar, para não perder o texto se a gravação falhar.
-    if (!this.editando) this.descartar();
-    const ok = await e.anotar(id, an);
-    if (ok && this.pendente === p) this.descartar();
-    return ok;
+    if ((tipo === "comentario" || tipo === "pergunta") && !t) return false;
+    const corpo: CorpoAnotacao = { tipo, secao: p.secao, bloco: p.bloco, arquivo: p.arquivo };
+    if (p.trecho) corpo.trecho = p.trecho;
+    if (p.ancora) corpo.ancora = p.ancora;
+    if (p.linhas) corpo.linhas = p.linhas;
+    if (p.regiao) corpo.regiao = p.regiao;
+    if (t) corpo.texto = t;
+    // A seleção sai na hora (dá para marcar o próximo trecho enquanto grava). Se a gravação falhar, o texto não se
+    // perde: a anotação fica no painel como "não salva", com o botão de tentar de novo.
+    this.descartar();
+    return (await e.anotar(corpo)) !== null;
+  }
+
+  /** O trecho da anotação no documento, se ela aponta para um texto que está na tela. */
+  rangeDa(an: Pick<Anotacao, "secao" | "bloco" | "ancora" | "trecho">): Range | null {
+    if (!an.ancora || an.bloco === null) return null;
+    for (const raiz of this.raizes.get(alvoDe(an.secao, an.bloco)) ?? []) {
+      const r = rangeDe(raiz, an.ancora.de, an.ancora.ate, an.trecho);
+      if (r) return r;
+    }
+    return null;
   }
 
   /** Leva a tela até a anotação e a destaca por um instante. */
-  focar(id: string): void {
+  async focar(id: string): Promise<void> {
     const e = this.estado;
-    const an = e?.atualId ? e.anotacoesDe(e.atualId).find((a) => a.id === id) : undefined;
-    if (!an) return;
+    const an = e?.anotacoes.find((a) => a.id === id);
+    if (!e || !an) return;
     this.ativa = id;
     clearTimeout(this.ativaTimer);
     this.ativaTimer = setTimeout(() => (this.ativa === id ? (this.ativa = null) : null), 1600);
-    if (an.regiao) {
-      const i = Number(an.alvo.split(":")[1]);
-      if (!Number.isNaN(i)) this.abrirEvidencia?.(i);
-      return;
+    if (e.tela === "resumo") {
+      e.voltar();
+      await tick();
     }
-    let el: Element | null = document.querySelector(`[data-anot-linha="${id}"]`);
-    if (!el && an.ancora) {
-      for (const raiz of this.raizes.get(an.alvo) ?? []) {
-        const r = rangeDe(raiz, an.ancora.de, an.ancora.ate, an.trecho);
-        if (r) {
-          el = r.startContainer.parentElement;
-          break;
-        }
-      }
-    }
-    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (an.arquivo) return void this.abrirArquivo?.(an.arquivo, an.linhas?.de, an.secao);
+    if (an.regiao && an.bloco !== null) return void this.abrirEvidencia?.(an.secao, an.bloco);
+    const el = document.querySelector(`[data-anot-linha="${id}"]`) ?? this.rangeDa(an)?.startContainer.parentElement;
+    if (el) el.scrollIntoView({ block: "center" });
+    else e.ir(an.secao);
   }
 
-  /** Pinta os trechos anotados do item atual, o pendente e o ativo. Lê estado reativo: chame num $effect. */
+  /** Pinta os trechos anotados, o pendente e o ativo. Lê estado reativo: chame num $effect. */
   repintar(): void {
-    const e = this.estado;
-    const ans = e?.atualId ? e.anotacoesDe(e.atualId) : [];
+    const ans = this.estado?.anotacoes ?? [];
     const pend = this.pendente;
     const ativa = this.ativa;
+    const editando = this.editando;
     if (!temHighlight()) return;
-    const grupos: Record<string, Range[]> = { "anot-comentario": [], "anot-riscar": [], "anot-ativa": [], "anot-pendente": [] };
+    const grupos: Record<string, Range[]> = {
+      "anot-comentario": [], "anot-pergunta": [], "anot-riscar": [], "anot-joinha": [], "anot-ativa": [], "anot-pendente": [],
+    };
     for (const an of ans) {
-      if (!an.ancora) continue;
-      for (const raiz of this.raizes.get(an.alvo) ?? []) {
+      if (!an.ancora || an.bloco === null) continue;
+      for (const raiz of this.raizes.get(alvoDe(an.secao, an.bloco)) ?? []) {
         const r = rangeDe(raiz, an.ancora.de, an.ancora.ate, an.trecho);
         if (!r) continue;
-        grupos[an.tipo === "riscar" ? "anot-riscar" : "anot-comentario"].push(r);
+        grupos[`anot-${an.tipo}`].push(r);
         if (an.id === ativa) grupos["anot-ativa"].push(r);
       }
     }
-    if (pend?.ancora && this.editando) {
-      for (const raiz of this.raizes.get(pend.alvo) ?? []) {
-        const r = rangeDe(raiz, pend.ancora.de, pend.ancora.ate, pend.trecho);
-        if (r) grupos["anot-pendente"].push(r);
-      }
+    if (pend?.ancora && pend.bloco !== null && editando) {
+      const r = this.rangeDa(pend);
+      if (r) grupos["anot-pendente"].push(r);
     }
     for (const [nome, ranges] of Object.entries(grupos)) CSS.highlights.set(nome, new Highlight(...ranges));
   }
 }
 
+function separar(alvo: string): [string, number] {
+  const i = alvo.lastIndexOf("/");
+  return [alvo.slice(0, i), Number(alvo.slice(i + 1))];
+}
+
 export const anotador = new Anotador();
 
-/** `use:anotavel={"contexto"}`: o texto dentro do elemento pode ser selecionado e anotado. */
+/** `use:anotavel={"<secaoId>/<bloco>"}`: o texto dentro do elemento pode ser selecionado e anotado. */
 export function anotavel(node: HTMLElement, alvo: string) {
   let sair = anotador.registrar(alvo, node);
   // Conteúdo que chega depois (log carregado por fetch) muda os deslocamentos: repinta.
@@ -179,18 +244,17 @@ export function anotavel(node: HTMLElement, alvo: string) {
   };
 }
 
-/** Onde a anotação está, em palavras: "Contexto", "stats.diff · x.html:13–14", "Imagem 2 · região". */
-export function descreverAlvo(item: Item, an: Pick<Anotacao, "alvo" | "linhas" | "regiao">): string {
-  if (an.alvo === "contexto") return "Contexto";
-  if (an.alvo === "agente") return "O agente conferiu";
-  const i = Number(an.alvo.split(":")[1]);
-  const ev = item.evidencias?.[i];
-  const nome = ev?.legenda || `Evidência ${i + 1}`;
-  if (an.linhas) {
-    const { arquivo, de, ate, lado } = an.linhas;
-    const faixa = de === ate ? `${de}` : `${de}–${ate}`;
-    return `${nome} · ${arquivo}:${faixa}${lado === "antigo" ? " (antes)" : ""}`;
-  }
-  if (an.regiao) return `${nome} · região`;
-  return nome;
+const nomeDe = (caminho: string) => caminho.split("/").pop() ?? caminho;
+const faixa = ({ de, ate, lado }: Linhas) => `${de === ate ? de : `${de}–${ate}`}${lado === "antigo" ? " (antes)" : ""}`;
+
+/** Onde a anotação aponta, em palavras: "Texto", "Seção inteira", "x.html:13–14", "Imagem · região". */
+export function descreverAlvo(an: Pick<Anotacao, "bloco" | "arquivo" | "linhas" | "regiao">, blocos: Bloco[] = []): string {
+  if (an.arquivo) return an.linhas ? `${nomeDe(an.arquivo)}:${faixa(an.linhas)}` : `${nomeDe(an.arquivo)} · arquivo inteiro`;
+  if (an.bloco === null) return "Seção inteira";
+  if (an.linhas) return `${nomeDe(an.linhas.arquivo)}:${faixa(an.linhas)}`;
+  const b = blocos[an.bloco];
+  if (an.regiao) return `${(b?.tipo === "imagem" && b.legenda) || "Imagem"} · região`;
+  if (b?.tipo === "log") return b.legenda || "Log";
+  if (b?.tipo === "diff") return b.legenda || "Diff";
+  return "Texto";
 }

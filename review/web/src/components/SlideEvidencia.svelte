@@ -1,26 +1,27 @@
 <script lang="ts">
   // Conteúdo dos slides HTML da galeria: antes × depois (com Lado a lado / Deslizante) e log/diff inteiros.
-  import AntesDepois from "./Item/AntesDepois.svelte";
-  import BlocoTexto from "./Item/BlocoTexto.svelte";
-  import Diff from "./Item/Diff.svelte";
-  import { anotavel } from "../lib/anotador.svelte";
-  import type { Evidencia } from "../lib/tipos";
+  import AntesDepois from "./Documento/AntesDepois.svelte";
+  import BlocoTexto from "./Documento/BlocoTexto.svelte";
+  import Diff from "./Documento/Diff.svelte";
+  import { alvoDe, anotavel } from "../lib/anotador.svelte";
+  import type { BlocoEvidencia } from "../lib/galeria";
 
-  let { ev, legenda, indice }: { ev: Evidencia; legenda: string; indice: number } = $props();
+  let { bloco, legenda, secao, indice }: { bloco: BlocoEvidencia; legenda: string; secao: string; indice: number } = $props();
   let modo = $state<"lado" | "deslizante">("lado");
 </script>
 
 <div class="slide" data-selectable>
-  {#if ev.tipo === "antes_depois"}
+  {#if bloco.tipo === "antes_depois"}
     <div class="modos" role="radiogroup" aria-label="Modo de comparação">
       <button class="btn sm" role="radio" aria-checked={modo === "lado"} class:on={modo === "lado"} onclick={() => (modo = "lado")}>Lado a lado</button>
       <button class="btn sm" role="radio" aria-checked={modo === "deslizante"} class:on={modo === "deslizante"} onclick={() => (modo = "deslizante")}>Deslizante</button>
     </div>
-    <div class="palco"><AntesDepois antes="/{ev.antes}" depois="/{ev.depois}" {legenda} {modo} /></div>
-  {:else if ev.tipo === "diff" && ev.arquivos_diff?.length}
-    <div class="texto"><Diff arquivos={ev.arquivos_diff} {indice} cheio /></div>
-  {:else if ev.tipo === "log" || ev.tipo === "diff"}
-    <div class="texto" use:anotavel={`evidencia:${indice}`}><BlocoTexto tipo={ev.tipo} arquivo={ev.arquivo} texto={ev.texto} cheio /></div>
+    <div class="palco"><AntesDepois antes="/{bloco.antes}" depois="/{bloco.depois}" {legenda} {modo} /></div>
+  {:else if bloco.tipo === "diff" && bloco.arquivos_diff.length}
+    <div class="texto"><Diff arquivos={bloco.arquivos_diff} {secao} bloco={indice} cheio /></div>
+  {:else if bloco.tipo === "log" || bloco.tipo === "diff"}
+    <div class="texto" use:anotavel={alvoDe(secao, indice)}>
+      <BlocoTexto tipo={bloco.tipo} arquivo={bloco.arquivo} texto={bloco.tipo === "diff" ? bloco.texto : undefined} cheio /></div>
   {/if}
 </div>
 

@@ -32,7 +32,7 @@ function api(s: SessaoApi, falha?: Error): Api {
     desaprovarSecao: vi.fn(async () => ou(undefined)),
     gravarAnotacao: vi.fn(async (id: string, c: CorpoAnotacao) => {
       const { texto, ...alvo } = c;
-      return ou({ secao: "a", bloco: null, arquivo: null, ...alvo, id, conversa: texto ? [{ de: "dono", texto, rodada: s.rodada, em: EM }] : [] } as Anotacao);
+      return ou({ ...alvo, id, conversa: texto ? [{ de: "dono", texto, rodada: s.rodada, em: EM }] : [] } as Anotacao);
     }),
     removerAnotacao: vi.fn(async () => ou(undefined)),
     decidir: vi.fn(async () => ou({ em: EM })),
@@ -180,7 +180,7 @@ describe("anotações", () => {
 
   it("pedidos abertos e veredito seguem as regras", async () => {
     const { e } = await aberto(sessao({
-      secoes: [aprovada("a"), aprovada("b", { blocos: [decidir] })],
+      secoes: [aprovada("a"), sec("b", { estado: "aprovada", blocos: [decidir] })],
       decisoes: { d1: { opcao: "x", texto: "", em: EM, rodada: 1 } },
       anotacoes: [an("a1", { tipo: "joinha", conversa: [] }), an("a2", { conversa: [dono, agente] })],
     }));
@@ -206,6 +206,13 @@ describe("decisões e comentário geral", () => {
     await e.gravarGeral(e.rascunhoGeral);
     expect(a.gravarGeral).toHaveBeenCalledWith("No geral, bom.");
     expect(e.comentarioGeral).toBe("No geral, bom.");
+  });
+
+  it("gravarGeral marca o salvo, como as outras gravações", async () => {
+    const { e } = await aberto(sessao());
+    expect(e.salvoEm).toBeNull();
+    await e.gravarGeral("ok");
+    expect(e.salvoEm).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 });
 

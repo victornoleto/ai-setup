@@ -9,7 +9,7 @@ visual e de comportamento; ele está no formato de componentes do canvas, não e
 ## Restrições do usuário (duras)
 - Daltônico: nenhum estado é indicado só por cor. Sempre palavra + ícone + fundo mais claro ou mais escuro.
   Nunca vermelho contra verde.
-- TDAH: cada item precisa ser lido em 1–3 min. O mais importante vem primeiro, com pouco texto por bloco.
+- TDAH: cada seção precisa ser lida em 1–3 min. O mais importante vem primeiro, com pouco texto por bloco.
 - Interface em pt-BR. Funciona em 390 px sem rolagem horizontal. A página não rola: cada painel rola por dentro.
 
 ## Identidade (a do plannotator)
@@ -25,83 +25,84 @@ Os nomes dos tokens em `web/src/app.css` ficaram os mesmos; mudaram os valores.
   (o lavanda claro do plannotator com texto escuro foi testado e recusado em 2026-11-27).
 - Inter Variable (corpo 15px/1.625; título 22px/700, tracking −0,025em) e Geist Mono, por `@fontsource-variable`.
 - Raios 6/8/10/14px. Cartões sem borda dura: `--card-shadow` (anel de 1px + sombra curta); `--float-shadow` no hover.
-- Lista: item atual é um cartão arredondado com fundo "selecionado", recuado 6px (o "Contents" do plannotator);
-  grupos são rótulos, não faixas. Navegação Anterior/Próximo num grupo em pílula, como a toolbar do plannotator.
+- Sumário: a seção em leitura é um cartão arredondado com fundo "selecionado", recuado 6px (o "Contents" do
+  plannotator).
 
 Referências (docs/referencias-ui.md): do plannotator, a base inteira (paleta, tipo, densidade, painéis);
 do Linear, hairline e tracking negativo no título, sem o escuro quase preto como padrão; do Raycast, os atalhos
 visíveis (`kbd`) em cada ação, sem o vidro. Daltonismo: o lavanda nunca é o único sinal; selos seguem com ícone e palavra.
 
-## Estrutura (inspirada no Plannotator: Annotate + Inbox)
-- **Topo (48px):** marca "review" + caminho da pasta em texto quieto · indicador "Salvo às hh:mm" ·
-  botão de tema · "Resumo R" · botão primário **Enviar respostas**, que abre o resumo.
-- **Três painéis colados, separados por bordas de 1 px (sem cartões soltos):**
-  1. **Esquerda (288px, fundo página):** progresso ("N de M respondidos", selo âmbar "X faltando", barra
-     segmentada por claridade e textura, legenda em palavras). Embaixo, a lista: cada grupo tem uma faixa
-     cinza com o nome e "3 de 4"; cada item ocupa duas linhas, a de cima com "nº · Validar/Decidir" e
-     o selo de estado, a de baixo com o título em até 2 linhas. O item atual fica com fundo "selecionado".
-  2. **Centro (papel):** contexto do grupo · "Item 3 de 9 · Validar" + selo · título · contexto (markdown curto)
-     · botão "Abrir ao vivo" (link localhost) · aviso se o item foi pulado · cartão de pergunta (decidir) ·
-     evidências (grade de miniaturas; antes × depois lado a lado; log/diff em bloco mono com rolagem própria)
-     · "O agente conferiu" (com ícone de check) e "Não verificou" (borda tracejada).
-     Barra de baixo: "Anterior K", "Próximo J", atalhos discretos e o aviso "Teclado ativo".
-  3. **Direita (340px) "Sua resposta", sempre visível:**
-     - validar: **Aprovar A** (primário) · "ou peça uma mudança" · campo "O que quero que mude" sempre aberto
-       (M foca o campo) · "Pedir mudança Ctrl+Enter" (só ativo quando há texto) · "Pular por agora P".
-     - decidir: caixa "Sua escolha" + "Recomendada: 1. …" · campo de comentário ou outra resposta ·
-       primário **Aceitar a recomendada A**, que vira **Confirmar** quando há escolha ou texto · Pular.
-     - Embaixo: "Nesta sessão", com as respostas dadas (selo, título, nota). Clicar leva ao item.
-- **Em 390 px:** a lista vira o botão "Item 3 de 9", que abre por cima. O painel de resposta vira uma faixa fixa
-  embaixo: campo de mudança com 2 linhas + [Aprovar] [Pedir mudança] [Pular]. Para decidir:
-  [Aceitar a recomendada/Confirmar] [Pular], com o comentário logo abaixo das opções.
-- **Galeria (E, ou clique na miniatura):** Fancybox (`@fancyapps/ui` 6, licença Fancyapps, uso pessoal) num
-  `<dialog>` não modal, dentro de um palco que cobre lista + centro abaixo do topo. O painel "Sua resposta" fica
-  visível e editável para escrever o feedback olhando a evidência (em 390 px a galeria para acima da faixa).
-  Imagem com zoom, vídeo nativo; antes × depois e log/diff são slides HTML com os componentes do review
-  (o antes × depois alterna "Lado a lado" e "Deslizante"). O teclado é do App: ←/→ trocam a evidência,
-  os demais atalhos seguem valendo, responder ou trocar de item fecha a galeria, Esc no campo só tira o foco.
-- **Resumo:** contagens (aprovados, decididos, com mudança, pulados, faltando em âmbar), lista das mudanças
-  pedidas, decisões e o aviso "X itens ainda esperam você; voltam na próxima sessão". Botões
-  **Enviar respostas Ctrl+Enter** e "Voltar aos itens Esc".
-- **Enviado:** "Respostas enviadas. Pode fechar esta aba."
+## Estrutura (2026-12-03: três colunas, molde do plannotator)
+O contrato e o comportamento estão em `docs/specs/2026-12-03-review-design.md`; aqui fica o desenho. O mockup acima
+é da tela antiga (um item por vez) e vale só pela identidade.
+- **Topo (48px):** marca "review" · repositório e alvo em mono quieto · progresso em palavras ("3 de 7 seções
+  aprovadas") · "Salvo às hh:mm" · tema · botão primário, que diz **Aprovar entrega** sem pedido aberto nem decisão
+  sem resposta e **Enviar anotações** quando há. Os dois abrem o Resumo.
+- **Três colunas coladas, separadas por fio de 1px. A página não rola: cada coluna rola por dentro.**
+  1. **Sumário (248px, fundo página):** progresso (frase, barra segmentada, legenda em palavras) e a lista de
+     seções num `nav`. Cada linha: título em até 2 linhas, selo curto (ícone + palavra) e a contagem de anotações.
+     A seção em leitura é um cartão arredondado com fundo "selecionado" e `aria-current`. Os `###` ficam recuados
+     sob a seção, só para navegar. No pé: "Teclado ativo" ou "Teclado pausado" e os atalhos de navegação.
+  2. **Leitura (o que sobra, fundo página):** um cartão de papel de até 1040px com o documento inteiro. Título
+     22px/700; abaixo, o veredito do agente em texto quieto. Cada `##` abre com fio em cima, título 18px/600, o selo
+     e, à direita, **Aprovar seção `A`** (aprovada: "Aprovada · desfazer") e **Comentar a seção**. Parágrafo até
+     80ch; diff, tabela, log e evidência na largura do cartão. O cabeçalho da seção fica preso no topo da coluna
+     enquanto ela está em leitura: o botão de aprovar segue à mão e fica claro a qual seção o `A` se aplica. O
+     documento termina num pé com o progresso e o botão do Resumo, com folga para a última seção chegar ao topo.
+  3. **Anotações (320px, fundo página):** "Nesta seção (N)" e depois "Outras seções", agrupadas pelo título da
+     seção; no fim, o comentário geral. Vazio: uma frase que ensina os três gestos (trecho, linha, região).
+- **Palco:** a galeria e o modal do arquivo abrem num palco que cobre sumário e leitura e deixa as anotações à
+  vista e editáveis. Em tela estreita o palco para acima da faixa de anotações.
+- **Tela estreita (≤ 720px):** o sumário vira o botão "Seção 3 de 7", que abre por cima; as anotações viram a
+  faixa de baixo ("N anotações · Ver"), que abre o painel por cima; barra e popover ficam presos embaixo.
+- **Resumo:** contagens, a frase "Vai como: …", a lista dos pedidos, o comentário geral, **Enviar `Ctrl+Enter`** e
+  "Voltar `Esc`". **Enviado:** "Enviado. Esperando a versão nova."
 
 ## Anotação (2026-11-30, molde: plannotator)
-- **Barra flutuante** sobre a seleção: cartão `--float-shadow`, botões fantasma "Comentar C", "Riscar D" e rótulos
-  rápidos em texto quieto. No diff, a barra fica à direita da linha, para não cobrir os números do Shift+clique.
-- **Popover** de comentário: trecho citado (barra lavanda à esquerda), campo de 3 linhas, "Cancelar Esc" e
-  "Comentar Ctrl+Enter" (primário).
-- **Trecho anotado** (CSS Custom Highlight): comentário = sublinhado lavanda de 2px + fundo `--pri-soft`;
-  riscar = tachado na cor da tinta + fundo `--mist`; o pendente fica com o sublinhado tracejado; passar o mouse
-  sobre o cartão escurece o fundo.
+- **Barra flutuante** sobre a seleção: cartão `--float-shadow`, botões fantasma "Comentar C", "Perguntar Q",
+  "Riscar D", "Joinha L" e os rótulos rápidos em texto quieto. No diff, a barra fica à direita da linha, para não
+  cobrir os números do Shift+clique. Seleção que sai do bloco não abre a barra: aparece o aviso "Selecione dentro
+  de um bloco só".
+- **Popover** de comentário ou pergunta: trecho citado (barra lavanda à esquerda), campo de 3 linhas,
+  "Cancelar Esc" e o primário "Comentar Ctrl+Enter" ou "Perguntar Ctrl+Enter". "Comentar a seção" abre o mesmo
+  popover, sem trecho.
+- **Trecho anotado** (CSS Custom Highlight), cada tipo com um traço diferente, nunca só o fundo: comentário =
+  sublinhado cheio de 2px + fundo `--pri-soft`; pergunta = sublinhado pontilhado de 2px + o mesmo fundo; riscar =
+  tachado na cor da tinta + fundo `--mist`; joinha = fundo `--sel` + ícone de joinha na margem esquerda do cartão.
+  O pendente tem o sublinhado tracejado; passar o mouse sobre o cartão da anotação escurece o fundo do trecho.
 - **Diff**: tabela com nº antigo e nº novo num só botão, sinal `+`/`−` em negrito, linha removida tachada.
   Linha selecionada ou anotada tem barra de 3px à esquerda + fundo lavanda, e a marca em pílula traz ícone + número.
 - **Região na imagem**: retângulo com borda lavanda e anel claro (lê sobre qualquer imagem), com o número numa
   pílula no canto. A região sendo desenhada é tracejada.
-- **Cartões** no painel "Sua resposta", abaixo das ações: nº em pílula, ícone + onde ("Contexto",
-  "stats.diff · x.html:13–14") e, à direita, os ícones Editar (lápis) e Remover (lixeira), com nome acessível.
-  Abaixo: trecho (3 linhas no máximo; sans para prosa, mono só para diff e log; tachado se for riscar) e o texto.
-  Passar o mouse sobre o cartão inteiro o deixa com anel de 2px e escurece o trecho no item.
-- **Tela estreita:** barra e popover ficam presos embaixo, acima da faixa de resposta, para não cobrir a
-  seleção nem as linhas do diff. Os cartões aparecem no fim do item; a faixa mostra "N anotações neste item · Ver".
+- **Cartões** no painel "Anotações": nº em pílula, ícone + palavra do tipo (Comentário, Pergunta, Riscar, Joinha)
+  e onde aponta ("Texto", "Seção inteira", "stats.diff · x.html:13–14", "Imagem · região"); à direita, Editar
+  (lápis) e Remover (lixeira), com nome acessível. Abaixo: o trecho (3 linhas no máximo; sans para prosa, mono
+  para diff e log; tachado se for riscar) e a conversa. A mensagem do agente fica recuada, com fundo `--mist`, o
+  estado em palavra (Feito, Respondido, Pendente) com ícone e o commit em mono; quando ela é a última, aparece o
+  campo "Responder". Passar o mouse sobre o cartão o deixa com anel de 2px e escurece o trecho no documento.
+- **Tela estreita:** barra e popover ficam presos embaixo, acima da faixa de anotações, para não cobrir a
+  seleção nem as linhas do diff. A faixa mostra "N anotações · Ver" e abre o painel por cima.
 
 ## Estados (selo = ícone + palavra)
-| Estado | Visual |
+| Estado da seção | Visual |
 |---|---|
 | Espera você | fundo âmbar + relógio (a única cor com matiz) |
-| Aprovado | fundo primário (escuro) + check |
-| Mudança pedida | papel + borda cheia na cor da tinta + lápis |
-| Pulado | borda tracejada quieta + ícone de pular |
-| Decidido | fundo "selecionado" + caixa com check |
+| Aprovada | fundo primário (escuro) + check |
+| Mudou (o texto mudou desde o seu último envio) | papel + borda cheia na cor da tinta + lápis |
+| Nova (entrou nesta rodada) | fundo "selecionado" + borda tracejada + sinal de mais |
+
+A aprovação vence: seção aprovada mostra "Aprovada" mesmo se mudou. Na barra de progresso, aprovada é o trecho
+cheio no primário, "mudou" e "nova" são listrados, e o que espera é âmbar.
 
 ## Teclado
-O teclado fica ativo quando o foco está na tela; o rodapé mostra se está ativo ou não.
-Os atalhos são ignorados enquanto o cursor está numa caixa de texto.
-- A aprovar / aceitar a recomendada / confirmar · M focar o campo de mudança ou comentário · P pular
-- J/→ próximo · K/← anterior (com a galeria aberta, ←/→ trocam a evidência) · 1–9 escolher opção · E ampliar evidência · R resumo
-- Esc sai da caixa de texto, fecha a galeria ou volta do resumo · Ctrl+Enter envia o pedido de mudança
-  (na caixa de texto) ou as respostas (no resumo)
-- Depois de responder, a tela vai para o próximo item pendente. Sem pendentes, abre o resumo.
-  Toda resposta é salva na hora e atualiza o indicador "Salvo".
+Ativo com o foco na página e fora de campo de texto; o pé do sumário diz "Teclado ativo" ou "Teclado pausado".
+- `J` / `K` seção seguinte / anterior · `A` aprova a seção em leitura e vai à próxima não aprovada (sem nenhuma,
+  abre o Resumo) · `R` Resumo
+- `C` `Q` `D` `L` comentar, perguntar, riscar, joinha, com seleção · `E` abre a primeira evidência da seção ·
+  `G` marca região (galeria) · `←` / `→` trocam a evidência na galeria e o arquivo no modal
+- `Esc` cancela o popover, descarta a seleção, sai do campo, fecha modal ou galeria, volta do Resumo, nessa ordem
+- `Ctrl+Enter` grava no popover ou no campo; no Resumo, envia
+- Toda ação é salva na hora e atualiza o indicador "Salvo". Botão com atalho leva a tecla no nome acessível.
 
 ## Modelo de dados usado no mockup (referência, não contrato)
 ```

@@ -6,20 +6,21 @@
   import Icon from "../Icon.svelte";
   import { anotador } from "../../lib/anotador.svelte";
   import type { Galeria } from "../../lib/galeria";
-  import type { Item } from "../../lib/tipos";
+  import type { Bloco } from "../../lib/tipos";
 
-  let { galeria, palco, item }: { galeria: Galeria; palco: HTMLElement; item: Item } = $props();
+  // `secao`: o id da seção da galeria ("inicio" na abertura); `blocos`: os blocos dela.
+  let { galeria, palco, secao, blocos }: { galeria: Galeria; palco: HTMLElement; secao: string; blocos: Bloco[] } = $props();
 
   let caixa = $state<{ x: number; y: number; w: number; h: number } | null>(null);
-  let indice = $state(-1);
+  let bloco = $state(-1);
   let botao = $state({ x: 8, y: 56 });
   let arrasto = $state<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
 
   let quadro = requestAnimationFrame(function seguir() {
-    indice = galeria.indice();
+    bloco = galeria.bloco();
     const img = palco.querySelector<HTMLImageElement>(".fancybox__slide.is-selected img.f-panzoom__content:not(.is-clone)");
     const r = img?.getBoundingClientRect();
-    const ok = r && r.width > 4 && item.evidencias?.[indice]?.tipo === "imagem";
+    const ok = r && r.width > 4 && blocos[bloco]?.tipo === "imagem";
     const nova = ok ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
     if (JSON.stringify(nova) !== JSON.stringify(caixa)) caixa = nova;
     // O botão mora na barra da galeria, ao lado do contador: sobre a imagem ele escondia o canto do print.
@@ -33,13 +34,11 @@
     anotador.desenhando = false;
   });
 
-  const alvo = $derived(`evidencia:${indice}`);
+  const aqui = (a: { secao: string; bloco: number | null }) => a.secao === secao && a.bloco === bloco;
   const regioes = $derived(
-    anotador.estado?.atualId
-      ? anotador.estado.anotacoesDe(anotador.estado.atualId).map((a, n) => ({ a, n: n + 1 })).filter(({ a }) => a.alvo === alvo && a.regiao)
-      : [],
+    (anotador.estado?.anotacoes ?? []).flatMap((a) => (a.regiao && aqui(a) ? [{ a, regiao: a.regiao, n: anotador.estado!.numero(a.id) }] : [])),
   );
-  const pendente = $derived(anotador.pendente?.alvo === alvo ? anotador.pendente.regiao : undefined);
+  const pendente = $derived(anotador.pendente && aqui(anotador.pendente) ? anotador.pendente.regiao : undefined);
 
   const frac = (v: number, max: number) => Math.min(1, Math.max(0, v / max));
 
@@ -62,11 +61,13 @@
     if (regiao.w < 0.01 || regiao.h < 0.01) return;
     anotador.desenhando = false;
     anotador.pendente = {
-      alvo,
+      secao,
+      bloco,
+      arquivo: null,
       regiao,
       rect: { x: caixa.x + regiao.x * caixa.w, y: caixa.y + regiao.y * caixa.h, w: regiao.w * caixa.w, h: regiao.h * caixa.h },
     };
-    anotador.editando = true;
+    anotador.editando = "comentario";
   }
 
   const estilo = (r: { x: number; y: number; w: number; h: number }) =>
@@ -77,8 +78,8 @@
   <div class="camada" class:desenhando={anotador.desenhando} data-regiao-camada
     style:left="{caixa.x}px" style:top="{caixa.y}px" style:width="{caixa.w}px" style:height="{caixa.h}px"
     onpointerdown={inicio} onpointermove={mover} onpointerup={fim} role="presentation">
-    {#each regioes as { a, n } (a.id)}
-      <div class="reg" class:ativa={anotador.ativa === a.id} style={estilo(a.regiao!)}><span class="num">{n}</span></div>
+    {#each regioes as { a, regiao, n } (a.id)}
+      <div class="reg" class:ativa={anotador.ativa === a.id} style={estilo(regiao)}><span class="num">{n}</span></div>
     {/each}
     {#if pendente}<div class="reg nova" style={estilo(pendente)}></div>{/if}
     {#if arrasto}

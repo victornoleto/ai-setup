@@ -6,8 +6,11 @@
   import { anotador } from "../../lib/anotador.svelte";
   import type { ArquivoDiff, LinhaDiff } from "../../lib/tipos";
 
-  let { arquivos, indice, cheio = false }: { arquivos: ArquivoDiff[]; indice: number; cheio?: boolean } = $props();
-  const alvo = $derived(`evidencia:${indice}`);
+  // `bloco`: o índice do bloco de diff na seção. No modal do arquivo, `bloco` é null e `arquivo` é o caminho.
+  let { arquivos, secao, bloco, arquivo = null, cheio = false }: {
+    arquivos: ArquivoDiff[]; secao: string; bloco: number | null; arquivo?: string | null; cheio?: boolean;
+  } = $props();
+  const meu = (a: { secao: string; bloco: number | null; arquivo: string | null }) => a.secao === secao && a.bloco === bloco && a.arquivo === arquivo;
 
   // Linhas de cada arquivo numa lista só (os cabeçalhos de hunk ficam entre elas).
   type Linha = LinhaDiff & { i: number };
@@ -27,7 +30,7 @@
   );
 
   const anotacoes = $derived(
-    anotador.estado?.atualId ? anotador.estado.anotacoesDe(anotador.estado.atualId).map((a, n) => ({ a, n: n + 1 })) : [],
+    (anotador.estado?.anotacoes ?? []).flatMap((a) => (a.linhas && meu(a) ? [{ a, linhas: a.linhas, n: anotador.estado!.numero(a.id) }] : [])),
   );
 
   function lado(sel: Linha[]): "novo" | "antigo" {
@@ -36,33 +39,36 @@
 
   // Anotações que cobrem esta linha (pelo número do lado anotado).
   function marcas(arquivo: string, l: Linha) {
-    return anotacoes.filter(({ a }) => {
-      if (a.alvo !== alvo || !a.linhas || a.linhas.arquivo !== arquivo) return false;
-      const num = a.linhas.lado === "novo" ? l.novo : l.antigo;
-      return num !== null && num >= a.linhas.de && num <= a.linhas.ate;
+    return anotacoes.filter(({ linhas }) => {
+      if (linhas.arquivo !== arquivo) return false;
+      const num = linhas.lado === "novo" ? l.novo : l.antigo;
+      return num !== null && num >= linhas.de && num <= linhas.ate;
     });
   }
 
   function selecionada(b: number, l: Linha): boolean {
-    const d = anotador.pendente?.alvo === alvo ? anotador.pendente.diff : undefined;
+    const d = anotador.pendente && meu(anotador.pendente) ? anotador.pendente.diff : undefined;
     return !!d && d.arquivo === b && l.i >= d.de && l.i <= d.ate;
   }
 
   function clicar(ev: MouseEvent, b: number, l: Linha) {
     if (anotador.editando) return;
-    const atual = anotador.pendente?.alvo === alvo ? anotador.pendente.diff : undefined;
+    const atual = anotador.pendente && meu(anotador.pendente) ? anotador.pendente.diff : undefined;
     let [de, ate] = [l.i, l.i];
     if (ev.shiftKey && atual && atual.arquivo === b) [de, ate] = [Math.min(atual.de, l.i), Math.max(atual.ate, l.i)];
-    const bloco = blocos[b];
-    const sel = bloco.todas.slice(de, ate + 1);
+    const doArquivo = blocos[b];
+    const sel = doArquivo.todas.slice(de, ate + 1);
     const ld = lado(sel);
     const nums = sel.map((x) => (ld === "novo" ? x.novo : x.antigo)).filter((n): n is number => n !== null);
     const linha = (ev.currentTarget as HTMLElement).closest("tr")!;
     const r = linha.getBoundingClientRect();
+    anotador.aviso = null;
     anotador.pendente = {
-      alvo,
+      secao,
+      bloco,
+      arquivo,
       diff: { arquivo: b, de, ate },
-      linhas: { arquivo: bloco.arquivo, lado: ld, de: Math.min(...nums), ate: Math.max(...nums) },
+      linhas: { arquivo: doArquivo.arquivo, lado: ld, de: Math.min(...nums), ate: Math.max(...nums) },
       trecho: sel.map((x) => `${x.tipo === " " ? " " : x.tipo}${x.texto}`).join("\n").slice(0, 4000),
       // A barra fica à direita da linha: os números à esquerda continuam livres para o Shift+clique.
       rect: { x: Math.max(r.left, r.right - 380), y: r.top, w: 360, h: r.height },
@@ -71,20 +77,20 @@
 </script>
 
 <div class="diff" class:cheio>
-  {#each blocos as bloco, b (b)}
+  {#each blocos as arq, b (b)}
     <div class="arquivo">
-      <div class="cab-arq"><span class="nome">{bloco.arquivo}</span><span class="quiet conta">+{bloco.mais} −{bloco.menos}</span></div>
+      <div class="cab-arq"><span class="nome">{arq.arquivo}</span><span class="quiet conta">+{arq.mais} −{arq.menos}</span></div>
       <table>
         <tbody>
-          {#each bloco.hunks as h, hi (hi)}
+          {#each arq.hunks as h, hi (hi)}
             <tr class="hunk"><td colspan="3">{h.cabecalho}</td></tr>
             {#each h.linhas as l (l.i)}
-              {@const ms = marcas(bloco.arquivo, l)}
+              {@const ms = marcas(arq.arquivo, l)}
               {@const sel = selecionada(b, l)}
               <tr class="l {l.tipo === '+' ? 'add' : l.tipo === '-' ? 'rem' : ''}" class:sel class:anotada={ms.length > 0}
                 class:ativa={ms.some(({ a }) => a.id === anotador.ativa)}
-                data-anot-linha={ms.length && ms[0].a.linhas?.de === (ms[0].a.linhas?.lado === "novo" ? l.novo : l.antigo) ? ms[0].a.id : undefined}>
-                <td class="num"><button data-linha-diff onclick={(e) => clicar(e, b, l)} aria-label="Selecionar linha {l.novo ?? l.antigo} de {bloco.arquivo}"><span>{l.antigo ?? ""}</span><span>{l.novo ?? ""}</span></button></td>
+                data-anot-linha={ms.length && ms[0].linhas.de === (ms[0].linhas.lado === "novo" ? l.novo : l.antigo) ? ms[0].a.id : undefined}>
+                <td class="num"><button data-linha-diff onclick={(e) => clicar(e, b, l)} aria-label="Selecionar linha {l.novo ?? l.antigo} de {arq.arquivo}"><span>{l.antigo ?? ""}</span><span>{l.novo ?? ""}</span></button></td>
                 <td class="sinal" aria-hidden="true">{l.tipo === "-" ? "−" : l.tipo === "+" ? "+" : ""}</td>
                 <td class="cod">{l.texto || " "}{#if ms.length}<span class="marca" title={ms.length === 1 ? "1 anotação" : `${ms.length} anotações`}><Icon name="comentario" size={11} />{ms.map((m) => m.n).join(",")}</span>{/if}</td>
               </tr>

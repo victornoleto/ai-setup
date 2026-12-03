@@ -1,4 +1,3 @@
-/* Tokens do review/DESIGN.md (os mesmos do orq web). Cor com matiz só no âmbar de "espera você". */
 /* Identidade do plannotator (review/DESIGN.md): neutros frios (hue 260) e primário lavanda.
    Âmbar continua sendo a única cor de estado ("espera você"); todo estado também tem ícone e palavra. */
 :root {
@@ -99,9 +98,39 @@ textarea::placeholder { color: var(--quiet); }
 .md p:last-child { margin-bottom: 0; }
 .md ul, .md ol { margin: 0 0 0.6em; padding-left: 1.3em; }
 
-/* Trechos anotados (CSS Custom Highlight API, lib/anotador.svelte.ts). Nunca só cor: comentário é sublinhado
-   grosso + fundo; riscar é tachado; o ativo (cartão sob o mouse) escurece o fundo; o pendente é tracejado. */
+/* O texto do documento (Documento/Bloco.svelte): parágrafo com largura de leitura; tabela e código na largura do cartão. */
+.prosa { overflow-wrap: break-word; }
+.prosa > * { max-width: 80ch; }
+.prosa > :is(table, pre, hr) { max-width: none; }
+.prosa > :first-child { margin-top: 0; }
+.prosa > :last-child { margin-bottom: 0; }
+.prosa p { margin: 0 0 0.75em; }
+.prosa strong { font-weight: 600; }
+.prosa :is(ul, ol) { margin: 0 0 0.75em; padding-left: 1.4em; }
+.prosa li { margin: 0.15em 0; }
+.prosa li > input { margin: 0 6px 0 0; accent-color: var(--pri); vertical-align: -1px; }
+.prosa h3 { margin: 1.3em 0 0.45em; font-size: 1rem; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; scroll-margin-top: 72px; }
+.prosa :is(h4, h5, h6) { margin: 1.1em 0 0.35em; font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
+.estreito .prosa h3 { scroll-margin-top: 112px; }
+.prosa blockquote { margin: 0 0 0.75em; padding: 1px 0 1px 14px; border-left: 1px solid var(--stripe); color: var(--quiet); }
+.prosa hr { border: 0; border-top: 1px solid var(--line); margin: 1.2em 0; }
+.prosa pre { margin: 0 0 0.75em; padding: 10px 12px; border-radius: var(--r-base); background: var(--page); box-shadow: inset 0 0 0 1px var(--line); overflow-x: auto; font: 400 0.8125rem/1.6 var(--mono); }
+.prosa pre code { background: none; padding: 0; font-size: inherit; }
+.prosa table { display: block; overflow-x: auto; border-collapse: collapse; margin: 0 0 0.75em; font-size: 0.875rem; line-height: 1.5; }
+.prosa :is(th, td) { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.prosa th { font-size: 0.8125rem; font-weight: 600; color: var(--quiet); white-space: nowrap; }
+.prosa a { text-decoration: underline; text-decoration-color: var(--stripe); text-underline-offset: 3px; transition: text-decoration-color 140ms ease, background-color 140ms ease; }
+.prosa a:hover { text-decoration-color: currentColor; }
+/* Link de código: abre o arquivo no modal. Mono e em pílula, para não se confundir com link de site. */
+.prosa a.link-codigo { font: 500 0.86em var(--mono); padding: 1px 5px; border-radius: var(--r-ctl); background: var(--mist); box-shadow: inset 0 0 0 1px var(--line); text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
+.prosa a.link-codigo:hover { background: var(--sel); }
+
+/* Trechos anotados (CSS Custom Highlight API, lib/anotador.svelte.ts). Nunca só cor: cada tipo tem um traço.
+   Comentário: sublinhado cheio + fundo. Pergunta: sublinhado pontilhado + fundo. Riscar: tachado. Joinha: fundo
+   + ícone na margem (Documento.svelte). O pendente é tracejado; o ativo (cartão sob o mouse) escurece o fundo. */
+::highlight(anot-joinha) { background-color: var(--sel); }
 ::highlight(anot-comentario) { background-color: var(--pri-soft); text-decoration: underline 2px var(--pri); text-underline-offset: 3px; }
+::highlight(anot-pergunta) { background-color: var(--pri-soft); text-decoration: underline dotted 2px var(--pri); text-underline-offset: 3px; }
 ::highlight(anot-riscar) { background-color: var(--mist); text-decoration: line-through 2px var(--ink); }
 ::highlight(anot-ativa) { background-color: color-mix(in oklch, var(--pri) 30%, transparent); }
 ::highlight(anot-pendente) { background-color: var(--pri-soft); text-decoration: underline dashed 2px var(--pri); text-underline-offset: 3px; }
@@ -110,7 +139,7 @@ textarea::placeholder { color: var(--quiet); }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 
-/* Fancybox dentro do palco (App.svelte): absoluto, nos tokens do review, sem esconder o painel de resposta. */
+/* Fancybox dentro do palco (App.svelte): absoluto, nos tokens do review, sem esconder o painel de anotações. */
 .palco-galeria .fancybox__dialog, .palco-galeria .fancybox__backdrop { position: absolute; height: 100%; }
 .palco-galeria .fancybox__container {
   position: absolute;

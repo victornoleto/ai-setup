@@ -222,6 +222,8 @@ export function criarEstado(api: Api, recarregar: () => void = () => location.re
       if (!(await gravar(() => api.gravarGeral(texto).then(() => true)))) return;
       comentarioGeral = texto;
       if (rascunhoGeral === texto) rascunhoGeral = null;
+      // o servidor não devolve a hora desta gravação: vale a do navegador, só para o indicador "Salvo"
+      salvoEm = new Date().toISOString();
     },
 
     abrirResumo(): void { if (tela === "documento") tela = "resumo"; },

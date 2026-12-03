@@ -1,23 +1,22 @@
 <script lang="ts">
+  // Carrega a sessão, escolhe largo ou estreito e roteia o teclado. Três colunas: sumário, leitura, anotações.
   import TopBar from "./components/TopBar.svelte";
-  import Lista from "./components/Lista/Lista.svelte";
-  import ItemView from "./components/Item/ItemView.svelte";
-  import BarraNavegacao from "./components/Item/BarraNavegacao.svelte";
-  import PainelResposta from "./components/Resposta/PainelResposta.svelte";
+  import Sumario from "./components/Sumario/Sumario.svelte";
+  import Documento from "./components/Documento/Documento.svelte";
+  import Painel from "./components/Painel/Painel.svelte";
   import Icon from "./components/Icon.svelte";
   import Resumo from "./components/Resumo.svelte";
   import Enviado from "./components/Enviado.svelte";
-  import { api } from "./lib/api";
-  import { criarEstado } from "./lib/estado.svelte";
-  import { criarAcoes } from "./lib/acoes";
-  import { acaoDaTecla } from "./lib/teclado";
-  import { abrirGaleria, type Galeria } from "./lib/galeria";
   import Anotador from "./components/Anotacao/Anotador.svelte";
   import Regioes from "./components/Anotacao/Regioes.svelte";
+  import { api } from "./lib/api";
   import { anotador } from "./lib/anotador.svelte";
+  import { criarEstado } from "./lib/estado.svelte";
+  import { plural } from "./lib/fmt";
+  import { abrirGaleria, evidenciasDe, type Galeria } from "./lib/galeria";
+  import { acaoDaTecla } from "./lib/teclado";
 
   const estado = criarEstado(api);
-  const acoes = criarAcoes(estado);
   estado.carregar();
 
   const mq = matchMedia("(max-width: 720px)");
@@ -25,22 +24,16 @@
   mq.addEventListener("change", (e) => (estreito = e.matches));
 
   let emCampo = $state(false);
-  let listaAberta = $state(false);
+  // Tela estreita: o sumário e as anotações abrem por cima da leitura.
+  let sobre = $state<"sumario" | "painel" | null>(null);
   let galeria = $state.raw<Galeria | null>(null);
   let palco = $state<HTMLElement>();
   let faixaH = $state(0);
 
-  const ehCampo = (el: Element | null) => !!el?.matches?.("textarea, input:not([type=range]), [contenteditable=true]");
+  const ehCampo = (el: Element | null) => !!el?.matches?.("textarea, input:not([type=range]):not([type=checkbox]), [contenteditable=true]");
+  const blocosDe = (secao: string) => (secao === "inicio" ? estado.abertura : (estado.secoes[estado.indice(secao)]?.blocos ?? []));
 
-  // Trocar de item tira o foco do campo: senão a próxima tecla (P, J…) vira texto no item seguinte.
-  // A seleção pendente de anotação também é do item: some junto.
-  $effect(() => {
-    estado.atualId;
-    if (ehCampo(document.activeElement)) (document.activeElement as HTMLElement).blur();
-    anotador.descartar();
-  });
-
-  // Destaque dos trechos anotados (lê as anotações do item atual, o pendente e o ativo).
+  // Destaque dos trechos anotados (lê as anotações, o pendente e o ativo).
   $effect(() => anotador.repintar());
 
   // Soltar o ponteiro lê a seleção na hora; selectionchange (teclado, toque) espera a seleção assentar.
@@ -52,136 +45,154 @@
     lerTimer = setTimeout(() => anotador.lerSelecao(), 250);
   };
 
-  // A galeria é do item atual: responder (que leva ao próximo), navegar ou abrir o resumo a fecha.
+  // A galeria é da leitura: abrir o resumo ou enviar a fecha.
   $effect(() => {
-    estado.atualId;
     estado.tela;
     return () => galeria?.fechar();
   });
+  $effect(() => {
+    if (!estreito) sobre = null;
+  });
 
-  function focarCampo() {
-    const campo = [...document.querySelectorAll<HTMLElement>("[data-campo]")].find((el) => el.offsetParent !== null);
-    campo?.focus();
-  }
-
-  function abrirEvidencia(i: number) {
-    const evs = estado.atual?.evidencias;
-    if (!evs?.length || !palco) return;
+  function abrirEvidencia(secao: string, bloco: number) {
+    const evs = evidenciasDe(blocosDe(secao));
+    if (!evs.length || !palco) return;
     galeria?.fechar();
-    const g = abrirGaleria(evs, i, palco, () => {
-      if (galeria === g) galeria = null;
+    // quem tinha o foco o recebe de volta ao fechar
+    const antes = document.activeElement as HTMLElement | null;
+    const g = abrirGaleria(secao, evs, bloco, palco, () => {
+      if (galeria !== g) return;
+      galeria = null;
+      if (antes?.isConnected) antes.focus();
     });
     galeria = g;
+    sobre = null;
   }
-  anotador.ligar(estado, abrirEvidencia);
+  // O modal do arquivo entra aqui (o link de código já chega com o caminho, a linha e a seção).
+  function abrirArquivo(_caminho: string, _linha: number | undefined, _secao: string) {}
+  anotador.ligar(estado, abrirEvidencia, abrirArquivo);
+
+  function esc() {
+    if (anotador.pendente || anotador.desenhando || anotador.aviso) return anotador.descartar();
+    // Esc no campo só tira o foco: a galeria segue aberta enquanto você escreve.
+    const ativo = document.activeElement;
+    if (ehCampo(ativo)) return (ativo as HTMLElement).blur();
+    if (galeria) return galeria.fechar();
+    if (sobre) return void (sobre = null);
+    estado.voltar();
+  }
 
   function onkeydown(ev: KeyboardEvent) {
-    if (estado.tela === "enviado" || estado.tela === "carregando" || estado.tela === "falhou") return;
+    if (estado.tela !== "documento" && estado.tela !== "resumo") return;
     const acao = acaoDaTecla(ev, {
       emCampo: ehCampo(document.activeElement),
       galeria: galeria !== null,
+      modal: false,
       resumo: estado.tela === "resumo",
       selecao: !!anotador.pendente && !anotador.editando,
     });
     if (!acao) return;
-    // O popover de comentário é dono de Esc e Ctrl+Enter enquanto está aberto.
-    if (anotador.editando && (acao === "esc" || acao === "ctrlEnter")) {
-      ev.preventDefault();
-      if (acao === "esc") anotador.descartar();
-      else anotador.criar("comentario", anotador.rascunho);
-      return;
-    }
     ev.preventDefault();
-    if (acao === "comentar") return anotador.comentar();
-    if (acao === "riscar") return void anotador.criar("riscar");
-    if (acao === "regiao") return void (anotador.desenhando = !anotador.desenhando);
-    if (acao === "esc" && (anotador.pendente || anotador.desenhando)) return anotador.descartar();
-    if (acao === "esc") {
-      // Esc no campo só tira o foco: a galeria segue aberta enquanto você escreve.
-      if (ehCampo(document.activeElement)) (document.activeElement as HTMLElement).blur();
-      else if (galeria) galeria.fechar();
-      else if (listaAberta) listaAberta = false;
-      else estado.voltarAosItens();
-      return;
-    }
-    if (acao === "ctrlEnter") {
-      if (estado.tela === "resumo") estado.enviar();
-      else if (estado.atual?.tipo === "validar") acoes.pedirMudanca();
-      else acoes.decidir();
-      return;
-    }
-    if (acao === "slideProximo") return galeria?.proximo();
-    if (acao === "slideAnterior") return galeria?.anterior();
-    if (typeof acao === "object") return acoes.escolher(acao.opcao);
+    // O popover de texto é dono de Esc e Ctrl+Enter enquanto está aberto.
+    if (anotador.editando && acao === "esc") return anotador.descartar();
+    if (anotador.editando && acao === "ctrlEnter") return void anotador.criar(anotador.editando, anotador.rascunho);
     switch (acao) {
+      case "comentar":
+        return anotador.comentar("comentario");
+      case "perguntar":
+        return anotador.comentar("pergunta");
+      case "riscar":
+        return void anotador.criar("riscar");
+      case "joinha":
+        return void anotador.criar("joinha");
+      case "regiao":
+        return void (anotador.desenhando = !anotador.desenhando);
+      case "esc":
+        return esc();
+      case "ctrlEnter":
+        if (estado.tela === "resumo") return void estado.enviar();
+        // no campo: sair dele grava (o campo salva ao perder o foco)
+        if (ehCampo(document.activeElement)) (document.activeElement as HTMLElement).blur();
+        return;
+      case "slideProximo":
+        return galeria?.proximo();
+      case "slideAnterior":
+        return galeria?.anterior();
       case "aprovar":
-        return estado.atual?.tipo === "validar" ? acoes.aprovar() : acoes.decidir();
-      case "focarCampo":
-        return focarCampo();
-      case "pular":
-        return acoes.pular();
-      case "proximo":
-        return estado.proximo();
+        return void (estado.atualId && estado.aprovar(estado.atualId));
+      case "proxima":
+        return estado.proxima();
       case "anterior":
         return estado.anterior();
-      case "evidencia":
-        return abrirEvidencia(0);
+      case "evidencia": {
+        const primeira = estado.atual && evidenciasDe(estado.atual.blocos)[0];
+        return primeira && estado.atualId ? abrirEvidencia(estado.atualId, primeira.indice) : undefined;
+      }
       case "resumo":
         return estado.abrirResumo();
     }
   }
+
+  const lendo = $derived(estado.tela === "documento");
+  const nAnot = $derived(estado.anotacoes.length);
 </script>
 
 <svelte:document onpointerup={lerAoSoltar} onselectionchange={lerAoMudar} />
 <svelte:window {onkeydown} onfocusin={() => (emCampo = ehCampo(document.activeElement))} onfocusout={() => setTimeout(() => (emCampo = ehCampo(document.activeElement)))} />
 
-<div class="raiz" class:estreito style:--faixa-h="{estreito && estado.tela === "itens" ? faixaH : 0}px">
+<div class="raiz" class:estreito style:--faixa-h="{estreito && lendo ? faixaH : 0}px">
   {#if estado.tela === "carregando"}
     <p class="quiet centro">Carregando…</p>
   {:else if estado.tela === "falhou"}
     <p class="centro" role="alert">Não carregou a sessão: {estado.erro}</p>
   {:else if estado.tela === "enviado"}
-    <Enviado respostas={Object.keys(estado.respostas).length} />
+    <Enviado {estado} />
   {:else}
     <TopBar {estado} {estreito} />
-    <div class="paineis">
+    <div class="colunas">
       {#if !estreito}
-        <aside class="esquerda" aria-label="Lista de itens"><Lista {estado} /></aside>
+        <aside class="sumario" aria-label="Sumário"><Sumario {estado} tecladoAtivo={lendo && !emCampo} /></aside>
       {/if}
-      <main class="centro-painel">
+      <main class="leitura">
         {#if estreito}
           <div class="barra-estreita">
-            <button class="btn sm" aria-expanded={listaAberta} onclick={() => (listaAberta = !listaAberta)} disabled={estado.tela !== "itens"}>
-              <Icon name="menu" size={15} />Item {estado.indice(estado.atualId) + 1} de {estado.itens.length}</button>
-            <span class="esp"></span>
-            <span class="quiet peq">{estado.progresso.respondidos}/{estado.progresso.total}</span>
+            <button class="btn sm" aria-expanded={sobre === "sumario"} onclick={() => (sobre = "sumario")} disabled={!lendo}>
+              <Icon name="menu" size={15} />Seção {estado.indice(estado.atualId) + 1} de {estado.secoes.length}</button>
+            <span class="titulo-atual quiet">{estado.atual?.titulo ?? ""}</span>
+          </div>
+        {/if}
+        <div class="doc" inert={!lendo}>
+          <Documento {estado} {estreito} onAbrirEvidencia={abrirEvidencia} onAbrirArquivo={abrirArquivo} />
+        </div>
+        {#if estreito && lendo}
+          <div class="faixa" bind:clientHeight={faixaH}>
+            <span class="quiet">{nAnot ? plural(nAnot, "anotação", "anotações") : "Sem anotações"}</span>
+            <button class="btn sm" aria-expanded={sobre === "painel"} onclick={() => (sobre = "painel")}>
+              <Icon name="comentario" size={14} />{nAnot ? "Ver" : "Comentário geral"}</button>
           </div>
         {/if}
         {#if estado.tela === "resumo"}
-          <Resumo {estado} />
-        {:else if estado.tela === "itens" && estado.atual}
-          {#key estado.atual.id}
-            <ItemView {estado} {acoes} item={estado.atual} {estreito} onabrir={abrirEvidencia} />
-          {/key}
-          {#if estreito}
-            <div class="faixa-medida" bind:clientHeight={faixaH}><PainelResposta {estado} {acoes} item={estado.atual} variante="faixa" /></div>
-          {:else}
-            <BarraNavegacao onanterior={() => estado.anterior()} onproximo={() => estado.proximo()} tecladoAtivo={!emCampo} />
-          {/if}
+          <div class="sobre-leitura"><Resumo {estado} /></div>
         {/if}
       </main>
-      {#if !estreito && estado.tela === "itens" && estado.atual}
-        <PainelResposta {estado} {acoes} item={estado.atual} variante="lateral" />
+      {#if !estreito}
+        <aside class="painel" aria-label="Anotações"><Painel {estado} /></aside>
       {/if}
       <div class="palco-galeria" class:aberta={galeria !== null} bind:this={palco}></div>
-      {#if galeria && palco && estado.atual && estado.tela === "itens"}
-        {#key galeria}<Regioes {galeria} {palco} item={estado.atual} />{/key}
+      {#if galeria && palco && lendo}
+        {#key galeria}<Regioes {galeria} {palco} secao={galeria.secao} blocos={blocosDe(galeria.secao)} />{/key}
       {/if}
-      {#if estreito && listaAberta}
-        <div class="lista-sobre">
-          <div class="cab-sobre"><span class="forte">Itens</span>
-            <button class="btn ghost sm" onclick={() => (listaAberta = false)} aria-label="Fechar lista"><Icon name="x" size={15} /></button></div>
-          <Lista {estado} aoEscolher={() => (listaAberta = false)} />
+      {#if estreito && sobre}
+        <div class="por-cima" role="dialog" aria-label={sobre === "sumario" ? "Sumário" : "Anotações"}>
+          <div class="cab-sobre">
+            <span class="forte">{sobre === "sumario" ? "Sumário" : "Anotações"}</span>
+            <button class="btn ghost sm" onclick={() => (sobre = null)} aria-label="Fechar"><Icon name="x" size={15} /></button>
+          </div>
+          {#if sobre === "sumario"}
+            <Sumario {estado} aoEscolher={() => (sobre = null)} />
+          {:else}
+            <Painel {estado} semTitulo />
+          {/if}
         </div>
       {/if}
     </div>
@@ -192,20 +203,22 @@
 <style>
   .raiz { height: 100%; display: flex; flex-direction: column; background: var(--page); }
   .centro { margin: auto; padding: 24px; }
-  .paineis { flex: 1; min-height: 0; display: flex; position: relative; }
-  .esquerda { width: 288px; flex: none; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--page); }
-  .centro-painel { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--paper); }
-  .barra-estreita { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-  .esp { flex: 1; }
-  .peq { font-size: 0.78rem; }
-  .lista-sobre { position: absolute; inset: 0; z-index: 20; background: var(--page); display: flex; flex-direction: column; min-height: 0; }
+  .colunas { flex: 1; min-height: 0; display: flex; position: relative; }
+  .sumario { width: 248px; flex: none; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+  .painel { width: 320px; flex: none; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); }
+  .leitura { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  .doc { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .sobre-leitura { position: absolute; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--page); }
+  .barra-estreita { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--paper); }
+  .titulo-atual { min-width: 0; font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .faixa { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 14px; border-top: 1px solid var(--line); background: var(--paper); font-size: 0.8125rem; }
+  .por-cima { position: absolute; inset: 0; z-index: 20; background: var(--page); display: flex; flex-direction: column; min-height: 0; }
   .cab-sobre { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); background: var(--paper); }
   .forte { font-weight: 600; }
 
-  /* Palco da galeria: cobre lista + centro e deixa o painel "Sua resposta" (340px) livre.
-     Em tela estreita cobre o centro até a faixa de resposta, que fica embaixo. */
-  .palco-galeria { position: absolute; inset: 0 340px 0 0; z-index: 15; pointer-events: none; }
+  /* Palco da galeria e do modal do arquivo: cobre sumário + leitura e deixa as anotações (320px) livres.
+     Em tela estreita cobre a leitura até a faixa de anotações, que fica embaixo. */
+  .palco-galeria { position: absolute; inset: 0 320px 0 0; z-index: 15; pointer-events: none; }
   .palco-galeria.aberta { pointer-events: auto; }
   .estreito .palco-galeria { right: 0; bottom: var(--faixa-h, 0px); }
-  .faixa-medida { flex: none; }
 </style>
