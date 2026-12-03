@@ -1,5 +1,4 @@
 import json
-import re
 import os
 import shutil
 import tempfile
@@ -8,9 +7,21 @@ from pathlib import Path
 from unittest.mock import patch
 
 import sessao
-from sessao import ErroSessao, Respostas, caminho_evidencia, carregar, conferir
+from documento import carregar
+from sessao import ErroSessao, Respostas, caminho_evidencia, conferir_replicas
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "sessao-exemplo"
+S1 = "a1b2c3d-cabecalho-da-tabela-de-estatisticas"   # blocos: md, imagem, imagem, antes_depois, diff, md
+S2 = "d4e5f6a-calculadora-de-letf-guarda-o-estado-na-url"  # blocos: md, diff, log, imagem, md
+NOVA = "9f8e7d6-rotulo-do-botao-de-informacao-em-portugues"
+SECOES = ["resumo", S1, S2, "decisoes"]
+D1 = "nome-do-produto"
+D2 = "subir-o-limite-de-portfolios-por-backtest-de-5-para-10"
+ARQ = "web/src/app/backtest/results/stats-table.html"
+TEXTO = {"tipo": "comentario", "secao": S1, "bloco": 0, "trecho": "Vol", "ancora": {"de": 15, "ate": 18},
+         "texto": "Por quê?"}
+LINHAS = {"arquivo": ARQ, "lado": "novo", "de": 13, "ate": 14}
+REGIAO = {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4}
 
 
 class Base(unittest.TestCase):
@@ -22,246 +33,35 @@ class Base(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
-    def manifesto(self) -> dict:
-        return json.loads((self.pasta / "review.json").read_text())
-
-    def salvar(self, m: dict) -> None:
-        (self.pasta / "review.json").write_text(json.dumps(m))
-
-    def mutar(self, fn) -> list[str]:
-        m = self.manifesto()
-        fn(m)
-        self.salvar(m)
-        return conferir(self.pasta)
-
-
-class TestConferir(Base):
-    def test_fixture_review(self):
-        self.assertEqual(conferir(self.pasta), [])
-        s = carregar(self.pasta)
-        self.assertEqual(len(s["grupos"]), 3)
-        self.assertEqual(len(s["itens"]), 9)
-
-    def test_versao(self):
-        self.assertIn("versao: precisa ser 1 ou 2", self.mutar(lambda m: m.update(versao=3)))
-        self.assertEqual(self.mutar(lambda m: m.update(versao=2)), [])
-
-    def test_arquivos_do_item(self):
-        self.assertEqual(self.mutar(lambda m: m["itens"][3].update(arquivos=["web/a.ts"])), [])
-        self.assertIn("itens[3].arquivos: precisa ser lista de textos",
-                      self.mutar(lambda m: m["itens"][3].update(arquivos="web/a.ts")))
-
-    def test_diff_vem_parseado(self):
-        ev = next(it for it in carregar(self.pasta)["itens"] if it["id"] == "b107-01")["evidencias"][0]
-        arq = ev["arquivos_diff"][0]
-        self.assertEqual(arq["arquivo"], "web/src/app/backtest/results/stats-table.html")
-        linhas = arq["hunks"][0]["linhas"]
-        self.assertEqual(linhas[0], {"tipo": " ", "antigo": 12, "novo": 12, "texto": "  <th>CAGR</th>"})
-        self.assertEqual(linhas[1], {"tipo": "-", "antigo": 13, "novo": None, "texto": "  <th>Vol</th>"})
-        self.assertEqual(linhas[2], {"tipo": "+", "antigo": None, "novo": 13, "texto": "  <th>Volatility</th>"})
-        self.assertEqual(linhas[4], {"tipo": " ", "antigo": 14, "novo": 15, "texto": "  <th>Sharpe</th>"})
-
-    def test_titulo_longo(self):
-        self.assertIn("titulo: no máximo 120 caracteres", self.mutar(lambda m: m.update(titulo="x" * 121)))
-
-    def test_grupo_inexistente(self):
-        def f(m):
-            m["itens"][0]["grupo"] = "X"
-        self.assertIn("itens[0].grupo: grupo 'X' não existe", self.mutar(f))
-
-    def test_id_repetido(self):
-        def f(m):
-            m["itens"][4]["id"] = "b110-01"
-        self.assertIn("itens[4].id: repetido ('b110-01')", self.mutar(f))
-
-    def test_id_invalido(self):
-        def f(m):
-            m["itens"][0]["id"] = "Com Espaço"
-        self.assertIn("itens[0].id: use [a-z0-9._-], até 64 caracteres", self.mutar(f))
-
-    def test_contexto_longo(self):
-        def f(m):
-            m["itens"][0]["contexto"] = "x" * 601
-        self.assertIn("itens[0].contexto: no máximo 600 caracteres", self.mutar(f))
-
-    def test_link_javascript(self):
-        def f(m):
-            m["itens"][0]["link"] = "javascript:alert(1)"
-        self.assertIn("itens[0].link: só http:// ou https://", self.mutar(f))
-
-    def test_decidir_opcoes_fora_da_faixa(self):
-        def uma(m):
-            m["itens"][7]["opcoes"] = m["itens"][7]["opcoes"][:1]
-        def dez(m):
-            m["itens"][7]["opcoes"] = [{"id": f"o{i}", "rotulo": str(i)} for i in range(10)]
-        self.assertIn("itens[7].opcoes: de 2 a 9 opções", self.mutar(uma))
-        self.assertIn("itens[7].opcoes: de 2 a 9 opções", self.mutar(dez))
-
-    def test_duas_recomendadas(self):
-        def f(m):
-            m["itens"][7]["opcoes"][1]["recomendada"] = True
-        self.assertIn("itens[7].opcoes: no máximo uma recomendada", self.mutar(f))
-
-    def test_evidencia_tipo_desconhecido(self):
-        def f(m):
-            m["itens"][0]["evidencias"][0]["tipo"] = "pdf"
-        self.assertIn("itens[0].evidencias[0].tipo: use imagem, antes_depois, log, diff ou video", self.mutar(f))
-
-    def test_log_com_arquivo_e_texto(self):
-        def f(m):
-            m["itens"][2]["evidencias"][0]["texto"] = "x"
-        self.assertIn("itens[2].evidencias[0]: use arquivo ou texto, não os dois", self.mutar(f))
-
-    def test_extensao_de_imagem(self):
-        (self.pasta / "evidencias" / "x.bmp").write_bytes(b"BM")
-        def f(m):
-            m["itens"][0]["evidencias"][0]["arquivo"] = "evidencias/x.bmp"
-        self.assertIn("itens[0].evidencias[0].arquivo: extensão não aceita para imagem", self.mutar(f))
-
-    def test_arquivo_inexistente(self):
-        def f(m):
-            m["itens"][0]["evidencias"][0]["arquivo"] = "evidencias/nada.png"
-        self.assertIn("itens[0].evidencias[0].arquivo: não existe", self.mutar(f))
-
-    def test_campo_obrigatorio(self):
-        def f(m):
-            del m["itens"][1]["titulo"]
-        self.assertIn("itens[1].titulo: obrigatório", self.mutar(f))
-
-    def test_tipo_de_item(self):
-        def f(m):
-            m["itens"][1]["tipo"] = "olhar"
-        self.assertIn("itens[1].tipo: use validar ou decidir", self.mutar(f))
-
-    def test_json_malformado_vira_erro_legivel(self):
-        (self.pasta / "review.json").write_text("{")
-        self.assertEqual(conferir(self.pasta), ["review.json: JSON inválido (linha 1, coluna 2)"])
-
-    def test_sem_manifesto(self):
-        (self.pasta / "review.json").unlink()
-        self.assertEqual(conferir(self.pasta), ["review.json: não existe"])
-
-    def test_traversal(self):
-        for alvo in ("evidencias/../review.json", "/etc/passwd"):
-            def f(m, alvo=alvo):
-                m["itens"][0]["evidencias"][0]["arquivo"] = alvo
-            self.assertIn("itens[0].evidencias[0].arquivo: fora de evidencias/", self.mutar(f), alvo)
-        os.symlink("/etc/hosts", self.pasta / "evidencias" / "fora.svg")
-        def g(m):
-            m["itens"][0]["evidencias"][0]["arquivo"] = "evidencias/fora.svg"
-        self.assertIn("itens[0].evidencias[0].arquivo: fora de evidencias/", self.mutar(g))
-        self.assertIsNone(caminho_evidencia(self.pasta, "../review.json"))
-        self.assertIsNone(caminho_evidencia(self.pasta, "fora.svg"))
-        self.assertIsNotNone(caminho_evidencia(self.pasta, "antes.svg"))
-
-    def test_carregar_levanta(self):
-        self.mutar(lambda m: m.update(versao=3))
-        with self.assertRaises(ErroSessao) as c:
-            carregar(self.pasta)
-        self.assertIn("versao: precisa ser 1 ou 2", c.exception.erros)
-
-    def test_recomendada_vem_primeiro(self):
-        item = carregar(self.pasta)["itens"][8]
-        self.assertEqual([o["id"] for o in item["opcoes"]], ["sim", "nao"])
-
-
-class TestRespostas(Base):
     def abrir(self) -> Respostas:
         r = Respostas(self.pasta, carregar(self.pasta))
         r.abrir()
         return r
 
     def disco(self) -> dict:
-        return json.loads((self.pasta / "respostas.json").read_text())
+        return json.loads((self.pasta / "respostas.json").read_text(encoding="utf-8"))
 
-    def test_gravar_aprovado(self):
-        r = self.abrir()
-        em = r.gravar("b110-01", {"estado": "aprovado"})
-        self.assertRegex(em, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$")
-        self.assertEqual(self.disco()["respostas"]["b110-01"]["estado"], "aprovado")
+    def rodada_2(self) -> None:
+        shutil.copy(self.pasta / "rodada-2" / "review.md", self.pasta / "review.md")
 
-    def test_mudanca_exige_texto(self):
-        with self.assertRaisesRegex(ValueError, "^texto: obrigatório em mudanca \\(ou ao menos uma anotação\\)$"):
-            self.abrir().gravar("b110-01", {"estado": "mudanca", "texto": "  "})
+    def replicas(self, conteudo: object) -> None:
+        texto = conteudo if isinstance(conteudo, str) else json.dumps(conteudo)
+        (self.pasta / "replicas.json").write_text(texto, encoding="utf-8")
 
-    def test_aprovado_em_decidir_400(self):
-        with self.assertRaisesRegex(ValueError, "^estado: 'aprovado' não vale para decidir$"):
-            self.abrir().gravar("d009", {"estado": "aprovado"})
+    def tudo_aprovado(self, r: Respostas) -> None:
+        for s in SECOES:
+            r.aprovar(s)
+        r.decidir(D1, {"opcao": "quantfolio"})
+        r.decidir(D2, {"texto": "Depois do lançamento."})
 
-    def test_decidido_em_validar(self):
-        with self.assertRaisesRegex(ValueError, "^estado: 'decidido' não vale para validar$"):
-            self.abrir().gravar("b110-01", {"estado": "decidido", "opcao": "a"})
 
-    def test_decidido_exige_opcao_ou_texto(self):
-        r = self.abrir()
-        with self.assertRaisesRegex(ValueError, "^opcao: escolha uma opção ou escreva um texto$"):
-            r.gravar("d009", {"estado": "decidido"})
-        r.gravar("d009", {"estado": "decidido", "texto": "Outro nome: Quantbox"})
-        self.assertEqual(self.disco()["respostas"]["d009"]["texto"], "Outro nome: Quantbox")
-
-    def test_opcao_inexistente(self):
-        with self.assertRaisesRegex(ValueError, "^opcao: 'z' não existe$"):
-            self.abrir().gravar("d009", {"estado": "decidido", "opcao": "z"})
-
-    def test_estado_invalido(self):
-        with self.assertRaisesRegex(ValueError, "^estado: use aprovado, mudanca, pulado ou decidido$"):
-            self.abrir().gravar("b110-01", {"estado": "ok"})
-
-    def test_texto_longo(self):
-        with self.assertRaisesRegex(ValueError, "^texto: no máximo 20000 caracteres$"):
-            self.abrir().gravar("b110-01", {"estado": "mudanca", "texto": "x" * 20001})
-
-    def test_item_inexistente(self):
-        with self.assertRaises(KeyError):
-            self.abrir().gravar("nada", {"estado": "aprovado"})
-
-    def test_apagar(self):
-        r = self.abrir()
-        r.gravar("b110-01", {"estado": "aprovado"})
-        r.apagar("b110-01")
-        self.assertNotIn("b110-01", self.disco()["respostas"])
-
-    def test_escrita_atomica(self):
-        r = self.abrir()
-        r.gravar("b110-01", {"estado": "aprovado"})
-        antes = (self.pasta / "respostas.json").read_text()
-        with patch.object(sessao.os, "replace", side_effect=OSError("disco cheio")):
-            with self.assertRaises(OSError):
-                r.gravar("b110-02", {"estado": "pulado"})
-        self.assertEqual((self.pasta / "respostas.json").read_text(), antes)
-        self.assertEqual([p.name for p in self.pasta.glob("respostas*.tmp")], [])
-
-    def test_reabrir_mantem_respostas_e_soma_rodada(self):
-        r = self.abrir()
-        r.gravar("b110-01", {"estado": "aprovado"})
-        r.gravar("b110-02", {"estado": "pulado"})
-        r.enviar()
-        doc = self.abrir().documento()
-        self.assertEqual(doc["rodada"], 2)
-        self.assertIsNone(doc["enviado_em"])
-        self.assertEqual(set(doc["respostas"]), {"b110-01", "b110-02"})
-        self.assertEqual(doc["respostas"]["b110-02"]["rodada"], 1)
-
-    def test_ids_sumidos_sao_mantidos(self):
-        r = self.abrir()
-        r.gravar("b107-02", {"estado": "aprovado"})
-        m = self.manifesto()
-        m["itens"] = [i for i in m["itens"] if i["id"] != "b107-02"]
-        self.salvar(m)
-        r2 = self.abrir()
-        r2.gravar("b110-01", {"estado": "aprovado"})
-        self.assertIn("b107-02", self.disco()["respostas"])
-
-    def test_enviar_grava_enviado_em(self):
-        r = self.abrir()
-        doc = r.enviar()
-        self.assertIsNotNone(doc["enviado_em"])
-        self.assertEqual(self.disco()["enviado_em"], doc["enviado_em"])
-
-    def test_primeira_abertura(self):
-        doc = self.abrir().documento()
-        self.assertEqual(doc, {"versao": 2, "rodada": 1, "enviado_em": None, "comentario_geral": "",
-                               "respostas": {}})
+class TestCaminho(Base):
+    def test_traversal(self):
+        os.symlink("/etc/hosts", self.pasta / "evidencias" / "fora.svg")
+        self.assertIsNone(caminho_evidencia(self.pasta, "../review.md"))
+        self.assertIsNone(caminho_evidencia(self.pasta, "fora.svg"))
+        self.assertIsNone(caminho_evidencia(self.pasta, "/etc/passwd"))
+        self.assertIsNotNone(caminho_evidencia(self.pasta, "antes.svg"))
 
 
 class TestParseDiff(unittest.TestCase):
@@ -280,63 +80,387 @@ class TestParseDiff(unittest.TestCase):
         self.assertEqual(sessao.parse_diff("só um log\nqualquer"), [])
 
 
-class TestAnotacoes(Base):
-    def abrir(self) -> Respostas:
-        r = Respostas(self.pasta, carregar(self.pasta))
-        r.abrir()
-        return r
+class TestAbertura(Base):
+    def test_primeira_abertura(self):
+        doc = self.abrir().documento()
+        self.assertEqual(doc, {"versao": 3, "rodada": 1, "enviado_em": None, "veredito": None, "comentario_geral": "",
+                               "secoes": {}, "lido": {}, "decisoes": {}, "anotacoes": []})
+        self.assertEqual(self.disco(), doc)
 
-    def disco(self) -> dict:
-        return json.loads((self.pasta / "respostas.json").read_text())
+    def test_rodada_so_soma_depois_de_envio(self):
+        self.abrir()
+        self.assertEqual(self.abrir().documento()["rodada"], 1)
+        enviado = self.abrir().enviar()
+        self.assertEqual((enviado["rodada"], enviado["veredito"]), (1, "pendente"))
+        doc = self.abrir().documento()
+        self.assertEqual((doc["rodada"], doc["enviado_em"], doc["veredito"]), (2, None, None))
+        self.assertEqual(self.abrir().documento()["rodada"], 2)
 
-    def test_mudanca_so_com_anotacao(self):
-        an = {"id": "a1", "alvo": "evidencia:0", "tipo": "comentario", "texto": "linha errada",
-              "linhas": {"arquivo": "web/x.html", "lado": "novo", "de": 13, "ate": 14}}
-        self.abrir().gravar("b107-01", {"estado": "mudanca", "anotacoes": [an]})
-        self.assertEqual(self.disco()["respostas"]["b107-01"]["anotacoes"], [an])
-
-    def test_aprovado_com_anotacao_vira_observacao(self):
-        an = {"id": "a1", "alvo": "contexto", "tipo": "comentario", "trecho": "botão", "texto": "ok, mas renomeie"}
-        self.abrir().gravar("b110-01", {"estado": "aprovado", "anotacoes": [an]})
-        self.assertEqual(self.disco()["respostas"]["b110-01"]["anotacoes"][0]["trecho"], "botão")
-
-    def test_mudanca_em_decidir_com_anotacao(self):
-        an = {"id": "a1", "alvo": "contexto", "tipo": "riscar", "trecho": "Domínio"}
-        self.abrir().gravar("d009", {"estado": "mudanca", "anotacoes": [an]})
-
-    def test_regiao_de_imagem(self):
-        an = {"id": "r1", "alvo": "evidencia:1", "tipo": "comentario", "texto": "corta",
-              "regiao": {"x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4}}
-        self.abrir().gravar("b110-01", {"estado": "mudanca", "anotacoes": [an]})
-
-    def test_invalidas(self):
+    def test_reabrir_mantem_o_que_foi_gravado(self):
         r = self.abrir()
-        casos = [
-            ({"id": "a1", "alvo": "evidencia:9", "tipo": "comentario", "texto": "x"}, "anotacoes[0].alvo"),
-            ({"id": "a1", "alvo": "outro", "tipo": "comentario", "texto": "x"}, "anotacoes[0].alvo"),
-            ({"id": "a1", "alvo": "contexto", "tipo": "trocar", "texto": "x"}, "anotacoes[0].tipo"),
-            ({"id": "a1", "alvo": "contexto", "tipo": "comentario", "texto": " "}, "anotacoes[0].texto"),
-            ({"id": "A 1", "alvo": "contexto", "tipo": "riscar"}, "anotacoes[0].id"),
-            ({"id": "a1", "alvo": "contexto", "tipo": "riscar", "regiao": {"x": 2, "y": 0, "w": 1, "h": 1}},
-             "anotacoes[0].regiao"),
-            ({"id": "a1", "alvo": "contexto", "tipo": "riscar", "linhas": {"arquivo": "a", "lado": "novo", "de": 5,
-                                                                           "ate": 3}}, "anotacoes[0].linhas"),
-        ]
-        for an, campo in casos:
-            with self.subTest(campo=campo, an=an), self.assertRaisesRegex(ValueError, "^" + re.escape(campo)):
-                r.gravar("b110-01", {"estado": "mudanca", "anotacoes": [an]})
+        r.aprovar("resumo")
+        r.anotar("a1", TEXTO)
+        r.decidir(D1, {"opcao": "backlens"})
+        r.comentario_geral("No geral, bom.")
+        antes = r.documento()
+        self.assertEqual(self.abrir().documento(), antes)
 
-    def test_ids_repetidos(self):
-        an = {"id": "a1", "alvo": "contexto", "tipo": "riscar"}
-        with self.assertRaisesRegex(ValueError, r"^anotacoes\[1\]\.id: repetido"):
-            self.abrir().gravar("b110-01", {"estado": "mudanca", "anotacoes": [an, an]})
+    def test_arquivo_da_versao_2_e_ignorado(self):
+        velho = json.dumps({"versao": 2, "rodada": 4, "enviado_em": "x", "comentario_geral": "", "respostas": {}})
+        (self.pasta / "respostas.json").write_text(velho)
+        doc = self.abrir().documento()
+        self.assertEqual((doc["versao"], doc["rodada"], doc["anotacoes"]), (3, 1, []))
+        # o que não dá para ler não some: fica ao lado, para quem quiser recuperar
+        self.assertEqual((self.pasta / "respostas.json.descartado").read_text(), velho)
 
+    def test_arquivo_corrompido_comeca_do_zero(self):
+        for lixo in ("{não é json", "[]", json.dumps({"versao": 3, "rodada": 1}),
+                     json.dumps({"versao": 3, "rodada": 1, "enviado_em": None, "veredito": None, "comentario_geral": "",
+                                 "secoes": {}, "lido": {}, "decisoes": {}, "anotacoes": [{"id": "a1"}]})):
+            with self.subTest(lixo=lixo):
+                (self.pasta / "respostas.json").write_text(lixo)
+                self.assertEqual(self.abrir().documento()["rodada"], 1)
+
+
+class TestSecoes(Base):
+    def test_aprovar_e_desaprovar(self):
+        r = self.abrir()
+        em = r.aprovar(S1)
+        h = next(s["hash"] for s in carregar(self.pasta)["secoes"] if s["id"] == S1)
+        self.assertEqual(self.disco()["secoes"], {S1: {"estado": "aprovada", "hash": h, "em": em, "rodada": 1}})
+        r.desaprovar(S1)
+        self.assertEqual(self.disco()["secoes"], {})
+        for sid in ("nao-existe", "inicio"):
+            with self.assertRaises(KeyError):
+                r.aprovar(sid)
+            with self.assertRaises(KeyError):
+                r.desaprovar(sid)
+
+    def test_estado_na_rodada_1(self):
+        r = self.abrir()
+        r.aprovar("resumo")
+        est = r.estado_secoes()
+        self.assertEqual(list(est), SECOES)
+        self.assertEqual(est["resumo"], {"estado": "aprovada", "mudou": False, "nova": False})
+        self.assertEqual(est[S1], {"estado": "pendente", "mudou": False, "nova": False})
+
+    def test_aprovacao_cai_quando_o_hash_muda(self):
+        r = self.abrir()
+        for s in SECOES:
+            r.aprovar(s)
+        r.enviar()
+        self.rodada_2()
+        r = self.abrir()
+        est = r.estado_secoes()
+        self.assertEqual(est[S1], {"estado": "pendente", "mudou": True, "nova": False})
+        self.assertEqual(est[S2], {"estado": "aprovada", "mudou": False, "nova": False})
+        self.assertEqual(est[NOVA], {"estado": "pendente", "mudou": False, "nova": True})
+        self.assertEqual(set(self.disco()["secoes"]), {"resumo", S2, "decisoes"})
+        r.aprovar(S1)  # lida de novo e aprovada: deixa de estar marcada
+        self.assertEqual(r.estado_secoes()[S1], {"estado": "aprovada", "mudou": False, "nova": False})
+
+    def test_secao_nao_aprovada_que_mudou(self):
+        self.abrir().enviar()
+        self.rodada_2()
+        est = self.abrir().estado_secoes()
+        self.assertEqual((est[S1]["mudou"], est[S2]["mudou"], est[NOVA]["nova"]), (True, False, True))
+
+
+class TestAnotar(Base):
+    def test_valida(self):
+        sem = lambda *chaves: {k: v for k, v in TEXTO.items() if k not in chaves}  # noqa: E731
+        secao = {"tipo": "comentario", "secao": S1, "texto": "x"}
+        casos = {
+            "tipo fora da lista": {**TEXTO, "tipo": "elogio"},
+            "comentario sem texto": sem("texto"),
+            "comentario com texto em branco": {**TEXTO, "texto": "  "},
+            "pergunta sem texto": {**sem("texto"), "tipo": "pergunta"},
+            "texto que não é texto": {**TEXTO, "texto": 5},
+            "texto longo": {**TEXTO, "texto": "x" * 20_001},
+            "riscar sem trecho": {"tipo": "riscar", "secao": S1},
+            "sem secao": sem("secao"),
+            "secao inexistente": {**TEXTO, "secao": "nao-existe"},
+            "bloco fora do intervalo": {**TEXTO, "bloco": 6},
+            "bloco negativo": {**TEXTO, "bloco": -1},
+            "bloco que não é número": {**TEXTO, "bloco": "0"},
+            "bloco booleano": {**TEXTO, "bloco": True},
+            "bloco sem alvo": {**sem("trecho", "ancora")},
+            "ancora em imagem": {**TEXTO, "bloco": 1},
+            "ancora sem trecho": sem("trecho"),
+            "ancora vazia": {**TEXTO, "ancora": {"de": 5, "ate": 5}},
+            "ancora negativa": {**TEXTO, "ancora": {"de": -1, "ate": 5}},
+            "ancora que não é objeto": {**TEXTO, "ancora": "15-18"},
+            "trecho longo": {**TEXTO, "trecho": "x" * 4_001},
+            "trecho sem bloco": {**secao, "trecho": "Vol"},
+            "linhas em md": {**secao, "bloco": 0, "linhas": LINHAS},
+            "linhas com lado errado": {**secao, "bloco": 4, "linhas": {**LINHAS, "lado": "meio"}},
+            "linhas a partir de 0": {**secao, "bloco": 4, "linhas": {**LINHAS, "de": 0}},
+            "linhas invertidas": {**secao, "bloco": 4, "linhas": {**LINHAS, "de": 20, "ate": 10}},
+            "regiao fora de 0 a 1": {**secao, "bloco": 1, "regiao": {**REGIAO, "x": 1.2}},
+            "regiao que passa da borda": {**secao, "bloco": 1, "regiao": {**REGIAO, "x": 0.8}},
+            "regiao em md": {**secao, "bloco": 0, "regiao": REGIAO},
+            "mais de um alvo": {**TEXTO, "linhas": LINHAS},
+            "arquivo com ..": {**secao, "arquivo": "../x.py"},
+            "arquivo absoluto": {**secao, "arquivo": "/etc/passwd"},
+            "arquivo e bloco": {**secao, "arquivo": ARQ, "bloco": 4, "linhas": LINHAS},
+            "arquivo com ancora": {**secao, "arquivo": ARQ, "trecho": "Vol", "ancora": {"de": 1, "ate": 4}},
+            "arquivo com linhas de outro": {**secao, "arquivo": ARQ, "linhas": {**LINHAS, "arquivo": "outro.py"}},
+            "joinha na seção inteira": {"tipo": "joinha", "secao": S1},
+            "corpo que não é objeto": ["comentario"],
+        }
+        r = self.abrir()
+        for nome, corpo in casos.items():
+            with self.subTest(nome), self.assertRaises(ValueError):
+                r.anotar("a1", corpo)
+        with self.assertRaises(ValueError):
+            r.anotar("Id Inválido", TEXTO)
+        self.assertEqual(self.disco()["anotacoes"], [])
+
+    def test_aceita(self):
+        secao = {"tipo": "pergunta", "secao": S1, "texto": "x"}
+        casos = {
+            "texto em md": TEXTO,
+            "texto em log": {**TEXTO, "secao": S2, "bloco": 2},
+            "linhas em diff": {**secao, "bloco": 4, "linhas": LINHAS, "trecho": "<th>Volatility</th>"},
+            "regiao em imagem": {**secao, "bloco": 1, "regiao": REGIAO},
+            "a seção inteira": secao,
+            "arquivo com linhas": {**secao, "arquivo": ARQ, "linhas": LINHAS},
+            "arquivo inteiro": {**secao, "arquivo": "web/src/app/calc/calc.component.ts"},
+            "na abertura": {**TEXTO, "secao": "inicio"},
+            "riscar sem texto": {"tipo": "riscar", "secao": S1, "bloco": 0, "trecho": "Vol", "ancora": {"de": 15, "ate": 18}},
+            "joinha": {"tipo": "joinha", "secao": S1, "bloco": 0, "trecho": "Vol", "ancora": {"de": 15, "ate": 18}},
+        }
+        r = self.abrir()
+        for i, (nome, corpo) in enumerate(casos.items()):
+            with self.subTest(nome):
+                r.anotar(f"a{i}", corpo)
+        self.assertEqual(len(self.disco()["anotacoes"]), len(casos))
+
+    def test_formato_gravado(self):
+        r = self.abrir()
+        an = r.anotar("a1", TEXTO)
+        self.assertEqual({k: v for k, v in an.items() if k != "conversa"}, {
+            "id": "a1", "tipo": "comentario", "secao": S1, "bloco": 0, "arquivo": None,
+            "trecho": "Vol", "ancora": {"de": 15, "ate": 18}})
+        self.assertEqual(self.disco()["anotacoes"], [an])
+        modal = r.anotar("a2", {"tipo": "comentario", "secao": S1, "arquivo": ARQ, "linhas": LINHAS, "texto": "x",
+                                "campo_estranho": 1})
+        self.assertEqual({k: v for k, v in modal.items() if k != "conversa"}, {
+            "id": "a2", "tipo": "comentario", "secao": S1, "bloco": None, "arquivo": ARQ, "linhas": LINHAS})
+
+    def test_conversa(self):
+        r = self.abrir()
+        c = r.anotar("a1", TEXTO)["conversa"]
+        self.assertEqual([(m["de"], m["texto"], m["rodada"]) for m in c], [("dono", "Por quê?", 1)])
+        self.assertTrue(c[0]["em"])
+        c = r.anotar("a1", {**TEXTO, "texto": "Melhor: por quê?"})["conversa"]  # mesma rodada: substitui
+        self.assertEqual([m["texto"] for m in c], ["Melhor: por quê?"])
+        j = {"tipo": "joinha", "secao": S1, "bloco": 0, "trecho": "Vol", "ancora": {"de": 15, "ate": 18}}
+        self.assertEqual(r.anotar("j1", j)["conversa"], [])
+        self.assertEqual(len(r.anotar("j1", {**j, "texto": "boa"})["conversa"]), 1)
+        self.assertEqual(r.anotar("j1", j)["conversa"], [])  # apagar o texto tira a mensagem da rodada
+        r.enviar()
+        self.replicas({"rodada": 1, "replicas": {"a1": {"estado": "respondido", "texto": "Porque o card pede."}}})
+        r = self.abrir()
+        c = r.anotar("a1", {"tipo": "comentario", "texto": "Entendi, mas troque."})["conversa"]  # depois do agente: nova
+        self.assertEqual([(m["de"], m["rodada"]) for m in c], [("dono", 1), ("agente", 2), ("dono", 2)])
+        c = r.anotar("a1", {"tipo": "comentario", "texto": "Troque, por favor."})["conversa"]
+        self.assertEqual([m["texto"] for m in c], ["Melhor: por quê?", "Porque o card pede.", "Troque, por favor."])
+
+    def test_mensagem_de_rodada_antiga_nao_e_reescrita(self):
+        r = self.abrir()
+        r.anotar("a1", TEXTO)
+        r.enviar()
+        c = self.abrir().anotar("a1", {"tipo": "comentario", "texto": "Ainda vale."})["conversa"]  # agente não respondeu
+        self.assertEqual([(m["texto"], m["rodada"]) for m in c], [("Por quê?", 1), ("Ainda vale.", 2)])
+
+    def test_alvo_nao_muda_na_atualizacao(self):
+        r = self.abrir()
+        r.anotar("a1", {**TEXTO, "bloco": 5})
+        r.enviar()
+        self.rodada_2()
+        (self.pasta / "review.md").write_text("# T\n\n## Outra\n\ntexto\n", encoding="utf-8")  # a seção sumiu
+        r = self.abrir()
+        an = r.anotar("a1", {"tipo": "pergunta", "secao": "outra", "bloco": 0, "texto": "E agora?"})
+        self.assertEqual((an["tipo"], an["secao"], an["bloco"], an["trecho"]), ("pergunta", S1, 5, "Vol"))
+        with self.assertRaises(ValueError):
+            r.anotar("a1", {"tipo": "pergunta", "texto": ""})
+
+    def test_remover(self):
+        r = self.abrir()
+        r.anotar("a1", TEXTO)
+        r.remover_anotacao("a1")
+        self.assertEqual(self.disco()["anotacoes"], [])
+        with self.assertRaises(KeyError):
+            r.remover_anotacao("a1")
+
+    def test_limite_de_anotacoes(self):
+        r = self.abrir()
+        with patch.object(sessao, "MAX_ANOTACOES", 2):
+            r.anotar("a1", TEXTO)
+            r.anotar("a2", TEXTO)
+            with self.assertRaises(ValueError):
+                r.anotar("a3", TEXTO)
+            r.anotar("a2", {**TEXTO, "texto": "editar ainda pode"})
+        self.assertEqual(sessao.MAX_ANOTACOES, 500)
+
+
+class TestReplicas(Base):
+    def enviado(self) -> None:
+        r = self.abrir()
+        r.anotar("a1", TEXTO)
+        r.enviar()
+
+    def test_sem_arquivo(self):
+        self.assertEqual(conferir_replicas(self.pasta), [])
+        self.enviado()
+        self.assertEqual(conferir_replicas(self.pasta), [])
+
+    def test_junta_sem_duplicar_e_substitui(self):
+        self.enviado()
+        self.replicas({"rodada": 1, "replicas": {"a1": {"estado": "feito", "texto": "Passou a aparar.", "commit": "9f8e7d6"}}})
+        self.assertEqual(conferir_replicas(self.pasta), [])
+        c = self.abrir().documento()["anotacoes"][0]["conversa"]
+        self.assertEqual(len(c), 2)
+        self.assertEqual({k: v for k, v in c[1].items() if k != "em"},
+                         {"de": "agente", "estado": "feito", "texto": "Passou a aparar.", "commit": "9f8e7d6", "rodada": 2})
+        em = c[1]["em"]
+        c = self.abrir().documento()["anotacoes"][0]["conversa"]  # reabrir sem envio: mesma rodada, mesma réplica
+        self.assertEqual((len(c), c[1]["em"]), (2, em))
+        self.replicas({"rodada": 1, "replicas": {"a1": {"estado": "pendente", "texto": "Fica para depois."}}})
+        c = self.abrir().documento()["anotacoes"][0]["conversa"]
+        self.assertEqual(len(c), 2)
+        self.assertEqual((c[1]["estado"], c[1]["texto"], "commit" in c[1]), ("pendente", "Fica para depois.", False))
+
+    def test_recusadas(self):
+        self.enviado()
+        ok = {"estado": "feito", "texto": "ok"}
+        casos = {
+            "replicas.json: JSON inválido": "{não é json",
+            "replicas.json: precisa ser um objeto": [],
+            "rodada: é 2": {"rodada": 2, "replicas": {"a1": ok}},
+            "rodada: é None": {"replicas": {"a1": ok}},
+            "replicas: precisa ser um objeto": {"rodada": 1, "replicas": []},
+            "replicas.zz: anotação não existe": {"rodada": 1, "replicas": {"zz": ok}},
+            "replicas.a1: precisa ser um objeto": {"rodada": 1, "replicas": {"a1": "feito"}},
+            "replicas.a1.estado: use feito, respondido ou pendente": {"rodada": 1, "replicas": {"a1": {**ok, "estado": "talvez"}}},
+            "replicas.a1.texto: obrigatório": {"rodada": 1, "replicas": {"a1": {**ok, "texto": " "}}},
+            "replicas.a1.texto: no máximo": {"rodada": 1, "replicas": {"a1": {**ok, "texto": "x" * 20_001}}},
+            "replicas.a1.commit: de 7 a 40 hexadecimais": {"rodada": 1, "replicas": {"a1": {**ok, "commit": "zzzzzzz"}}},
+        }
+        antes = (self.pasta / "respostas.json").read_text()
+        for erro, conteudo in casos.items():
+            with self.subTest(erro):
+                self.replicas(conteudo)
+                erros = conferir_replicas(self.pasta)
+                self.assertTrue(any(erro in e for e in erros), erros)
+                with self.assertRaises(ErroSessao) as ctx:
+                    self.abrir()
+                self.assertEqual(ctx.exception.erros, erros)
+        self.assertEqual((self.pasta / "respostas.json").read_text(), antes)  # recusar não grava nada
+
+    def test_replica_na_primeira_rodada_e_erro(self):
+        self.replicas({"rodada": 0, "replicas": {}})
+        self.assertEqual(conferir_replicas(self.pasta), ["replicas.json: não há rodada anterior para responder"])
+
+    def test_rodada_explicita(self):
+        self.enviado()
+        self.replicas({"rodada": 1, "replicas": {}})
+        self.assertEqual(conferir_replicas(self.pasta, 2), [])
+        self.assertNotEqual(conferir_replicas(self.pasta, 3), [])
+
+
+class TestVeredito(Base):
+    def test_aprovada(self):
+        r = self.abrir()
+        self.tudo_aprovado(r)
+        r.anotar("j1", {"tipo": "joinha", "secao": S1, "bloco": 0, "trecho": "Vol", "ancora": {"de": 15, "ate": 18}})
+        doc = r.enviar()
+        self.assertEqual(doc["veredito"], "aprovada")  # joinha nunca é pedido
+        self.assertTrue(doc["enviado_em"])
+        self.assertEqual(self.disco(), doc)
+
+    def test_mudancas(self):
+        r = self.abrir()
+        self.tudo_aprovado(r)
+        r.anotar("a1", TEXTO)
+        self.assertEqual(r.enviar()["veredito"], "mudancas")
+
+    def test_riscar_sem_texto_e_pedido_aberto(self):
+        r = self.abrir()
+        self.tudo_aprovado(r)
+        r.anotar("r1", {"tipo": "riscar", "secao": S1, "bloco": 0, "trecho": "Vol", "ancora": {"de": 15, "ate": 18}})
+        self.assertEqual(r.enviar()["veredito"], "mudancas")
+
+    def test_pendente(self):
+        r = self.abrir()
+        self.tudo_aprovado(r)
+        r.desaprovar(S2)
+        self.assertEqual(r.enviar()["veredito"], "pendente")
+        r = self.abrir()
+        r.aprovar(S2)
+        r.desfazer_decisao(D2)
+        self.assertEqual(r.enviar()["veredito"], "pendente")
+
+    def test_pedido_respondido_nao_esta_aberto(self):
+        r = self.abrir()
+        self.tudo_aprovado(r)
+        r.anotar("a1", TEXTO)
+        r.enviar()
+        self.replicas({"rodada": 1, "replicas": {"a1": {"estado": "feito", "texto": "Feito."}}})
+        r = self.abrir()
+        self.assertEqual(r.enviar()["veredito"], "aprovada")
+        self.replicas({"rodada": 2, "replicas": {}})
+        r = self.abrir()
+        r.anotar("a1", {"tipo": "comentario", "texto": "Ainda não."})  # o dono respondeu: abre de novo
+        self.assertEqual(r.enviar()["veredito"], "mudancas")
+
+    def test_enviar_grava_lido(self):
+        doc = self.abrir().enviar()
+        self.assertEqual(doc["lido"], {s["id"]: s["hash"] for s in carregar(self.pasta)["secoes"]})
+
+
+class TestDecidir(Base):
+    def test_opcao_e_texto(self):
+        r = self.abrir()
+        em = r.decidir(D1, {"opcao": "quantfolio"})
+        self.assertEqual(self.disco()["decisoes"][D1], {"opcao": "quantfolio", "texto": "", "em": em, "rodada": 1})
+        r.decidir(D1, {"texto": "Nenhum dos três."})
+        self.assertEqual((self.disco()["decisoes"][D1]["opcao"], self.disco()["decisoes"][D1]["texto"]),
+                         (None, "Nenhum dos três."))
+        r.desfazer_decisao(D1)
+        self.assertEqual(self.disco()["decisoes"], {})
+
+    def test_recusa(self):
+        r = self.abrir()
+        for corpo in ({"opcao": "nao-existe"}, {}, {"texto": "  "}, {"texto": "x" * 20_001}, {"opcao": 3}, "quantfolio"):
+            with self.subTest(corpo=corpo), self.assertRaises(ValueError):
+                r.decidir(D1, corpo)
+        with self.assertRaises(KeyError):
+            r.decidir("nao-existe", {"opcao": "a"})
+        with self.assertRaises(KeyError):
+            r.desfazer_decisao("nao-existe")
+        self.assertEqual(self.disco()["decisoes"], {})
+
+
+class TestGravacao(Base):
     def test_comentario_geral(self):
         r = self.abrir()
-        r.comentario_geral("tudo certo, mas revise os nomes")
-        self.assertEqual(self.disco()["comentario_geral"], "tudo certo, mas revise os nomes")
-        r2 = self.abrir()
-        self.assertEqual(r2.documento()["comentario_geral"], "tudo certo, mas revise os nomes")
+        r.comentario_geral("No geral, bom.")
+        self.assertEqual(self.disco()["comentario_geral"], "No geral, bom.")
+        for ruim in (5, "x" * 20_001):
+            with self.assertRaises(ValueError):
+                r.comentario_geral(ruim)
+
+    def test_escrita_atomica(self):
+        r = self.abrir()
+        r.aprovar("resumo")
+        antes = (self.pasta / "respostas.json").read_text()
+        with patch.object(sessao.os, "replace", side_effect=OSError("disco cheio")):
+            with self.assertRaises(OSError):
+                r.aprovar(S1)
+        self.assertEqual((self.pasta / "respostas.json").read_text(), antes)
+        self.assertEqual([p.name for p in self.pasta.glob("respostas*.tmp")], [])
 
 
 if __name__ == "__main__":

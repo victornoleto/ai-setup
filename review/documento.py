@@ -11,8 +11,8 @@ import re
 import unicodedata
 from pathlib import Path
 
-from sessao import (EXT_IMAGEM, EXT_VIDEO, MAX_ARQUIVO_TEXTO, MAX_CONTEXTO, MAX_CONTEXTO_GRUPO, MAX_PATCH,
-                    MAX_PERGUNTA, MAX_REVIEW, MAX_TITULO, MAX_TITULO_ITEM, ErroSessao, caminho_evidencia, parse_diff)
+from sessao import (EXT_IMAGEM, EXT_VIDEO, MAX_ARQUIVO_TEXTO, MAX_CONTEXTO, MAX_DETALHE, MAX_LEGENDA, MAX_PATCH,
+                    MAX_PERGUNTA, MAX_REVIEW, MAX_ROTULO, ErroSessao, caminho_evidencia, parse_diff)
 
 CHAVES_CABECALHO = ("repositorio", "alvo", "patch", "veredito")
 # Bloco `:::nome` de evidência → (tipo no JSON, campos de arquivo com as extensões aceitas; None é arquivo de texto).
@@ -264,8 +264,8 @@ class _Leitor:
                 self.atual["arquivos"].append(alvo)
             bloco[campo] = rel
         legenda = campos.get("legenda", "")
-        if len(legenda) > MAX_TITULO:
-            self.erros.append(f"{onde}.legenda: no máximo {MAX_TITULO} caracteres")
+        if len(legenda) > MAX_LEGENDA:
+            self.erros.append(f"{onde}.legenda: no máximo {MAX_LEGENDA} caracteres")
         if legenda or tipo == "imagem":
             bloco["legenda"] = legenda
         if tipo == "diff":
@@ -289,10 +289,10 @@ class _Leitor:
                 if oid in ids:
                     self.erros.append(f"linha {n}: opção repetida ('{oid}')")
                 ids.add(oid)
-                if len(rotulo) > MAX_TITULO_ITEM:
-                    self.erros.append(f"{o}.rotulo: no máximo {MAX_TITULO_ITEM} caracteres")
-                if len(detalhe) > MAX_CONTEXTO_GRUPO:
-                    self.erros.append(f"{o}.detalhe: no máximo {MAX_CONTEXTO_GRUPO} caracteres")
+                if len(rotulo) > MAX_ROTULO:
+                    self.erros.append(f"{o}.rotulo: no máximo {MAX_ROTULO} caracteres")
+                if len(detalhe) > MAX_DETALHE:
+                    self.erros.append(f"{o}.detalhe: no máximo {MAX_DETALHE} caracteres")
                 opcoes.append({"id": oid, "rotulo": rotulo, **({"detalhe": detalhe} if detalhe else {})})
             elif opcoes:
                 if not t:
@@ -352,7 +352,7 @@ def _cabecalho(pasta: Path, linhas: list[str], erros: list[str]) -> tuple[dict, 
     rep = cab["repositorio"]
     if rep is not None and not (rep.startswith("/") and Path(rep).is_dir()):
         erros.append("cabecalho.repositorio: precisa ser o caminho absoluto de uma pasta que existe")
-    for chave, maximo in (("alvo", MAX_TITULO), ("veredito", MAX_TITULO_ITEM)):
+    for chave, maximo in (("alvo", MAX_LEGENDA), ("veredito", MAX_ROTULO)):
         if len(cab[chave] or "") > maximo:
             erros.append(f"cabecalho.{chave}: no máximo {maximo} caracteres")
     return cab, fim + 1
