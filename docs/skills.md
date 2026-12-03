@@ -42,8 +42,9 @@ O que foi feito aqui, e dá para repetir:
 
 Resultado aqui: o contexto fixo por sessão do Claude caiu de ~18 KB para ~9 KB.
 
-**Plugins que ficam no Claude:** só `commit-commands`. Os que saíram, e o que ficou no lugar de cada um, estão
-no [catálogo](catalogo.md#plugins-do-claude-que-saíram). O `doctor.sh` acusa se algum voltar a ligar.
+**Plugins que ficam no Claude:** `commit-commands` e `plannotator` ([plannotator.md](plannotator.md)). Os que
+saíram, e o que ficou no lugar de cada um, estão no [catálogo](catalogo.md#plugins-do-claude-que-saíram). O
+`doctor.sh` acusa se algum voltar a ligar.
 
 ## Pegadinhas
 

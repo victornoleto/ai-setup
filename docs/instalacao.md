@@ -87,4 +87,5 @@ recebe.**
 
 - Quer rodar uma fila de tarefas sem supervisão? [orq.md](orq.md).
 - Quer ver o que o ai-memory guardou? [memory-ui.md](memory-ui.md).
+- Quer revisar a entrega de um agente em capítulos, ao lado do diff? [plannotator.md](plannotator.md).
 - Mudou algo aqui ou rodou um `ai-memory install-*`? `sh doctor.sh` de novo.

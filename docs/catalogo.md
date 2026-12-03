@@ -18,8 +18,8 @@ Skills pessoais ou de empresa ficam no `sync/` de cada um e não aparecem aqui.
 |---|---|---|---|
 | `orq-setup` | nossa | monta a fila do [orq](orq.md) para uma atividade; é a sessão que o `orq new` abre | por descrição |
 | `roteiro` | nossa | `/roteiro <assunto e fontes>`: documento-base para gravar vídeo (o `roteiro.md` que aparece na tela, descritivo e neutro, e o bastidor de quem grava), conferido contra código e prints (`bin/roteiro-verifica` nos trechos) | só por comando |
-| `validator` | nossa | `/validator [commit\|intervalo\|texto]`: prova sozinho o que dá e leva ao dono o que só ele valida ou decide, com anotação por trecho, linha de diff e região de imagem no [validator](validator.md); aplica as respostas | por descrição |
-| `revisao` | nossa | roteiro de validação de um diff em uma tela: por onde começar a ler, o que mudou de comportamento, o que ficou sem teste | por descrição |
+| `validator` | nossa | `/validator [commit\|intervalo\|texto]`: prova sozinho o que dá e leva ao dono o que só ele valida ou decide, com anotação por trecho, linha de diff e região de imagem no [validator](validator.md); aplica as respostas. Congelada desde 2026-12-03, enquanto o plannotator é pilotado | só por comando |
+| `revisao` | nossa | `/revisao [branch\|commit\|-N\|a..b]`: a leitura obrigatória de uma entrega. Classifica por risco, reúne o porquê de cada commit, prova o que dá e entrega um guia em capítulos no [plannotator](plannotator.md); aplica a resposta do dono e registra a entrega aprovada no ai-memory | por descrição |
 | `handoff` | nossa | o handoff mais detalhado da sessão, impresso, copiado para o clipboard e salvo em `local/handoffs/`, para colar numa sessão nova quando o contexto passar de ~50% | só por comando |
 | `spec-review` | nossa | `/spec-review <ponto>`: confere o diff contra a issue, o plano ou o card que o pediu; complementa o `/code-review`, que caça bug | só por comando |
 | `brainstorming` | [superpowers](https://github.com/obra/superpowers) | desenho aprovado antes de feature ou mudança não trivial | roteada |
@@ -37,6 +37,13 @@ Skills pessoais ou de empresa ficam no `sync/` de cada um e não aparecem aqui.
 | `diagram-design` | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | diagramas de arquitetura, fluxo, sequência, ER e gráficos em HTML/SVG/PNG | por descrição |
 | `playwright-cli` | vem dentro da CLI do Playwright | automação de browser pelo shell; acompanha a versão da CLI (ver [skills.md](skills.md)) | por descrição |
 
+### Plugins ligados no Claude
+
+| Plugin | Para quê |
+|---|---|
+| `commit-commands` | `/commit` e os comandos de commit |
+| `plannotator` | revisão do plano e da entrega numa tela local, com guia em capítulos, pergunta sobre um trecho e histórico por projeto ([plannotator.md](plannotator.md)). Entrou em 2026-12-03, em piloto |
+
 ### Regras absorvidas no `GLOBAL.md`
 
 Não são skills: viraram linhas do `GLOBAL.md`, que carrega em todo turno. O seu fica no `sync/`;
@@ -51,7 +58,8 @@ Não são skills: viraram linhas do `GLOBAL.md`, que carrega em todo turno. O se
 
 ### Plugins do Claude que saíram
 
-O único plugin ligado no Claude é o `commit-commands`. O `doctor.sh` acusa se algum destes voltar a ligar.
+Os plugins ligados estão em [Plugins ligados no Claude](#plugins-ligados-no-claude). O `doctor.sh` acusa se algum
+destes voltar a ligar.
 
 | Plugin | No lugar |
 |---|---|
@@ -104,8 +112,13 @@ com `/impeccable hooks on`.
 | [ui-ux-pro-max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (avaliado em 2026-11) | gera um `design-system/MASTER.md` próprio, que concorre com o DESIGN.md da `impeccable`. Reabrir se faltar repertório de paleta ou par tipográfico |
 | [Bencium UX Designer](https://github.com/bencium/bencium-claude-code-design-skill) (avaliado em 2026-11) | sem licença declarada e mesma função da `impeccable` |
 | [AccessLint](https://github.com/accesslint/claude-marketplace) (avaliado em 2026-11) | plugin + MCP só do Claude. A ideia fica: contraste AA calculado e "cor nunca sozinha" (WCAG 1.4.1) viram teste de token em cada projeto. Reabrir se sair como skill sem MCP |
+| Revisão guiada de PR na nuvem: [Linear Diffs](https://linear.app/changelog/2026-05-27-linear-diffs), [Stage](https://hn.svelte.dev/item/47796818), [Devin Review](https://docs.devin.ai/work-with-devin/devin-review), [CodeRabbit Change Stack](https://www.coderabbit.ai/blog/introducing-change-stack-the-first-ai-native-code-review-interface), [Sourcegraph Diff Tour](https://sourcegraph.com/changelog/guided-diff-tour-beta), [Cubic](https://docs.cubic.dev/code-review-platform/intelligent-diff-ordering) (2026-12, só por resumo de busca, sem instalar) | pedem PR hospedado e código na nuvem do fornecedor; a revisão aqui acontece antes do PR, na máquina, com qualquer remoto. O [plannotator](plannotator.md) faz o guia em capítulos localmente. Reabrir se a revisão passar a acontecer no PR |
+| Revisores locais de diff: [tuicr](https://github.com/agavra/tuicr), [crit](https://github.com/ekisu/crit), [diffx](https://github.com/wong2/diffx), [linemark](https://github.com/gdaybrice/linemark), [tdiff](https://github.com/owenps/tdiff) (2026-12, só por resumo de busca, sem instalar) | anotam linha a linha e devolvem ao agente, sem capítulos, sem o porquê e sem histórico por projeto. Reabrir se o plannotator sair e sobrar só a necessidade de anotar diff |
+| Guias abertos de revisão: [prtour](https://skillsmp.com/creators/2018kguo/prtour), [LaReview](https://github.com/puemos/lareview) (2026-12, só por resumo de busca, sem instalar) | os mais parecidos com o Guided Review, mas o plannotator já estava instalado e traz também a conversa sobre um trecho e o Inbox. Reabrir se o piloto do plannotator falhar |
+| [Entire](https://github.com/entireio/cli) (2026-12, só por resumo de busca, sem instalar) | liga a transcrição da sessão a cada commit; o ai-memory já guarda a sessão e a página de cada entrega |
 
 ## Manter atualizado
 
-Skill nova em `skills/` ganha uma linha em "O que tem"; plugin removido, uma em "Plugins do Claude que saíram". O
-`doctor.sh` avisa quando uma pasta de `skills/` não aparece nesta página.
+Skill nova em `skills/` ganha uma linha em "O que tem"; plugin ligado, uma em "Plugins ligados no Claude"; plugin
+removido, uma em "Plugins do Claude que saíram". O `doctor.sh` avisa quando uma pasta de `skills/` não aparece
+nesta página.

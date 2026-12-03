@@ -1,5 +1,8 @@
 # validator
 
+> **Congelado desde 2026-12-03.** A revisão de entrega passou a ser pilotada no [plannotator](plannotator.md), e
+> o destino do validator se decide ao fim do piloto. Até lá, `/validator` só entra por comando e segue funcionando.
+
 GUI local (127.0.0.1) para validar o que um agente fez sozinho. O agente monta uma **pasta de sessão** com os itens
 e as evidências, roda `validator <pasta>` e fica esperando. Você responde item a item, quase só com teclado, e clica
 em **Enviar**. O comando imprime as respostas no stdout e sai.

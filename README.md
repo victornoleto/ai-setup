@@ -21,7 +21,8 @@ história vai para memória ([ai-memory](https://github.com/akitaonrails/ai-memo
 | **Referências de UI**: a direção visual e os produtos de referência (Linear, Vercel, Coinbase…) para interface nova, e quando o kit do projeto vence | [docs/referencias-ui.md](docs/referencias-ui.md) |
 | **Segurança**: GitHub pelo `gh`, permissões, credenciais negadas, sandbox do Codex | [docs/seguranca.md](docs/seguranca.md) |
 | **memory-ui**: o que o ai-memory guardou, no navegador, só leitura | [docs/memory-ui.md](docs/memory-ui.md) |
-| **validator**: o que precisa da sua validação depois que um agente trabalhou sozinho — contexto curto, evidências, Aprovar com uma tecla ou "o que quero que mude"; o agente espera e recebe as respostas | [docs/validator.md](docs/validator.md) |
+| **plannotator**: a leitura obrigatória de uma entrega. O `/revisao` vira um guia em capítulos ao lado do diff, com o porquê e os commits; você anota, pergunta sobre um trecho e aprova, e o histórico fica por projeto | [docs/plannotator.md](docs/plannotator.md) |
+| **validator** (congelado enquanto o plannotator é pilotado): o que precisa da sua validação depois que um agente trabalhou sozinho — contexto curto, evidências, Aprovar com uma tecla ou "o que quero que mude"; o agente espera e recebe as respostas | [docs/validator.md](docs/validator.md) |
 | **ai-usage-monitor** (opcional): uso das assinaturas (Claude, Codex, agy…) em SQLite, com histórico filtrável no navegador | [docs/usage.md](docs/usage.md) |
 
 ## Instalar
@@ -50,6 +51,7 @@ Passo a passo, com o ai-memory e a segunda conta do Claude: [docs/instalacao.md]
 │   ├── antigravity/       skills.json, settings.json, apparmor/ (sandbox), plugin/ (regras e hook só do agy)
 │   ├── kiro/              ai-memory.md (steering)
 │   ├── playwright/        cli.config.json (config global do playwright-cli)
+│   ├── plannotator/       guide-instructions.md (instruções dos guias), config.json (chaves governadas)
 │   ├── git/ignore         gitignore global
 │   └── shell/aliases.sh   claude2, xclaude, xclaude2, xcodex, xagy, xkiro
 ├── skills/                skills nossas e copiadas (UPSTREAM.md: origem e versão)
