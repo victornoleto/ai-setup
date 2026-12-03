@@ -1,6 +1,7 @@
 ---
 name: validator
-description: Valida com o dono o que um agente entregou — o que não foi commitado, um commit, um intervalo ou um conceito descrito em texto. A skill prova sozinha o que dá, monta a sessão (validator.json + evidências), abre `validator <pasta>`, espera o Enviar e aplica as respostas e anotações. Use em /validator [alvo], quando um trabalho autônomo terminar com itens que pedem o olho ou a decisão do dono, ou para montar, abrir ou aplicar uma sessão do validator.
+description: /validator [alvo] — sessão de validação na GUI local (validator.json + evidências), com itens de validar e decidir e anotação por trecho; aplica as respostas. Só por comando enquanto o plannotator é pilotado (docs/plannotator.md)
+disable-model-invocation: true
 ---
 
 # validator — sessão de validação
