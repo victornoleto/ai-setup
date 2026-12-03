@@ -1,7 +1,7 @@
 // Anotação no estilo do plannotator: selecione um trecho (texto, linhas do diff ou região de imagem) e anote ali.
 // Um só anotador por página. Os alvos de texto se registram com `use:anotavel={"<secaoId>/<bloco>"}`. O destaque usa
 // a CSS Custom Highlight API (::highlight), que pinta sem tocar no DOM que o Svelte controla.
-import { tick } from "svelte";
+import { tick, untrack } from "svelte";
 import { ancoraDe, rangeDe } from "./ancora";
 import type { Estado } from "./estado.svelte";
 import type { Anotacao, Bloco, CorpoAnotacao, Linhas, Regiao, TipoAnotacao } from "./tipos";
@@ -53,6 +53,8 @@ class Anotador {
   aviso = $state<Retangulo | null>(null);
   /** modo de desenhar região na imagem aberta na galeria */
   desenhando = $state(false);
+  /** anotações de texto cujo trecho saiu do documento numa rodada nova: o cartão avisa */
+  soltas = $state<ReadonlySet<string>>(new Set());
   private raizes = new Map<string, Set<HTMLElement>>();
   private ativaTimer: ReturnType<typeof setTimeout> | undefined;
   private origem: HTMLElement | null = null;
@@ -163,14 +165,26 @@ class Anotador {
     return (await e.anotar(corpo)) !== null;
   }
 
+  /** Onde o trecho da anotação está no documento: no bloco da âncora ou, se o texto mudou de lugar, na seção dela. */
+  private rangesDa(an: Pick<Anotacao, "secao" | "bloco" | "ancora" | "trecho">): Range[] {
+    if (!an.ancora || an.bloco === null) return [];
+    const { de, ate } = an.ancora;
+    const proprio = alvoDe(an.secao, an.bloco);
+    const achar = (raizes: Iterable<HTMLElement>, d: number, a: number) =>
+      [...raizes].flatMap((raiz) => rangeDe(raiz, d, a, an.trecho) ?? []);
+    const aqui = achar(this.raizes.get(proprio) ?? [], de, ate);
+    if (aqui.length || !an.trecho) return aqui;
+    for (const [alvo, raizes] of this.raizes) {
+      if (alvo === proprio || separar(alvo)[0] !== an.secao) continue;
+      const la = achar(raizes, 0, 0);
+      if (la.length) return la;
+    }
+    return [];
+  }
+
   /** O trecho da anotação no documento, se ela aponta para um texto que está na tela. */
   rangeDa(an: Pick<Anotacao, "secao" | "bloco" | "ancora" | "trecho">): Range | null {
-    if (!an.ancora || an.bloco === null) return null;
-    for (const raiz of this.raizes.get(alvoDe(an.secao, an.bloco)) ?? []) {
-      const r = rangeDe(raiz, an.ancora.de, an.ancora.ate, an.trecho);
-      if (r) return r;
-    }
-    return null;
+    return this.rangesDa(an)[0] ?? null;
   }
 
   /** Leva a tela até a anotação e a destaca por um instante. */
@@ -198,19 +212,22 @@ class Anotador {
     const pend = this.pendente;
     const ativa = this.ativa;
     const editando = this.editando;
-    if (!temHighlight()) return;
     const grupos: Record<string, Range[]> = {
       "anot-comentario": [], "anot-pergunta": [], "anot-riscar": [], "anot-joinha": [], "anot-ativa": [], "anot-pendente": [],
     };
+    const soltas = new Set<string>();
     for (const an of ans) {
       if (!an.ancora || an.bloco === null) continue;
-      for (const raiz of this.raizes.get(alvoDe(an.secao, an.bloco)) ?? []) {
-        const r = rangeDe(raiz, an.ancora.de, an.ancora.ate, an.trecho);
-        if (!r) continue;
-        grupos[`anot-${an.tipo}`].push(r);
-        if (an.id === ativa) grupos["anot-ativa"].push(r);
-      }
+      const ranges = this.rangesDa(an);
+      grupos[`anot-${an.tipo}`].push(...ranges);
+      if (an.id === ativa) grupos["anot-ativa"].push(...ranges);
+      // Solta: o documento está na tela, o bloco dela já tem texto (log chega por fetch) e o trecho não está lá.
+      const carregando = [...(this.raizes.get(alvoDe(an.secao, an.bloco)) ?? [])].some((r) => !r.textContent);
+      if (!ranges.length && this.raizes.size && !carregando) soltas.add(an.id);
     }
+    const antes = untrack(() => this.soltas);
+    if (soltas.size !== antes.size || [...soltas].some((id) => !antes.has(id))) this.soltas = soltas;
+    if (!temHighlight()) return;
     if (pend?.ancora && pend.bloco !== null && editando) {
       const r = this.rangeDa(pend);
       if (r) grupos["anot-pendente"].push(r);

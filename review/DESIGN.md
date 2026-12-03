@@ -55,8 +55,14 @@ O contrato e o comportamento estão em `docs/specs/2026-12-03-review-design.md`;
   vista e editáveis. Em tela estreita o palco para acima da faixa de anotações.
 - **Tela estreita (≤ 720px):** o sumário vira o botão "Seção 3 de 7", que abre por cima; as anotações viram a
   faixa de baixo ("N anotações · Ver"), que abre o painel por cima; barra e popover ficam presos embaixo.
-- **Resumo:** contagens, a frase "Vai como: …", a lista dos pedidos, o comentário geral, **Enviar `Ctrl+Enter`** e
-  "Voltar `Esc`". **Enviado:** "Enviado. Esperando a versão nova."
+- **Resumo** (cobre a leitura; sumário e anotações seguem à vista): a frase "Vai como: aprovada / com mudanças
+  pedidas / pendente" num cartão, com o motivo em uma linha e a marca redonda na gramática dos selos (check no
+  primário, lápis com borda de tinta, relógio no âmbar); as contagens em lista de definição com fios; "Aprovar as
+  N seções que faltam" só sem pedido aberto; a lista "Pedidos abertos" (um cartão, linhas separadas por fio, cada
+  linha leva ao trecho); o comentário geral; e o pé preso embaixo com **Enviar `Ctrl+Enter`** e "Voltar `Esc`".
+- **Enviado:** "Enviado" e "Esperando a versão nova." com um ponto que pulsa enquanto a página consulta o
+  servidor (parado com `prefers-reduced-motion`), como a rodada foi, e "Se a página não voltar, o comando abre
+  outra aba."
 
 ## Anotação (2026-11-30, molde: plannotator)
 - **Barra flutuante** sobre a seleção: cartão `--float-shadow`, botões fantasma "Comentar C", "Perguntar Q",
@@ -80,6 +86,8 @@ O contrato e o comportamento estão em `docs/specs/2026-12-03-review-design.md`;
   para diff e log; tachado se for riscar) e a conversa. A mensagem do agente fica recuada, com fundo `--mist`, o
   estado em palavra (Feito, Respondido, Pendente) com ícone e o commit em mono; quando ela é a última, aparece o
   campo "Responder". Passar o mouse sobre o cartão o deixa com anel de 2px e escurece o trecho no documento.
+  Anotação solta (o trecho saiu do texto numa rodada nova): etiqueta âmbar com ícone de alerta, "O trecho não
+  está mais no texto", logo abaixo do trecho citado.
 - **Tela estreita:** barra e popover ficam presos embaixo, acima da faixa de anotações, para não cobrir a
   seleção nem as linhas do diff. A faixa mostra "N anotações · Ver" e abre o painel por cima.
 

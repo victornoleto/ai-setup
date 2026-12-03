@@ -63,6 +63,7 @@
     {/if}
   </div>
   {#if an.trecho}<blockquote class:riscado={an.tipo === "riscar"} class:mono>{an.trecho}</blockquote>{/if}
+  {#if anotador.soltas.has(an.id)}<p class="solta"><Icon name="alerta" size={13} />O trecho não está mais no texto</p>{/if}
   {#if editando}
     <!-- svelte-ignore a11y_autofocus -->
     <textarea rows="3" maxlength="20000" bind:value={texto} autofocus aria-label="Editar o texto da anotação {n}"
@@ -109,6 +110,7 @@
   textarea { font-size: 0.86rem; padding: 7px 9px; }
   .acoes { display: flex; justify-content: flex-end; gap: 4px; }
   .acoes .btn { height: 26px; }
+  .solta { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 0.76rem; font-weight: 500; color: var(--amb-tx); background: var(--amb-bg); padding: 3px 8px; border-radius: var(--r-ctl); align-self: flex-start; }
   .aviso { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 500; }
   .aviso span { flex: 1; }
   .aviso .btn { height: 26px; }

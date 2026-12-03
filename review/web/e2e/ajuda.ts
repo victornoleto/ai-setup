@@ -79,3 +79,22 @@ export async function comentar(page: Page, ponto: Ponto, texto: string) {
   await page.keyboard.press("Control+Enter");
   await expect(cartoes(page).filter({ hasText: texto })).toHaveCount(1);
 }
+
+export const resumo = (page: Page) => page.getByRole("region", { name: "Resumo da revisão" });
+export const conta = (page: Page, nome: string) => resumo(page).locator(`[data-conta="${nome}"]`);
+export const decisao = (page: Page, id: string) => secao(page, S4).locator(`[data-decisao="${id}"]`);
+export const NOME = "nome-do-produto";
+export const LIMITE = "subir-o-limite-de-portfolios-por-backtest-de-5-para-10";
+
+/** Responde às duas decisões da fixture. */
+export async function decidirTudo(page: Page) {
+  await decisao(page, NOME).getByRole("radio", { name: /Quantfolio/ }).click();
+  await expect(decisao(page, NOME)).toContainText("Decidido");
+  await decisao(page, LIMITE).getByRole("radio", { name: /Não, manter 5/ }).click();
+  await expect(decisao(page, LIMITE)).toContainText("Decidido");
+}
+
+export async function semRolagemHorizontal(page: Page) {
+  const r = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
+  expect(r.s).toBeLessThanOrEqual(r.c);
+}

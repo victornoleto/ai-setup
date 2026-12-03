@@ -7,11 +7,35 @@ import { join, resolve } from "node:path";
 
 const RAIZ = resolve(import.meta.dirname, "..", "..");
 
+export type Saida = { codigo: number | null; stdout: string };
 export type Review = {
   url: string;
   pasta: string;
-  saida(): Promise<{ codigo: number | null; stdout: string }>;
+  /** Espera o comando que está no ar sair (o Enviar o encerra). */
+  saida(): Promise<Saida>;
+  /** Sobe o comando de novo na mesma pasta, como o agente faz na rodada seguinte. */
+  reabrir(): Promise<void>;
 };
+
+type Processo = { proc: ChildProcess; url: string; saida: Promise<Saida> };
+
+async function subir(pasta: string): Promise<Processo> {
+  const proc = spawn("python3", [join(RAIZ, "cli.py"), pasta, "--no-open"]);
+  let stdout = "";
+  proc.stdout!.on("data", (d) => (stdout += d));
+  const saida = new Promise<Saida>((ok) => proc.on("exit", (codigo) => ok({ codigo, stdout })));
+  const url = await new Promise<string>((ok, falha) => {
+    let err = "";
+    proc.stderr!.on("data", (d) => {
+      err += d;
+      const m = err.match(/review: (http:\/\/127\.0\.0\.1:\d+\/)/);
+      if (m) ok(m[1]);
+    });
+    proc.on("exit", (c) => falha(new Error(`review saiu com ${c}: ${err}`)));
+    setTimeout(() => falha(new Error(`review não subiu: ${err}`)), 5000);
+  });
+  return { proc, url, saida };
+}
 
 // `preparar`: mexe na cópia da fixture antes de o comando subir (test.use({ preparar: (pasta) => … })).
 export const test = base.extend<{ review: Review; preparar: ((pasta: string) => void) | undefined }>({
@@ -21,22 +45,18 @@ export const test = base.extend<{ review: Review; preparar: ((pasta: string) => 
     const pasta = join(tmp, "s");
     cpSync(join(RAIZ, "fixtures", "sessao-exemplo"), pasta, { recursive: true });
     preparar?.(pasta);
-    const proc: ChildProcess = spawn("python3", [join(RAIZ, "cli.py"), pasta, "--no-open"]);
-    let stdout = "";
-    proc.stdout!.on("data", (d) => (stdout += d));
-    const fim = new Promise<number | null>((ok) => proc.on("exit", (c) => ok(c)));
-    const url = await new Promise<string>((ok, falha) => {
-      let err = "";
-      proc.stderr!.on("data", (d) => {
-        err += d;
-        const m = err.match(/review: (http:\/\/127\.0\.0\.1:\d+\/)/);
-        if (m) ok(m[1]);
-      });
-      setTimeout(() => falha(new Error(`review não subiu: ${err}`)), 5000);
+    let atual = await subir(pasta);
+    await use({
+      url: atual.url,
+      pasta,
+      saida: () => atual.saida,
+      async reabrir() {
+        await atual.saida;
+        atual = await subir(pasta);
+      },
     });
-    await use({ url, pasta, saida: async () => ({ codigo: await fim, stdout }) });
-    if (proc.exitCode === null) proc.kill("SIGTERM");
-    await fim;
+    if (atual.proc.exitCode === null) atual.proc.kill("SIGTERM");
+    await atual.saida;
     rmSync(tmp, { recursive: true, force: true });
   },
 });

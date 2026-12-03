@@ -206,7 +206,7 @@
           <Documento {estado} {estreito} onAbrirEvidencia={abrirEvidencia} onAbrirArquivo={abrirArquivo} />
         </div>
         {#if estreito && lendo}
-          <div class="faixa" bind:clientHeight={faixaH}>
+          <div class="faixa" role="group" aria-label="Anotações" bind:offsetHeight={faixaH}>
             <span class="quiet">{nAnot ? plural(nAnot, "anotação", "anotações") : "Sem anotações"}</span>
             <button class="btn sm" aria-expanded={sobre === "painel"} onclick={() => (sobre = "painel")}>
               <Icon name="comentario" size={14} />{nAnot ? "Ver" : "Comentário geral"}</button>
