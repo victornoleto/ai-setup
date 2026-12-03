@@ -1,71 +1,6 @@
 // A página de leitura a 1440: três colunas, anotação por trecho e por seção, aprovação e navegação.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { Page } from "@playwright/test";
+import { S1, S2, S3, abrir, barra, bloco, cartoes, centroDe, disco, linha, painel, secao, selecionar, sumario, topo } from "./ajuda";
 import { expect, test } from "./servidor";
-
-const S1 = "resumo";
-const S2 = "a1b2c3d-cabecalho-da-tabela-de-estatisticas";
-const S3 = "d4e5f6a-calculadora-de-letf-guarda-o-estado-na-url";
-
-const disco = (pasta: string) => JSON.parse(readFileSync(join(pasta, "respostas.json"), "utf8"));
-const sumario = (page: Page) => page.getByRole("navigation", { name: "Sumário" });
-const linha = (page: Page, n: number) => sumario(page).locator("[data-secao]").nth(n - 1);
-const painel = (page: Page) => page.getByRole("complementary", { name: "Anotações" });
-const cartoes = (page: Page) => painel(page).locator("[data-anotacao]");
-const secao = (page: Page, id: string) => page.locator(`[data-secao-doc="${id}"]`);
-const bloco = (id: string, n: number) => `[data-alvo="${id}/${n}"]`;
-const barra = (page: Page) => page.getByRole("toolbar", { name: "Anotar a seleção" });
-
-async function abrir(page: Page, url: string) {
-  await page.goto(url);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Tabela de estatísticas legível");
-}
-
-type Ponto = [seletor: string, trecho: string];
-
-// Seleciona do começo de `de` ao fim de `ate` (ou só `de`) e solta o ponteiro, como o mouse faria.
-async function selecionar(page: Page, de: Ponto, ate: Ponto = de) {
-  await page.evaluate(
-    ([a, b]) => {
-      const achar = ([sel, t]: string[]) => {
-        const w = document.createTreeWalker(document.querySelector(sel)!, NodeFilter.SHOW_TEXT);
-        for (let n = w.nextNode(); n; n = w.nextNode()) {
-          const i = n.textContent!.indexOf(t);
-          if (i >= 0) return { n, i, f: i + t.length };
-        }
-        throw new Error(`trecho não achado: ${t}`);
-      };
-      const [ini, fim] = [achar(a), achar(b)];
-      const r = document.createRange();
-      r.setStart(ini.n, ini.i);
-      r.setEnd(fim.n, fim.f);
-      getSelection()!.removeAllRanges();
-      getSelection()!.addRange(r);
-      document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-    },
-    [de, ate],
-  );
-}
-
-async function centroDe(page: Page, [seletor, trecho]: Ponto) {
-  return page.evaluate(
-    ([sel, t]) => {
-      const w = document.createTreeWalker(document.querySelector(sel)!, NodeFilter.SHOW_TEXT);
-      for (let n = w.nextNode(); n; n = w.nextNode()) {
-        const i = n.textContent!.indexOf(t);
-        if (i < 0) continue;
-        const r = document.createRange();
-        r.setStart(n, i);
-        r.setEnd(n, i + t.length);
-        const b = r.getBoundingClientRect();
-        return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-      }
-      throw new Error(`trecho não achado: ${t}`);
-    },
-    [seletor, trecho],
-  );
-}
 
 test("abre em três colunas", async ({ page, review }) => {
   await abrir(page, review.url);
@@ -74,8 +9,8 @@ test("abre em três colunas", async ({ page, review }) => {
   await expect(painel(page)).toBeVisible();
   expect((await page.getByRole("complementary", { name: "Sumário" }).boundingBox())!.width).toBe(248);
   expect((await painel(page).boundingBox())!.width).toBe(320);
-  await expect(page.getByRole("banner")).toContainText("0 de 4 seções aprovadas");
-  await expect(page.getByRole("banner")).toContainText("develop..feat/b110-estatisticas");
+  await expect(topo(page)).toContainText("0 de 4 seções aprovadas");
+  await expect(topo(page)).toContainText("develop..feat/b110-estatisticas");
 });
 
 test("comenta uma palavra", async ({ page, review }) => {
@@ -150,7 +85,7 @@ test("aprova com A", async ({ page, review }) => {
   await expect(linha(page, 1)).toContainText("Espera");
   await page.keyboard.press("a");
   await expect(linha(page, 1)).toContainText("Aprovada");
-  await expect(page.getByRole("banner")).toContainText("1 de 4 seções aprovadas");
+  await expect(topo(page)).toContainText("1 de 4 seções aprovadas");
   await expect(linha(page, 2)).toHaveAttribute("aria-current", "true");
   await expect(secao(page, S2).getByRole("heading", { level: 2 })).toBeInViewport();
   expect(disco(review.pasta).secoes[S1].estado).toBe("aprovada");
@@ -200,7 +135,7 @@ test("tecla dentro do campo não dispara atalho", async ({ page, review }) => {
   await expect(campo).toHaveValue("ajr");
   await expect(page.getByText("Teclado pausado")).toBeVisible();
   await expect(linha(page, 1)).toHaveAttribute("aria-current", "true");
-  await expect(page.getByRole("banner")).toContainText("0 de 4 seções aprovadas");
+  await expect(topo(page)).toContainText("0 de 4 seções aprovadas");
   await page.keyboard.press("Escape");
   await expect(page.getByText("Teclado ativo")).toBeVisible();
 });

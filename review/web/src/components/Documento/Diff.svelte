@@ -7,10 +7,14 @@
   import type { ArquivoDiff, LinhaDiff } from "../../lib/tipos";
 
   // `bloco`: o índice do bloco de diff na seção. No modal do arquivo, `bloco` é null e `arquivo` é o caminho.
-  let { arquivos, secao, bloco, arquivo = null, cheio = false }: {
-    arquivos: ArquivoDiff[]; secao: string; bloco: number | null; arquivo?: string | null; cheio?: boolean;
+  // `linhaAlvo`: a linha (lado novo) que o link de código apontou. `semCabecalho`: o modal já mostra o caminho.
+  let { arquivos, secao, bloco, arquivo = null, linhaAlvo, cheio = false, semCabecalho = false }: {
+    arquivos: ArquivoDiff[]; secao: string; bloco: number | null; arquivo?: string | null; linhaAlvo?: number;
+    cheio?: boolean; semCabecalho?: boolean;
   } = $props();
-  const meu = (a: { secao: string; bloco: number | null; arquivo: string | null }) => a.secao === secao && a.bloco === bloco && a.arquivo === arquivo;
+  // No modal valem as anotações do arquivo, venham do link de que seção vierem.
+  const meu = (a: { secao: string; bloco: number | null; arquivo: string | null }) =>
+    arquivo !== null ? a.arquivo === arquivo : a.secao === secao && a.bloco === bloco && a.arquivo === null;
 
   // Linhas de cada arquivo numa lista só (os cabeçalhos de hunk ficam entre elas).
   type Linha = LinhaDiff & { i: number };
@@ -79,7 +83,9 @@
 <div class="diff" class:cheio>
   {#each blocos as arq, b (b)}
     <div class="arquivo">
-      <div class="cab-arq"><span class="nome">{arq.arquivo}</span><span class="quiet conta">+{arq.mais} −{arq.menos}</span></div>
+      {#if !semCabecalho}
+        <div class="cab-arq"><span class="nome">{arq.arquivo}</span><span class="quiet conta">+{arq.mais} −{arq.menos}</span></div>
+      {/if}
       <table>
         <tbody>
           {#each arq.hunks as h, hi (hi)}
@@ -89,6 +95,7 @@
               {@const sel = selecionada(b, l)}
               <tr class="l {l.tipo === '+' ? 'add' : l.tipo === '-' ? 'rem' : ''}" class:sel class:anotada={ms.length > 0}
                 class:ativa={ms.some(({ a }) => a.id === anotador.ativa)}
+                class:alvo={linhaAlvo !== undefined && l.novo === linhaAlvo} data-alvo-linha={linhaAlvo !== undefined && l.novo === linhaAlvo ? "true" : undefined}
                 data-anot-linha={ms.length && ms[0].linhas.de === (ms[0].linhas.lado === "novo" ? l.novo : l.antigo) ? ms[0].a.id : undefined}>
                 <td class="num"><button data-linha-diff onclick={(e) => clicar(e, b, l)} aria-label="Selecionar linha {l.novo ?? l.antigo} de {arq.arquivo}"><span>{l.antigo ?? ""}</span><span>{l.novo ?? ""}</span></button></td>
                 <td class="sinal" aria-hidden="true">{l.tipo === "-" ? "−" : l.tipo === "+" ? "+" : ""}</td>
@@ -125,5 +132,7 @@
   .l.sel td, .l.anotada td { background: var(--pri-soft); }
   .l.sel td:first-child, .l.anotada td:first-child { box-shadow: inset 3px 0 0 var(--pri); }
   .l.ativa td { background: color-mix(in oklch, var(--pri) 28%, transparent); }
+  /* A linha do link: uma moldura, que não depende de cor e convive com a seleção. */
+  .l.alvo td { box-shadow: inset 0 1px 0 var(--ink), inset 0 -1px 0 var(--ink); font-weight: 600; }
   .marca { display: inline-flex; align-items: center; gap: 3px; margin-left: 10px; padding: 0 6px; border-radius: 999px; background: var(--pri); color: var(--on-pri); font: 600 0.68rem/1.5 var(--sans); vertical-align: 1px; }
 </style>

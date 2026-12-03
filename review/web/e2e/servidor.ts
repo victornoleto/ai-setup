@@ -13,12 +13,14 @@ export type Review = {
   saida(): Promise<{ codigo: number | null; stdout: string }>;
 };
 
-export const test = base.extend<{ review: Review }>({
-  // eslint-disable-next-line no-empty-pattern
-  review: async ({}, use) => {
+// `preparar`: mexe na cópia da fixture antes de o comando subir (test.use({ preparar: (pasta) => … })).
+export const test = base.extend<{ review: Review; preparar: ((pasta: string) => void) | undefined }>({
+  preparar: [undefined, { option: true }],
+  review: async ({ preparar }, use) => {
     const tmp = mkdtempSync(join(tmpdir(), "review-e2e-"));
     const pasta = join(tmp, "s");
     cpSync(join(RAIZ, "fixtures", "sessao-exemplo"), pasta, { recursive: true });
+    preparar?.(pasta);
     const proc: ChildProcess = spawn("python3", [join(RAIZ, "cli.py"), pasta, "--no-open"]);
     let stdout = "";
     proc.stdout!.on("data", (d) => (stdout += d));

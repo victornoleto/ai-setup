@@ -9,6 +9,7 @@
   import Enviado from "./components/Enviado.svelte";
   import Anotador from "./components/Anotacao/Anotador.svelte";
   import Regioes from "./components/Anotacao/Regioes.svelte";
+  import ModalArquivo from "./components/ModalArquivo.svelte";
   import { api } from "./lib/api";
   import { anotador } from "./lib/anotador.svelte";
   import { criarEstado } from "./lib/estado.svelte";
@@ -27,6 +28,9 @@
   // Tela estreita: o sumário e as anotações abrem por cima da leitura.
   let sobre = $state<"sumario" | "painel" | null>(null);
   let galeria = $state.raw<Galeria | null>(null);
+  let arquivo = $state<{ caminho: string; linha?: number; secao: string } | null>(null);
+  // quem tinha o foco antes de o palco abrir (galeria ou modal) o recebe de volta
+  let antes: HTMLElement | null = null;
   let palco = $state<HTMLElement>();
   let faixaH = $state(0);
 
@@ -45,10 +49,13 @@
     lerTimer = setTimeout(() => anotador.lerSelecao(), 250);
   };
 
-  // A galeria é da leitura: abrir o resumo ou enviar a fecha.
+  // O palco (galeria ou modal) é da leitura: abrir o resumo ou enviar o fecha.
   $effect(() => {
     estado.tela;
-    return () => galeria?.fechar();
+    return () => {
+      galeria?.fechar();
+      arquivo = null;
+    };
   });
   $effect(() => {
     if (!estreito) sobre = null;
@@ -57,19 +64,48 @@
   function abrirEvidencia(secao: string, bloco: number) {
     const evs = evidenciasDe(blocosDe(secao));
     if (!evs.length || !palco) return;
+    guardarFoco();
     galeria?.fechar();
-    // quem tinha o foco o recebe de volta ao fechar
-    const antes = document.activeElement as HTMLElement | null;
+    arquivo = null;
     const g = abrirGaleria(secao, evs, bloco, palco, () => {
       if (galeria !== g) return;
       galeria = null;
-      if (antes?.isConnected) antes.focus();
+      devolverFoco();
     });
     galeria = g;
     sobre = null;
   }
-  // O modal do arquivo entra aqui (o link de código já chega com o caminho, a linha e a seção).
-  function abrirArquivo(_caminho: string, _linha: number | undefined, _secao: string) {}
+
+  function guardarFoco() {
+    if (!galeria && !arquivo) antes = document.activeElement as HTMLElement | null;
+  }
+  function devolverFoco() {
+    if (galeria || arquivo) return;
+    if (antes?.isConnected) antes.focus();
+    antes = null;
+  }
+
+  function abrirArquivo(caminho: string, linha: number | undefined, secao: string) {
+    guardarFoco();
+    anotador.descartar();
+    galeria?.fechar();
+    arquivo = { caminho, linha, secao };
+    sobre = null;
+  }
+  function fecharArquivo() {
+    anotador.descartar();
+    arquivo = null;
+    devolverFoco();
+  }
+  // ← e →: o arquivo vizinho no patch. De um arquivo fora do patch, o primeiro ou o último.
+  function trocarArquivo(passo: 1 | -1) {
+    const lista = estado.arquivos;
+    if (!arquivo || !lista.length) return;
+    const i = lista.findIndex((a) => a.caminho === arquivo!.caminho);
+    const j = i < 0 ? (passo > 0 ? 0 : lista.length - 1) : (i + passo + lista.length) % lista.length;
+    anotador.descartar();
+    arquivo = { caminho: lista[j].caminho, secao: arquivo.secao };
+  }
   anotador.ligar(estado, abrirEvidencia, abrirArquivo);
 
   function esc() {
@@ -78,6 +114,7 @@
     const ativo = document.activeElement;
     if (ehCampo(ativo)) return (ativo as HTMLElement).blur();
     if (galeria) return galeria.fechar();
+    if (arquivo) return fecharArquivo();
     if (sobre) return void (sobre = null);
     estado.voltar();
   }
@@ -87,7 +124,7 @@
     const acao = acaoDaTecla(ev, {
       emCampo: ehCampo(document.activeElement),
       galeria: galeria !== null,
-      modal: false,
+      modal: arquivo !== null,
       resumo: estado.tela === "resumo",
       selecao: !!anotador.pendente && !anotador.editando,
     });
@@ -118,6 +155,10 @@
         return galeria?.proximo();
       case "slideAnterior":
         return galeria?.anterior();
+      case "arquivoProximo":
+        return trocarArquivo(1);
+      case "arquivoAnterior":
+        return trocarArquivo(-1);
       case "aprovar":
         return void (estado.atualId && estado.aprovar(estado.atualId));
       case "proxima":
@@ -179,6 +220,11 @@
         <aside class="painel" aria-label="Anotações"><Painel {estado} /></aside>
       {/if}
       <div class="palco-galeria" class:aberta={galeria !== null} bind:this={palco}></div>
+      {#if arquivo && lendo}
+        <div class="palco-arquivo">
+          <ModalArquivo {estado} caminho={arquivo.caminho} linha={arquivo.linha} secao={arquivo.secao} onFechar={fecharArquivo} onTrocar={trocarArquivo} />
+        </div>
+      {/if}
       {#if galeria && palco && lendo}
         {#key galeria}<Regioes {galeria} {palco} secao={galeria.secao} blocos={blocosDe(galeria.secao)} />{/key}
       {/if}
@@ -218,7 +264,8 @@
 
   /* Palco da galeria e do modal do arquivo: cobre sumário + leitura e deixa as anotações (320px) livres.
      Em tela estreita cobre a leitura até a faixa de anotações, que fica embaixo. */
-  .palco-galeria { position: absolute; inset: 0 320px 0 0; z-index: 15; pointer-events: none; }
+  .palco-galeria, .palco-arquivo { position: absolute; inset: 0 320px 0 0; z-index: 15; }
+  .palco-galeria { pointer-events: none; }
   .palco-galeria.aberta { pointer-events: auto; }
-  .estreito .palco-galeria { right: 0; bottom: var(--faixa-h, 0px); }
+  .estreito :is(.palco-galeria, .palco-arquivo) { right: 0; bottom: var(--faixa-h, 0px); }
 </style>
