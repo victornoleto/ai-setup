@@ -101,7 +101,9 @@ No Inbox, o `body` do `submit_guide` abre com uma linha e segue com o que ajuda 
 ~~~
 
 - prints do passo 5, com legenda de largura e tema;
-- cada decisão que só o dono toma, como bloco `:::question` (sintaxe e antes/depois: `plannotator inbox --help`).
+- cada decisão que só o dono toma, como bloco `:::question` (sintaxe e antes/depois: `plannotator inbox --help`);
+- por último, a pergunta de aprovação, no mesmo formato: `Aprova a entrega?`, com as opções `Aprovar` e
+  `Ainda não`. A linha `Recommended: Aprovar` entra só quando o veredito é "pode aprovar".
 
 Use em `thread` o nome da frente de trabalho (a branch ou o assunto), para as rodadas seguintes caírem na mesma
 conversa. Depois de enviar, diga ao dono em uma linha o assunto e o link da thread e termine o turno: a resposta
@@ -129,15 +131,16 @@ anotação é um pedido localizado.
 
 Responda onde o pedido chegou (na thread, com `reply_to`; no guia salvo, no chat) com a lista pedido → commit
 e o comando da rodada seguinte, `plannotator review --base <até anterior>`, que mostra só o que mudou desde a
-leitura dele.
+leitura dele. No Inbox, enquanto ele não escolher `Aprovar`, feche a sua resposta com a mesma pergunta de
+aprovação.
 
 Feito quando cada anotação está em uma de três listas na sua resposta: feita (commit), respondida, pendente
 (por quê).
 
 ## Passo 8 — Registrar
 
-Toda entrega aprovada ganha uma página no ai-memory: é pedido permanente do dono. Quando ele aprovar (👍 Looks
-good, Approve, ou palavras que aprovam), grave pela skill `ai-memory-durable-pages` em
+Toda entrega aprovada ganha uma página no ai-memory: é pedido permanente do dono. Quando ele aprovar (`Aprovar`
+na pergunta de aprovação, 👍 Looks good, Approve, ou palavras que aprovam), grave pela skill `ai-memory-durable-pages` em
 `entregas/AAAA-MM-DD-<slug>.md`, com `kind: delivery` e `tier: semantic`. Aprovação duvidosa: pergunte antes
 de gravar.
 

@@ -45,12 +45,12 @@ Aceita também uma branch, um commit, `-N` e `a..b` (skill em `skills/revisao/SK
 1. O agente mede o alvo, classifica cada arquivo por risco, procura o que quebra, reúne o porquê de cada commit
    e prova o que consegue sozinho (suíte, prints).
 2. O guia chega ao Inbox, na conversa daquela frente de trabalho. O corpo abre com o veredito do agente e traz
-   os prints e as decisões que só você toma, como perguntas com opções.
+   os prints e as decisões que só você toma, como perguntas com opções. A última pergunta é sempre a aprovação.
 3. Você lê capítulo a capítulo. Cada um traz sete rótulos: **O que mudou**, **Por quê**, **O que resolve**,
    **Commits**, **Conferir**, **Provado** e **Não verificado**.
 4. Você anota, pergunta e responde, e envia. O agente faz um commit por pedido e responde na mesma conversa com
    a lista pedido → commit e o comando da rodada seguinte.
-5. Você aprova (👍 Looks good). O agente grava uma página `entregas/AAAA-MM-DD-<slug>.md` no ai-memory: alvo,
+5. Você aprova: responde **Aprovar** à pergunta "Aprova a entrega?". O agente grava uma página `entregas/AAAA-MM-DD-<slug>.md` no ai-memory: alvo,
    intenção, o que mudou, suas decisões e pedidos, pendências e onde ver.
 
 Sem o Inbox, o agente salva o guia (`plannotator guide import`) e abre `plannotator review --base <sha> --gate`.
@@ -128,6 +128,7 @@ a classe que a resolve.
 | 2026-12-03 | `plannotator guide import` nunca substitui um guia, e a CLI não apaga guia salvo: um guia refeito deixa o anterior na lista | upstream | aberta; contorno: o × ao lado do guia, em **Previous guides** |
 | 2026-12-03 | No caminho do guia salvo a tela abre no diff e o guia fica a dois cliques (**Guide** → **Previous guides**), sem link que abra direto nele; o dono viu só os diffs e perguntou pelos relatórios | upstream | aberta; contorno: o agente diz os dois cliques. A conferir: como o guia chega pelo Inbox |
 | 2026-12-03 | Ao ligar o Inbox, o binário foi de 0.29.4 para 0.29.17 e o plannotator instalou sozinho o plugin `plannotator-run`, mudando `enabledPlugins` no `settings.json` vivo; `PLANNOTATOR_INBOX_CONNECT=0` não cobre isso, e o `doctor.sh` acusou | configuração | resolvida: o companheiro entrou na referência do `settings.json` |
+| 2026-12-03 | Pelo Inbox, responder às perguntas da entrega não aprova nada: na primeira entrega a aprovação só veio quando o agente perguntou, numa segunda mensagem | configuração (skill `revisao`) | resolvida: a primeira mensagem já traz a pergunta "Aprova a entrega?" |
 
 Decisões para o fim do piloto: aposentar o validator; gerar a entrega sozinha ao fim de todo trabalho; abrir um
 fork; ligar os outros quatro harnesses.
