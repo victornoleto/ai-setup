@@ -1,0 +1,48 @@
+diff --git a/web/src/app/backtest/results/stats-table.html b/web/src/app/backtest/results/stats-table.html
+index 3f2a1b0..7c4d9e2 100644
+--- a/web/src/app/backtest/results/stats-table.html
++++ b/web/src/app/backtest/results/stats-table.html
+@@ -10,9 +10,10 @@
+ <table class="stats">
+   <tr>
+   <th>CAGR</th>
+-  <th>Vol</th>
++  <th>Volatility</th>
++  <th><button aria-label="How CAGR is computed">i</button></th>
+   <th>Sharpe</th>
+   <th>Max DD</th>
+   </tr>
+ </table>
+diff --git a/web/src/app/calc/letf-url.ts b/web/src/app/calc/letf-url.ts
+new file mode 100644
+index 0000000..5b8c1aa
+--- /dev/null
++++ b/web/src/app/calc/letf-url.ts
+@@ -0,0 +1,13 @@
++export interface Estado { L: number }
++export const PADRAO: Estado = { L: 3 };
++
++export function lerFragmento(hash: string): Estado {
++  const p = new URLSearchParams(hash.replace(/^#/, ""));
++  const l = Number(p.get("L"));
++  return { L: Number.isFinite(l) && l > 0 ? l : PADRAO.L };
++}
++
++export function escreverFragmento(e: Estado): string {
++  return "#" + new URLSearchParams({ L: String(e.L) }).toString();
++}
++
+diff --git a/docs/calc.md b/docs/calculadoras.md
+similarity index 86%
+rename from docs/calc.md
+rename to docs/calculadoras.md
+index 9a1c2d3..4e5f6a7 100644
+--- a/docs/calc.md
++++ b/docs/calculadoras.md
+@@ -1,5 +1,5 @@
+ # Calculadoras
+
+-Cada calculadora abre com os valores padrão.
++Cada calculadora guarda os valores no link: copie a URL para compartilhar o cenário.
+
+ Seis calculadoras e o TVM.
