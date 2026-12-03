@@ -166,7 +166,8 @@
   },
   "enabledPlugins": {
     "commit-commands@claude-plugins-official": true,
-    "plannotator@plannotator": true
+    "plannotator@plannotator": true,
+    "plannotator-run@plannotator": true
   },
   "extraKnownMarketplaces": {
     "plannotator": {

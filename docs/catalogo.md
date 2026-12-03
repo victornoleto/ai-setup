@@ -43,6 +43,7 @@ Skills pessoais ou de empresa ficam no `sync/` de cada um e não aparecem aqui.
 |---|---|
 | `commit-commands` | `/commit` e os comandos de commit |
 | `plannotator` | revisão do plano e da entrega numa tela local, com guia em capítulos, pergunta sobre um trecho e histórico por projeto ([plannotator.md](plannotator.md)). Entrou em 2026-12-03, em piloto |
+| `plannotator-run` | companheiro do `plannotator`: um hook que encaminha a chamada ao plugin principal no Claude Code 2.1.326 ou mais novo. O próprio plannotator o instala |
 
 ### Regras absorvidas no `GLOBAL.md`
 

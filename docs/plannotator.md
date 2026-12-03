@@ -30,8 +30,9 @@ PLANNOTATOR_INBOX_NOTES=0 PLANNOTATOR_INBOX_CONNECT=0 plannotator inbox --open  
 
 Use `--minimal`: o instalador completo configura hooks, skills e comandos em cada agente que encontra, e aqui
 quem faz isso é o `MANIFEST`. O plugin do Claude vem declarado em `adapters/claude/settings.json`
-(`plannotator@plannotator`). Depois de ligar o Inbox, reinicie o Claude Code: a ferramenta `plannotator_inbox`
-só entra na partida.
+(`plannotator@plannotator`), junto do companheiro `plannotator-run@plannotator`: um hook pequeno que encaminha
+a chamada ao plugin principal no Claude Code 2.1.326 ou mais novo. Depois de ligar o Inbox, reinicie o Claude
+Code: a ferramenta `plannotator_inbox` só entra na partida.
 
 O piloto roda só no Claude Code. Codex, OpenCode, Antigravity e Kiro alcançam o Inbox por
 `plannotator inbox mcp`; a ligação deles entra pelo `MANIFEST` quando o piloto fechar.
@@ -75,6 +76,12 @@ Os dois arquivos de `adapters/plannotator/` são `copy` no `MANIFEST`, porque a 
 O `doctor.sh` compara o `config.json` só em `share` e `prompts`; quando diferem, o comando que ele imprime mescla
 essas duas chaves e mantém o resto do arquivo. Ele também acusa variável faltando e nota do Inbox em arquivo de
 instrução, e avisa quando o Inbox nunca foi ligado.
+
+Duas coisas o plannotator faz sozinho, fora dessas chaves. Ele instala o companheiro no Claude
+(`claude plugin install plannotator-run@plannotator`), o que muda `enabledPlugins` no `settings.json` vivo; a
+referência já declara o plugin, então o `doctor.sh` não acusa. E ele confere se há versão nova. Para bloquear:
+`PLANNOTATOR_SKIP_CLAUDE_PLUGIN_UPDATE=1` (plugins do Claude) e `PLANNOTATOR_UPDATE_CHECK=0` (checagem de versão
+e atualização).
 
 ## Privacidade
 
@@ -120,6 +127,7 @@ a classe que a resolve.
 | 2026-12-03 | Os seis rótulos do capítulo não têm lugar para o que foi provado; na primeira entrega a prova foi parar em "Não verificado: nada: …" | configuração (`guide-instructions.md`) | aberta: decidir se entra um rótulo "Provado" |
 | 2026-12-03 | `plannotator guide import` nunca substitui um guia, e a CLI não apaga guia salvo: um guia refeito deixa o anterior na lista | upstream | aberta; contorno: o × ao lado do guia, em **Previous guides** |
 | 2026-12-03 | No caminho do guia salvo a tela abre no diff e o guia fica a dois cliques (**Guide** → **Previous guides**), sem link que abra direto nele; o dono viu só os diffs e perguntou pelos relatórios | upstream | aberta; contorno: o agente diz os dois cliques. A conferir: como o guia chega pelo Inbox |
+| 2026-12-03 | Ao ligar o Inbox, o binário foi de 0.29.4 para 0.29.17 e o plannotator instalou sozinho o plugin `plannotator-run`, mudando `enabledPlugins` no `settings.json` vivo; `PLANNOTATOR_INBOX_CONNECT=0` não cobre isso, e o `doctor.sh` acusou | configuração | resolvida: o companheiro entrou na referência do `settings.json` |
 
 Decisões para o fim do piloto: aposentar o validator; gerar a entrega sozinha ao fim de todo trabalho; abrir um
 fork; ligar os outros quatro harnesses.
