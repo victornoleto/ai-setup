@@ -1,4 +1,0 @@
-#!/bin/sh
-# validator — GUI local para validar o que agentes fizeram. Documentação: ~/.ai-setup/docs/validator.md
-dir=$(dirname "$(readlink -f "$0")")
-exec python3 "$dir/../validator/cli.py" "$@"

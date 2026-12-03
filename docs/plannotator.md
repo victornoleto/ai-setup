@@ -5,7 +5,7 @@ agente propõe e o que ele entrega: o plano antes da execução e, desde 2026-12
 O `/revisao` transforma um commit, uma branch ou um intervalo num guia em capítulos, a **leitura obrigatória**
 da entrega: o que mudou, por quê, o que resolve, de quais commits veio e o que só você pode conferir.
 
-Foi adotado em vez de evoluir o [validator](validator.md) porque já trazia pronto o que faltava: capítulos ao
+Foi adotado em vez de evoluir o [validator](review.md) porque já trazia pronto o que faltava: capítulos ao
 lado do diff, conversa sobre um trecho e histórico por projeto. As alternativas avaliadas estão no
 [catálogo](catalogo.md#avaliados-e-adiados).
 

@@ -258,13 +258,13 @@ v=$("$SETUP/bin/verbosidade" 2>/dev/null) && note "verbosidade: $v"
 if [ "$(sh "$SETUP/orq/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/orq/web/dist/src.hash" 2>/dev/null)" ]; then ok "orq web: dist/ bate com a fonte"
 else bad "orq web: dist/ mais velho que a fonte — cd orq/web && npm install && npm run build"; fi
 
-# validator: Python da stdlib e a tela compilada no repositório (mesma regra do dist/ do orq).
-python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null && ok "validator: python3 >= 3.10" \
-	|| bad "validator: precisa de python3 >= 3.10"
-[ -f "$SETUP/validator/web/dist/index.html" ] && ok "validator: web/dist/index.html existe" \
-	|| bad "validator: web/dist/index.html não existe — cd validator/web && npm install && npm run build"
-if [ "$(sh "$SETUP/validator/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/validator/web/dist/src.hash" 2>/dev/null)" ]; then ok "validator: dist/ bate com a fonte"
-else bad "validator: dist/ mais velho que a fonte — cd validator/web && npm install && npm run build"; fi
+# review: Python da stdlib e a tela compilada no repositório (mesma regra do dist/ do orq).
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null && ok "review: python3 >= 3.10" \
+	|| bad "review: precisa de python3 >= 3.10"
+[ -f "$SETUP/review/web/dist/index.html" ] && ok "review: web/dist/index.html existe" \
+	|| bad "review: web/dist/index.html não existe — cd review/web && npm install && npm run build"
+if [ "$(sh "$SETUP/review/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/review/web/dist/src.hash" 2>/dev/null)" ]; then ok "review: dist/ bate com a fonte"
+else bad "review: dist/ mais velho que a fonte — cd review/web && npm install && npm run build"; fi
 
 # plannotator (docs/plannotator.md): ao ligar, o Inbox conecta os agentes que acha e escreve uma nota nas
 # instruções de cada um. Esses arquivos são links para adapters/ e para o GLOBAL.md, então as duas coisas ficam

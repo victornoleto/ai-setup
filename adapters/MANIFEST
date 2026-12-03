@@ -63,7 +63,7 @@ link	../skills/impeccable	.agents/skills/impeccable
 link	../skills/impeccable	.kiro/skills/impeccable
 skill	../skills/roteiro
 skill	../skills/revisao
-skill	../skills/validator
+skill	../skills/review
 skill	../skills/handoff
 skill	../skills/orq-setup
 skill	../skills/writing-for-agents

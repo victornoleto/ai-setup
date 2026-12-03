@@ -1,0 +1,4 @@
+#!/bin/sh
+# review — GUI local para validar o que agentes fizeram. Documentação: ~/.ai-setup/docs/review.md
+dir=$(dirname "$(readlink -f "$0")")
+exec python3 "$dir/../review/cli.py" "$@"

@@ -22,7 +22,7 @@ história vai para memória ([ai-memory](https://github.com/akitaonrails/ai-memo
 | **Segurança**: GitHub pelo `gh`, permissões, credenciais negadas, sandbox do Codex | [docs/seguranca.md](docs/seguranca.md) |
 | **memory-ui**: o que o ai-memory guardou, no navegador, só leitura | [docs/memory-ui.md](docs/memory-ui.md) |
 | **plannotator**: a leitura obrigatória de uma entrega. O `/revisao` vira um guia em capítulos ao lado do diff, com o porquê e os commits; você anota, pergunta sobre um trecho e aprova, e o histórico fica por projeto | [docs/plannotator.md](docs/plannotator.md) |
-| **validator** (congelado enquanto o plannotator é pilotado): o que precisa da sua validação depois que um agente trabalhou sozinho — contexto curto, evidências, Aprovar com uma tecla ou "o que quero que mude"; o agente espera e recebe as respostas | [docs/validator.md](docs/validator.md) |
+| **review** (congelado enquanto o plannotator é pilotado): o que precisa da sua validação depois que um agente trabalhou sozinho — contexto curto, evidências, Aprovar com uma tecla ou "o que quero que mude"; o agente espera e recebe as respostas | [docs/review.md](docs/review.md) |
 | **ai-usage-monitor** (opcional): uso das assinaturas (Claude, Codex, agy…) em SQLite, com histórico filtrável no navegador | [docs/usage.md](docs/usage.md) |
 
 ## Instalar
@@ -55,10 +55,10 @@ Passo a passo, com o ai-memory e a segunda conta do Claude: [docs/instalacao.md]
 │   ├── git/ignore         gitignore global
 │   └── shell/aliases.sh   claude2, xclaude, xclaude2, xcodex, xagy, xkiro
 ├── skills/                skills nossas e copiadas (UPSTREAM.md: origem e versão)
-├── bin/                   orq, memory-ui, validator, ai-usage, ai-usage-monitor, roteiro-verifica, handoff-copia, verbosidade
+├── bin/                   orq, memory-ui, review, ai-usage, ai-usage-monitor, roteiro-verifica, handoff-copia, verbosidade
 ├── orq/                   o motor do orq, a interface web (orq/web) e os testes
 ├── memory-ui/             o servidor do memory-ui
-├── validator/             a GUI de validação: contrato, servidor, CLI e a tela (validator/web)
+├── review/             a GUI de validação: contrato, servidor, CLI e a tela (review/web)
 ├── usage/                 coletores do ai-usage, o ai-usage-monitor e a página dele
 ├── docs/                  um doc por funcionalidade
 ├── tests/                 test_install.sh (install.sh com HOME falso)
