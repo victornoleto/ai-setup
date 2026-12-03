@@ -156,8 +156,13 @@ class TestSecoes(Base):
         self.assertEqual(est[S2], {"estado": "aprovada", "mudou": False, "nova": False})
         self.assertEqual(est[NOVA], {"estado": "pendente", "mudou": False, "nova": True})
         self.assertEqual(set(self.disco()["secoes"]), {"resumo", S2, "decisoes"})
-        r.aprovar(S1)  # lida de novo e aprovada: deixa de estar marcada
-        self.assertEqual(r.estado_secoes()[S1], {"estado": "aprovada", "mudou": False, "nova": False})
+        # mudou e nova são fatos sobre o texto desde o último envio; quem escolhe o selo é a página (aprovada vence)
+        r.aprovar(S1)
+        r.aprovar(NOVA)
+        self.assertEqual(r.estado_secoes()[S1], {"estado": "aprovada", "mudou": True, "nova": False})
+        self.assertEqual(r.estado_secoes()[NOVA], {"estado": "aprovada", "mudou": False, "nova": True})
+        r.desaprovar(S1)
+        self.assertEqual(r.estado_secoes()[S1], {"estado": "pendente", "mudou": True, "nova": False})
 
     def test_secao_nao_aprovada_que_mudou(self):
         self.abrir().enviar()

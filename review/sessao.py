@@ -229,14 +229,12 @@ class Respostas:
         return self.doc
 
     def estado_secoes(self) -> dict[str, dict]:
+        """`mudou` e `nova` comparam o texto com o do último envio, aprovada ou não: o selo é escolha da página."""
         lido, rodada = self.doc["lido"], self.doc["rodada"]
-        estados = {}
-        for sid, h in self.hashes.items():
-            aprovada = sid in self.doc["secoes"]
-            estados[sid] = {"estado": "aprovada" if aprovada else "pendente",
-                            "mudou": not aprovada and sid in lido and lido[sid] != h,
-                            "nova": not aprovada and rodada >= 2 and sid not in lido}
-        return estados
+        return {sid: {"estado": "aprovada" if sid in self.doc["secoes"] else "pendente",
+                      "mudou": sid in lido and lido[sid] != h,
+                      "nova": rodada >= 2 and sid not in lido}
+                for sid, h in self.hashes.items()}
 
     def aprovar(self, secao_id: str) -> str:
         em = _agora()
