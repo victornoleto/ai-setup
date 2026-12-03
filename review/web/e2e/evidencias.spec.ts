@@ -248,3 +248,27 @@ test.describe("sem repositorio no front matter", () => {
     await expect(modal(page).getByRole("link", { name: "Abrir no editor" })).toHaveCount(0);
   });
 });
+
+test.describe("link para uma linha que o alvo não mudou", () => {
+  test.use({
+    // eslint-disable-next-line no-empty-pattern
+    preparar: async ({}, use) => {
+      await use((pasta) => {
+        const arq = join(pasta, "review.md");
+        writeFileSync(arq, readFileSync(arq, "utf8").replace(`[stats-table.html:13](${STATS}:13)`, `[stats-table.html:200](${STATS}:200)`));
+      });
+    },
+  });
+
+  test("o modal mostra o diff do arquivo e avisa que a linha não está nele", async ({ page, review }) => {
+    await abrir(page, review.url);
+    await secao(page, S2).getByRole("button", { name: "stats-table.html:200" }).click();
+    await expect(modal(page)).toContainText("+2 −1");
+    await expect(modal(page).getByRole("note")).toContainText("A linha 200 não mudou neste alvo");
+    await expect(modal(page).locator('tr[data-alvo-linha="true"]')).toHaveCount(0);
+    await expect(modal(page).getByRole("link", { name: "Abrir no editor" })).toHaveAttribute("href", /stats-table\.html:200$/);
+    // trocar de arquivo tira o aviso: ele era da linha do link
+    await page.keyboard.press("ArrowRight");
+    await expect(modal(page).getByRole("note")).toHaveCount(0);
+  });
+});

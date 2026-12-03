@@ -36,6 +36,11 @@
       : null,
   );
 
+  // O link pode apontar para uma linha que o alvo não tocou: o diff só traz o que mudou.
+  const linhaFora = $derived(
+    situacao === "pronto" && linha !== undefined && !hunks.some((h) => h.linhas.some((l) => l.novo === linha)),
+  );
+
   $effect(() => {
     const [c, l] = [caminho, linha];
     let vivo = true;
@@ -90,6 +95,10 @@
     {#if editor}<a class="btn sm" href={editor}><Icon name="externo" size={13} />Abrir no editor</a>{/if}
     <button class="btn ghost sm" onclick={onFechar} aria-label="Fechar (Esc)" title="Fechar (Esc)"><Icon name="x" size={15} /></button>
   </header>
+  {#if linhaFora}
+    <p class="fora" role="note"><Icon name="alerta" size={13} />
+      <span>A linha {linha} não mudou neste alvo: abaixo, o que mudou no arquivo.{editor ? " Abra no editor para vê-la." : ""}</span></p>
+  {/if}
   <div class="corpo" bind:this={corpo}>
     {#if situacao === "carregando"}
       <p class="quiet nota">Carregando…</p>
@@ -117,6 +126,7 @@
 <style>
   .modal { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; background: var(--page); animation: entrar 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .modal:focus { outline: none; }
+  .fora { flex: none; margin: 0; display: flex; align-items: center; gap: 8px; padding: 7px 16px; font-size: 0.8125rem; font-weight: 500; color: var(--amb-tx); background: var(--amb-bg); }
   @keyframes entrar { from { opacity: 0; transform: translateY(6px); } }
   .cab { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); background: var(--paper); flex-wrap: wrap; }
   .caminho { min-width: 0; flex: 0 1 auto; font: 400 0.8125rem var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
