@@ -109,8 +109,12 @@ dele chega sozinha.
 
 No guia salvo, abra a revisão com `gate`: é ele que faz a aprovação sem comentário chegar até você, e o passo 8
 depende dela. No Claude Code, pela ferramenta `mcp__plannotator__plannotator` (`action: review`,
-`options.base: <de>`, `gate: true`); nos outros, `plannotator review --base <de> --gate`. A resposta do dono é a
-saída do comando, ou a mensagem que o plannotator manda à sessão quando ele envia.
+`options.base: <de>`, `gate: true`); nos outros, `plannotator review --base <de> --gate`.
+
+A tela abre no diff, com o guia a dois cliques. Na linha em que avisa o dono que a revisão abriu (ou no registro
+da tarefa), diga onde o guia está: o botão **Guide**, no topo à esquerda, e depois a linha com o título dele em
+**Previous guides**. A resposta do dono é a saída do comando, ou a mensagem que o plannotator manda à sessão
+quando ele envia.
 
 Feito quando o envio devolveu o id da thread (Inbox), `plannotator guide list` mostra o guia (guia salvo), ou
 o roteiro está na resposta (texto).

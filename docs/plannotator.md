@@ -52,9 +52,10 @@ Aceita também uma branch, um commit, `-N` e `a..b` (skill em `skills/revisao/SK
 5. Você aprova (👍 Looks good). O agente grava uma página `entregas/AAAA-MM-DD-<slug>.md` no ai-memory: alvo,
    intenção, o que mudou, suas decisões e pedidos, pendências e onde ver.
 
-Sem o Inbox, o agente salva o guia (`plannotator guide import`) e abre `plannotator review --base <sha> --gate`; o
-guia aparece em **Guides**, atrás do botão **Guide** do cabeçalho. Sem o plannotator, ele entrega um roteiro
-em texto de até 25 linhas.
+Sem o Inbox, o agente salva o guia (`plannotator guide import`) e abre `plannotator review --base <sha> --gate`.
+A tela abre no diff, e o guia fica a dois cliques: o botão **Guide**, no topo à esquerda, e a linha com o título
+dele em **Previous guides** (o **Generate guide** da mesma tela gera outro guia com IA). Sem o plannotator, o
+agente entrega um roteiro em texto de até 25 linhas.
 
 ## O que este repositório governa
 
@@ -117,7 +118,8 @@ a classe que a resolve.
 | Data | Lacuna | Classe (configuração, upstream ou fork) | Situação |
 |---|---|---|---|
 | 2026-12-03 | Os seis rótulos do capítulo não têm lugar para o que foi provado; na primeira entrega a prova foi parar em "Não verificado: nada: …" | configuração (`guide-instructions.md`) | aberta: decidir se entra um rótulo "Provado" |
-| 2026-12-03 | `plannotator guide import` nunca substitui um guia, e a CLI não apaga guia salvo: um guia refeito deixa o anterior na lista | upstream | aberta; contorno: apagar o par `.json` e `.patch` em `~/.plannotator/guides/<repositório>/` |
+| 2026-12-03 | `plannotator guide import` nunca substitui um guia, e a CLI não apaga guia salvo: um guia refeito deixa o anterior na lista | upstream | aberta; contorno: o × ao lado do guia, em **Previous guides** |
+| 2026-12-03 | No caminho do guia salvo a tela abre no diff e o guia fica a dois cliques (**Guide** → **Previous guides**), sem link que abra direto nele; o dono viu só os diffs e perguntou pelos relatórios | upstream | aberta; contorno: o agente diz os dois cliques. A conferir: como o guia chega pelo Inbox |
 
 Decisões para o fim do piloto: aposentar o validator; gerar a entrega sozinha ao fim de todo trabalho; abrir um
 fork; ligar os outros quatro harnesses.
