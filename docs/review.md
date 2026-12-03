@@ -170,7 +170,7 @@ não se passa pela interface.
 - **Modal do arquivo:** um link de código abre o diff daquele arquivo no patch, na linha citada, com anotação por
   linha, um comentário sobre o arquivo, anterior e próximo arquivo, e **Abrir no editor**
   (`vscode://file/<repositorio>/<caminho>:<linha>`, só com `repositorio`). Arquivo fora do patch: "Sem alteração
-  neste alvo".
+  neste alvo". Linha fora do patch: uma nota acima do diff, e o editor continua indo para a linha citada.
 - **Anotações (direita):** os cartões da seção em leitura e depois os das outras, cada um com a conversa; no fim,
   o comentário geral. Da rodada 2 em diante a resposta do agente traz o estado em palavra (Feito, Respondido,
   Pendente) e o commit, e o campo "Responder" reabre o pedido.
@@ -267,6 +267,17 @@ Só `127.0.0.1`. `Host` precisa ser `127.0.0.1:<porta>` ou `localhost:<porta>`; 
 exige `Origin` local e o token que o servidor injeta na página, novo a cada subida. Evidência só de dentro de
 `evidencias/` (sem `..`, sem symlink para fora). CSP sem rede externa; fontes empacotadas. O markdown passa por
 `DOMPurify`. `respostas.json` é escrito de forma atômica.
+
+## Limites conhecidos
+
+A primeira entrega real (2026-12-03, a do próprio `review`) foi aprovada na rodada 1, sem anotação. Anotar,
+abrir o modal e a rodada 2 estão provados só pelos testes e2e, no Chromium.
+
+- No modal, a barra de anotar passa por cima da coluna de anotações quando a linha do diff é larga.
+- Se outro programa ocupa a porta de `.porta` entre as rodadas, o servidor sobe em outra: a aba antiga não
+  recarrega e o comando abre uma aba nova.
+- **Aprovar as N seções que faltam** aprova também seção marcada Mudou ou Nova, sem passar por ela.
+- Sem prova: `vscode://` abrir o editor, outro navegador, leitor de tela, seleção por toque.
 
 ## Desenvolvimento
 
