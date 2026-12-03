@@ -8,13 +8,14 @@ O guia é leitura obrigatória: o dono lê cada linha antes de aprovar, então c
 
 Capítulos na ordem de importância: o núcleo da mudança, depois os efeitos, depois a cola (ligações e configuração).
 
-Cada `overview` traz estes seis rótulos em negrito, nesta ordem, com uma ou duas frases cada:
+Cada `overview` traz estes sete rótulos em negrito, nesta ordem, com uma ou duas frases cada:
 
 - **O que mudou:** o comportamento, antes e depois.
 - **Por quê:** o motivo e a fonte dele (commit, spec, card, conversa). Motivo sem fonte sai como "porquê não encontrado".
 - **O que resolve:** o problema que deixa de existir.
 - **Commits:** o hash curto e o assunto de cada commit que tocou os arquivos do capítulo. Em mudança ainda fora do histórico, "não commitado".
 - **Conferir:** o que só o dono julga: regra de negócio, texto, aparência, um dado que só ele tem. Sem item, "nada".
+- **Provado:** o que foi provado e como (suíte, comando, print). Sem item, "nada".
 - **Não verificado:** o que ficou sem teste ou sem prova. Sem item, "nada".
 
 Cada `summary` é uma frase: o que mudou naquele arquivo.

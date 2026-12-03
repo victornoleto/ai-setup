@@ -46,8 +46,8 @@ Aceita também uma branch, um commit, `-N` e `a..b` (skill em `skills/revisao/SK
    e prova o que consegue sozinho (suíte, prints).
 2. O guia chega ao Inbox, na conversa daquela frente de trabalho. O corpo abre com o veredito do agente e traz
    os prints e as decisões que só você toma, como perguntas com opções.
-3. Você lê capítulo a capítulo. Cada um traz seis rótulos: **O que mudou**, **Por quê**, **O que resolve**,
-   **Commits**, **Conferir** e **Não verificado**.
+3. Você lê capítulo a capítulo. Cada um traz sete rótulos: **O que mudou**, **Por quê**, **O que resolve**,
+   **Commits**, **Conferir**, **Provado** e **Não verificado**.
 4. Você anota, pergunta e responde, e envia. O agente faz um commit por pedido e responde na mesma conversa com
    a lista pedido → commit e o comando da rodada seguinte.
 5. Você aprova (👍 Looks good). O agente grava uma página `entregas/AAAA-MM-DD-<slug>.md` no ai-memory: alvo,
@@ -70,7 +70,7 @@ O lembrete padrão ainda pede ao agente que seja proativo no Inbox, o oposto de 
 | `PLANNOTATOR_INBOX_CONNECT=0` | idem | o Inbox não registra MCP nos agentes por conta própria |
 | `PLANNOTATOR_SHARE=disabled` e `"share": "disabled"` | idem, e `~/.plannotator/config.json` | sem link de compartilhamento: nada sobe para fora da máquina |
 | `prompts.inbox.reminder` | `adapters/plannotator/config.json` → `~/.plannotator/config.json` | o agente usa o Inbox só para a entrega do `/revisao` e para decisão que trava o trabalho |
-| instruções do guia | `adapters/plannotator/guide-instructions.md` → `~/.plannotator/guide-instructions.md` | pt-BR, os seis rótulos, capítulos por importância, identificação por palavra e posição (nunca por cor) |
+| instruções do guia | `adapters/plannotator/guide-instructions.md` → `~/.plannotator/guide-instructions.md` | pt-BR, os sete rótulos, capítulos por importância, identificação por palavra e posição (nunca por cor) |
 
 Os dois arquivos de `adapters/plannotator/` são `copy` no `MANIFEST`, porque a tela do plannotator os reescreve.
 O `doctor.sh` compara o `config.json` só em `share` e `prompts`; quando diferem, o comando que ele imprime mescla
@@ -124,7 +124,7 @@ a classe que a resolve.
 
 | Data | Lacuna | Classe (configuração, upstream ou fork) | Situação |
 |---|---|---|---|
-| 2026-12-03 | Os seis rótulos do capítulo não têm lugar para o que foi provado; na primeira entrega a prova foi parar em "Não verificado: nada: …" | configuração (`guide-instructions.md`) | aberta: decidir se entra um rótulo "Provado" |
+| 2026-12-03 | Os seis rótulos do capítulo não têm lugar para o que foi provado; na primeira entrega a prova foi parar em "Não verificado: nada: …" | configuração (`guide-instructions.md`) | resolvida em 2026-12-03: o dono pediu o rótulo **Provado**, entre **Conferir** e **Não verificado** |
 | 2026-12-03 | `plannotator guide import` nunca substitui um guia, e a CLI não apaga guia salvo: um guia refeito deixa o anterior na lista | upstream | aberta; contorno: o × ao lado do guia, em **Previous guides** |
 | 2026-12-03 | No caminho do guia salvo a tela abre no diff e o guia fica a dois cliques (**Guide** → **Previous guides**), sem link que abra direto nele; o dono viu só os diffs e perguntou pelos relatórios | upstream | aberta; contorno: o agente diz os dois cliques. A conferir: como o guia chega pelo Inbox |
 | 2026-12-03 | Ao ligar o Inbox, o binário foi de 0.29.4 para 0.29.17 e o plannotator instalou sozinho o plugin `plannotator-run`, mudando `enabledPlugins` no `settings.json` vivo; `PLANNOTATOR_INBOX_CONNECT=0` não cobre isso, e o `doctor.sh` acusou | configuração | resolvida: o companheiro entrou na referência do `settings.json` |
