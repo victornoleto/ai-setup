@@ -1,13 +1,13 @@
 ---
 name: revisao
-description: Leitura obrigatória de uma entrega (branch, commit, intervalo ou o que não foi commitado) — guia em capítulos no plannotator com o porquê, os commits e o que conferir, e a aplicação da resposta do dono. Use quando pedirem para revisar, validar ou conferir o que a IA escreveu
+description: Leitura obrigatória de uma entrega (branch, commit, intervalo ou o que não foi commitado) — página no review com o problema, como foi resolvido, uma seção por commit e o que conferir; aplica a resposta do dono rodada a rodada. Use quando pedirem para revisar, validar ou conferir o que a IA escreveu
 ---
 
 ## Revisão
 
-O dono não escreveu o código: ele valida. A saída é a **leitura obrigatória** da entrega: um guia em capítulos
-que ele lê inteiro, ao lado do diff, antes de aprovar. Uso, configuração e limites:
-`~/.ai-setup/docs/plannotator.md`.
+O dono não escreveu o código: ele valida. A saída é a **leitura obrigatória** da entrega: uma página do `review`
+que ele lê inteira, anota no trecho exato e aprova seção por seção. Formato da pasta, do `review.md` e das
+respostas: `~/.ai-setup/docs/review.md`.
 
 ### Entrada
 
@@ -73,93 +73,99 @@ Feito quando cada commit tem um porquê com fonte, ou a marca "porquê não enco
 
 Feito quando cada arquivo alto e médio tem um veredito: provado (como) ou não verificado (por quê).
 
-## Passo 6 — Escrever e entregar o guia
+## Passo 6 — Escrever o `review.md` e abrir a página
 
-O que você tem decide o caminho:
+Sem o comando `review` (`command -v review` falha): entregue o roteiro em texto do fim desta skill e pare aqui.
 
-| Você tem | Caminho |
-|---|---|
-| a ferramenta `plannotator_inbox` (no Claude Code, `mcp__plannotator__plannotator_inbox`, às vezes atrás do ToolSearch) | **Inbox:** `get_guide_brief` traz o método, o formato e as instruções do dono; escreva o guia e envie com `submit_guide` |
-| só o comando `plannotator` (Inbox desligado, outro harness) | **Guia salvo:** formato em `plannotator guide --help`, instruções do dono em `~/.plannotator/guide-instructions.md`; grave `guide.json` e `guide.patch` numa pasta temporária fora do repositório, rode `plannotator guide import --guide guide.json --patch guide.patch` e abra a revisão com `gate` (abaixo) |
-| nenhum dos dois | **Texto:** o roteiro do fim desta skill, na resposta |
+Monte a pasta de sessão fora do controle de versão (o scratchpad da sessão, ou uma pasta que o git do projeto já
+ignora), com `evidencias/` dentro:
 
-A ferramenta respondeu que o Inbox está desligado: siga pelo guia salvo. Sem dono presente (fila sem
-supervisão), o guia salvo fica pronto e o comando `plannotator review --base <de>` vai no registro da tarefa,
-para ele abrir depois.
+```bash
+git -c core.quotepath=false diff <de> <até> > <pasta>/evidencias/alvo.diff
+```
 
-Nos dois caminhos com guia:
+Para o que não foi commitado: `git diff HEAD` e, somado ao mesmo arquivo, `git diff --no-index /dev/null <arquivo>`
+de cada arquivo novo. Os prints do passo 5 vão para `evidencias/`.
 
-- O `patch` é o diff exato do alvo: `git diff <de> <até>`. Para o que não foi commitado, `git diff HEAD` e, para
-  cada arquivo novo, `git diff --no-index /dev/null <arquivo>`.
-- Capítulos por importância, cada arquivo em um capítulo só. Os achados do passo 3 e o veredito do passo 5
-  entram no capítulo do arquivo, nos rótulos que as instruções do dono pedem.
+O `review.md` é leitura obrigatória: cada linha precisa ser necessária.
 
-No Inbox, o `body` do `submit_guide` abre com uma linha e segue com o que ajuda a decidir:
+- **Front matter:** `repositorio` (caminho absoluto), `alvo` (`<de>..<até>` em nomes legíveis), `patch:
+  evidencias/alvo.diff` e `veredito`: `pode aprovar`, `aprovar depois de N conferências` ou `não aprovar: motivo`.
+- **`# Título`:** a entrega em uma linha. Logo abaixo, uma linha com N commits, N arquivos, +A −R.
+- **`## Resumo`**, sempre a primeira seção: **Problema**, **Como foi resolvido**, **O que conferir**.
+- **Uma seção por commit** numa branch ou intervalo, com o título `<hash curto> <assunto>`. Num commit só, ou no
+  que não foi commitado, uma seção por mudança, da mais importante para a menos.
+- **Em cada seção**, os rótulos em negrito: **O que mudou**, **Por quê** (com a fonte do passo 4), **O que
+  resolve**, **Conferir** (o que só o dono confere), **Provado** (como, do passo 5) e **Não verificado** (por quê).
+  Os achados do passo 3 entram na seção do commit que os trouxe.
+- **Só as principais alterações**, cada uma como link de código: `[login.py:42](auth/login.py:42)`. O dono abre
+  o diff pelo link; um bloco ` ```diff ` entra só quando o trecho explica o que o texto não explica.
+- **Evidência:** cada print como imagem, com largura e tema na legenda (`Login, 1440, claro`); `:::antes-depois`
+  quando há o antes.
+- **`## Decisões`**, a última seção, só se houver: um `:::decidir` por decisão que só o dono toma, com a sua
+  recomendada.
 
-~~~markdown
-**Veredito:** <pode aprovar | aprovar depois de N conferências | não aprovar: motivo> · N commits, N arquivos, +A −R
-~~~
+Rode `review check <pasta>` até sair sem erro. Depois:
 
-- prints do passo 5, com legenda de largura e tema;
-- cada decisão que só o dono toma, como bloco `:::question` (sintaxe e antes/depois: `plannotator inbox --help`);
-- por último, a pergunta de aprovação, no mesmo formato: `Aprova a entrega?`, com as opções `Aprovar` e
-  `Ainda não`. A linha `Recommended: Aprovar` entra só quando o veredito é "pode aprovar".
+- Com o dono presente: rode `review <pasta>` **em background**, diga a ele em uma linha que a página abriu e
+  quantas seções tem, e termine o turno. O processo sai quando ele envia.
+- Em fila sem supervisão (orq, cron): deixe a pasta pronta e escreva o comando `review <pasta>` no registro da
+  tarefa, para ele abrir depois.
 
-Use em `thread` o nome da frente de trabalho (a branch ou o assunto), para as rodadas seguintes caírem na mesma
-conversa. Depois de enviar, diga ao dono em uma linha o assunto e o link da thread e termine o turno: a resposta
-dele chega sozinha.
-
-No guia salvo, abra a revisão com `gate`: é ele que faz a aprovação sem comentário chegar até você, e o passo 8
-depende dela. No Claude Code, pela ferramenta `mcp__plannotator__plannotator` (`action: review`,
-`options.base: <de>`, `gate: true`); nos outros, `plannotator review --base <de> --gate`.
-
-A tela abre no diff, com o guia a dois cliques. Na linha em que avisa o dono que a revisão abriu (ou no registro
-da tarefa), diga onde o guia está: o botão **Guide**, no topo à esquerda, e depois a linha com o título dele em
-**Previous guides**. A resposta do dono é a saída do comando, ou a mensagem que o plannotator manda à sessão
-quando ele envia.
-
-Feito quando o envio devolveu o id da thread (Inbox), `plannotator guide list` mostra o guia (guia salvo), ou
-o roteiro está na resposta (texto).
+Feito quando o `check` saiu limpo e o comando está rodando (ou está no registro da tarefa).
 
 ## Passo 7 — Aplicar a resposta
 
-A resposta traz as palavras do dono, as respostas às perguntas e as anotações dele nos diffs do guia. Cada
-anotação é um pedido localizado.
+O stdout do comando é o `respostas.json`. Código 130: o dono fechou sem enviar; o que ele respondeu está em
+`<pasta>/respostas.json`, e a página fica fechada até ele pedir.
 
-- Pedido de mudança: faça, prove e commite, um commit por pedido.
-- Pergunta: responda na thread; o código fica como está.
+Cada **pedido aberto** é uma anotação de tipo `comentario`, `pergunta` ou `riscar` cuja última mensagem da
+`conversa` é do dono. O `trecho`, as `linhas` ou a `regiao` dizem onde.
 
-Responda onde o pedido chegou (na thread, com `reply_to`; no guia salvo, no chat) com a lista pedido → commit
-e o comando da rodada seguinte, `plannotator review --base <até anterior>`, que mostra só o que mudou desde a
-leitura dele. No Inbox, enquanto ele não escolher `Aprovar`, feche a sua resposta com a mesma pergunta de
-aprovação.
+| O dono mandou | Você faz | `estado` da réplica |
+|---|---|---|
+| `comentario` | a mudança, a prova e um commit só para ela | `feito`, com `commit` |
+| `riscar` | tira o trecho (do texto ou do código) | `feito`, com `commit` se mexeu no código |
+| `pergunta` | responde; o código fica como está | `respondido` |
+| pedido que você não atende agora | diz por quê | `pendente` |
+| `joinha` | nada: é só um sinal do que está bom | sem réplica |
 
-Feito quando cada anotação está em uma de três listas na sua resposta: feita (commit), respondida, pendente
-(por quê).
+- `decisoes`: registre cada escolha onde o projeto guarda decisões e siga com ela.
+- `comentario_geral`: é pedido para a entrega inteira; a resposta vai na abertura do `review.md`.
+
+Depois, na mesma pasta:
+
+1. Escreva `replicas.json`: `rodada` é o `rodada` do JSON recebido, e cada pedido aberto tem a sua réplica, pelo
+   `id` da anotação.
+2. Reescreva o `review.md` e o patch com o `até` novo. Cada commit novo ganha a sua seção. Seção cujo commit não
+   mudou fica com o texto idêntico: é o que mantém a aprovação dela.
+3. `review check <pasta>` e `review <pasta>` em background de novo. A página que ficou aberta recarrega sozinha.
+
+Repita a cada envio, até o JSON chegar com `veredito: "aprovada"`.
+
+Feito quando cada pedido aberto tem réplica no `replicas.json` e a página reabriu, ou o veredito é `aprovada`.
 
 ## Passo 8 — Registrar
 
-Toda entrega aprovada ganha uma página no ai-memory: é pedido permanente do dono. Quando ele aprovar (`Aprovar`
-na pergunta de aprovação, 👍 Looks good, Approve, ou palavras que aprovam), grave pela skill `ai-memory-durable-pages` em
-`entregas/AAAA-MM-DD-<slug>.md`, com `kind: delivery` e `tier: semantic`. Aprovação duvidosa: pergunte antes
-de gravar.
+Toda entrega aprovada ganha uma página no ai-memory: é pedido permanente do dono. Quando o JSON chegar com
+`veredito: "aprovada"`, grave pela skill `ai-memory-durable-pages` em `entregas/AAAA-MM-DD-<slug>.md`, com
+`kind: delivery` e `tier: semantic`.
 
 ~~~markdown
-# Entrega: <título do guia>
+# Entrega: <título do review.md>
 
-- **Alvo:** <repositório> · <branch> · `<de>..<até>` · N commits
-- **Intenção:** <o `intent` do guia>
+- **Alvo:** <repositório> · <branch> · `<de>..<até>` · N commits · N rodadas
+- **Problema:** <o do Resumo>
 - **O que mudou:** 3 a 5 itens
 - **Decisões e pedidos do dono:** cada um com o commit que o atendeu
 - **Pendências:** o que ficou para depois, ou "nada"
-- **Onde ver:** thread do Inbox <id>, ou guia salvo <id>
 ~~~
 
 Feito quando a escrita devolveu o caminho da página.
 
 ## Roteiro em texto
 
-Só para o caminho sem plannotator. Na resposta, neste formato, com no máximo 25 linhas:
+Só para o caminho sem o `review`. Na resposta, neste formato, com no máximo 25 linhas:
 
 ~~~markdown
 **Veredito:** <pode aprovar | aprovar depois de N conferências | não aprovar: motivo> · N commits, N arquivos, +A −R

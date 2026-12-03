@@ -21,8 +21,8 @@ história vai para memória ([ai-memory](https://github.com/akitaonrails/ai-memo
 | **Referências de UI**: a direção visual e os produtos de referência (Linear, Vercel, Coinbase…) para interface nova, e quando o kit do projeto vence | [docs/referencias-ui.md](docs/referencias-ui.md) |
 | **Segurança**: GitHub pelo `gh`, permissões, credenciais negadas, sandbox do Codex | [docs/seguranca.md](docs/seguranca.md) |
 | **memory-ui**: o que o ai-memory guardou, no navegador, só leitura | [docs/memory-ui.md](docs/memory-ui.md) |
-| **plannotator**: a leitura obrigatória de uma entrega. O `/revisao` vira um guia em capítulos ao lado do diff, com o porquê e os commits; você anota, pergunta sobre um trecho e aprova, e o histórico fica por projeto | [docs/plannotator.md](docs/plannotator.md) |
-| **review** (congelado enquanto o plannotator é pilotado): o que precisa da sua validação depois que um agente trabalhou sozinho — contexto curto, evidências, Aprovar com uma tecla ou "o que quero que mude"; o agente espera e recebe as respostas | [docs/review.md](docs/review.md) |
+| **review**: a leitura obrigatória de uma entrega. O `/revisao` vira uma página em três colunas (sumário, texto, anotações), com o problema, uma seção por commit e as evidências; você comenta no trecho, aprova seção por seção e envia, e o agente responde e reabre | [docs/review.md](docs/review.md) |
+| **plannotator**: a revisão do plano antes da execução, numa tela local | [docs/plannotator.md](docs/plannotator.md) |
 | **ai-usage-monitor** (opcional): uso das assinaturas (Claude, Codex, agy…) em SQLite, com histórico filtrável no navegador | [docs/usage.md](docs/usage.md) |
 
 ## Instalar
@@ -58,7 +58,7 @@ Passo a passo, com o ai-memory e a segunda conta do Claude: [docs/instalacao.md]
 ├── bin/                   orq, memory-ui, review, ai-usage, ai-usage-monitor, roteiro-verifica, handoff-copia, verbosidade
 ├── orq/                   o motor do orq, a interface web (orq/web) e os testes
 ├── memory-ui/             o servidor do memory-ui
-├── review/             a GUI de validação: contrato, servidor, CLI e a tela (review/web)
+├── review/                a página de revisão: leitor do review.md, servidor, CLI e a tela (review/web)
 ├── usage/                 coletores do ai-usage, o ai-usage-monitor e a página dele
 ├── docs/                  um doc por funcionalidade
 ├── tests/                 test_install.sh (install.sh com HOME falso)

@@ -354,3 +354,23 @@ entre versões do texto; colunas redimensionáveis; outros editores além do VS 
 - As telas do plannotator foram lidas no código-fonte da 0.29.17, sem execução.
 - `/review` como nome de skill: livre no Claude Code 2.1.335 pelo que achei; confere-se ao criar a skill.
 - A página reconectar depois que o servidor volta (mesma porta, token novo): desenho, sem prova ainda.
+
+## Desvios na implementação (2026-12-03)
+
+O que saiu diferente do texto acima, e por quê. O formato que vale está em `docs/review.md`.
+
+| Desvio | Motivo |
+|---|---|
+| `GET /api/pulso` recebe `?pasta=`, e só a página da mesma pasta conta como "esperando" | uma aba de outra sessão na mesma porta não impede o navegador de abrir |
+| `respostas.json` ilegível ou de versão antiga vira `respostas.json.descartado` | não perder o que o dono respondeu |
+| Onde a anotação aponta não muda depois de criada; editar troca só o tipo e o texto | o cartão cita o trecho original |
+| "Mudou" e "Nova" comparam com o último envio, aprovada ou não; no selo, a aprovação vence | a seção aprovada de novo deixa de avisar |
+| `Esc` sai do campo antes de fechar a galeria ou o modal | o painel segue editável com o palco aberto |
+| `A`, `J`, `K`, `E` e `R` ficam desligados com a galeria ou o modal abertos | aprovar ou trocar de seção sem ver o texto seria engano |
+| O HTML do markdown perde `style`, `class`, `id`, `name` e controles de formulário | o texto do agente não se passa pela interface |
+| O cabeçalho da seção fica preso no topo, com o selo só para Mudou e Nova | "Espera você" já está no botão de aprovar |
+| O modal do arquivo é um `div role="dialog"`, não um `<dialog>` | precisa conviver com o painel de anotações editável |
+| O botão da seção cria só comentário; pergunta sobre a seção inteira só pelo servidor | um botão a menos no cabeçalho |
+| `J`/`K` rolam sem animação | a seção em leitura não pisca no sumário durante a rolagem |
+| "Enviado" mostra também como a rodada foi | confirma o veredito sem voltar ao terminal |
+| `lib/acoes.ts` saiu; `Documento/Blocos.svelte` e `e2e/ajuda.ts` entraram | o teclado virou função pura; blocos e ajudantes eram repetidos |

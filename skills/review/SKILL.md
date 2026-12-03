@@ -1,89 +1,44 @@
 ---
 name: review
-description: /review [alvo] — sessão de validação na GUI local (review.json + evidências), com itens de validar e decidir e anotação por trecho; aplica as respostas. Só por comando enquanto o plannotator é pilotado (docs/plannotator.md)
-disable-model-invocation: true
+description: Página local de leitura em que o dono anota no trecho, decide e aprova um texto que pede o julgamento dele e não é uma entrega de código — proposta, comparação de opções, desenho, relatório com evidências. Entrega de código (branch, commit, diff) é da skill revisao
 ---
 
-# review — sessão de validação
+# review — uma leitura que pede o julgamento do dono
 
-O `review` é uma GUI local. O dono lê cada item e responde de três formas: aprova com uma tecla, pede mudança
-em texto ou **anota no ponto exato** (trecho do texto, linha do diff, região de imagem, como no plannotator).
-Também decide entre opções e clica em **Enviar**. O comando imprime as respostas e sai. Uso, teclado, códigos de saída e segurança:
-`~/.ai-setup/docs/review.md`. Contrato: `~/.ai-setup/review/schema/sessao.v2.json` e o exemplo
-`~/.ai-setup/review/fixtures/sessao-exemplo/review.json`.
+O `review` abre um `review.md` em três colunas: sumário, texto e anotações. O dono comenta no trecho exato,
+responde às decisões, aprova seção por seção e envia. O comando imprime as respostas e sai. Formato da pasta, do
+`review.md`, dos blocos e das respostas: `~/.ai-setup/docs/review.md`.
 
-## 1. Resolver o alvo
+## 1. Montar a pasta
 
-`$ARGUMENTS` decide o que se valida:
+Fora do controle de versão: o scratchpad da sessão, ou uma pasta que o git do projeto já ignora.
 
-| Argumento | Alvo | Medir com |
-|---|---|---|
-| vazio | o que não foi commitado (modificados + untracked) | `git status --porcelain`, `git diff HEAD`, e cada untracked lido inteiro |
-| um commit (`git cat-file -e <arg>^{commit}` passa) | aquele commit | `git show --stat <arg>`, `git show <arg>` |
-| `a..b`, branch ou `-N` | o intervalo, com a base da skill `revisao` | `git log --oneline`, `git diff --numstat` |
-| qualquer outro texto | o conceito que o dono descreveu | ache as fontes (spec, branch, telas, commits recentes que batem com o texto); sem fonte legível, pergunte uma vez, numa frase |
+- `review.md`: o `# título`, uma abertura de até três linhas e uma seção (`##`) por assunto que o dono julga em
+  separado, a mais importante primeiro. Cada linha precisa ser necessária: é leitura obrigatória.
+- O que só o dono decide vira um `:::decidir`, com a sua recomendada e a consequência de cada opção.
+- O que prova o texto vai em `evidencias/`: print com largura e tema na legenda, `:::antes-depois`, `:::log` curto.
+- Texto que cita código: `repositorio` e `patch` no front matter, e cada citação como link `caminho:linha`.
 
-Chamada sem `$ARGUMENTS` depois de um trabalho seu: o alvo é o que você acabou de fazer.
+Feito quando `review check <pasta>` sai sem erro.
 
-Pronto quando você tem a lista de arquivos e linhas. Alvo vazio ou acima de 60 arquivos: pergunte se o alvo está
-certo e pare.
+## 2. Abrir
 
-## 2. Provar sozinho
+Rode `review <pasta>` **em background**, diga ao dono em uma linha que a página abriu e quantas seções tem, e
+termine o turno. Em fila sem supervisão, escreva o comando no registro da tarefa para ele abrir depois.
 
-Classifique cada arquivo por risco com a tabela da skill `revisao` (`~/.ai-setup/skills/revisao/SKILL.md`, passo 2)
-e leia o diff de todo arquivo **alto** e **médio**. Rode a suíte do projeto quando leva menos de 2 minutos. Tire
-prints com `playwright-cli` pelo shell quando há tela. Isso vale também para links do app no ar, nas larguras que importam.
+## 3. Aplicar
 
-Pronto quando cada arquivo alto e médio tem um veredito seu: provado (como), ou com uma pergunta que só o dono responde.
+O stdout é o `respostas.json`. Código 130: ele fechou sem enviar, e o que respondeu está em
+`<pasta>/respostas.json`.
 
-## 3. Filtrar
+- `decisoes`: registre cada escolha onde o projeto guarda decisões e siga com ela.
+- Pedido aberto (`comentario`, `pergunta` ou `riscar` cuja última mensagem é do dono): atenda no texto ou no
+  trabalho que o texto descreve. `joinha` é só um sinal do que está bom.
+- `comentario_geral`: pedido para o texto inteiro.
 
-Cada item custa a atenção do dono. Entra só o que pede **julgamento**: gosto visual, texto para ler, conferência
-contra um dado que só ele tem, uma regra de negócio que o código pode ter entendido errado, ou uma decisão. O que
-você provou sozinho (teste, texto na tela, contagem, largura sem rolagem) vai em `agente.conferido` do item a que
-pertence.
+Com pedido aberto, escreva `replicas.json` (uma réplica por pedido, `rodada` igual à do JSON recebido), reescreva
+o `review.md` e abra de novo na mesma pasta: a página que ficou aberta recarrega sozinha.
 
-Pronto quando cada item restante tem uma pergunta que só o dono responde.
+Feito quando o JSON chega com `veredito: "aprovada"`, ou cada pedido aberto tem réplica e a página reabriu.
 
-## 4. Montar a pasta
-
-Fora do controle de versão: o scratchpad da sessão, ou uma pasta já ignorada pelo git do projeto.
-
-- `review.json` em `versao: 2`; `grupos` agrupam por entrega (um card, um commit, uma área).
-- Item **validar**: `titulo` é a pergunta em 1 linha; `contexto` (até 600 caracteres, markdown) diz o que mudou e o
-  que olhar, o mais importante primeiro; `arquivos` lista os caminhos tocados; `link` aponta a tela ao vivo;
-  `agente.conferido` e `agente.nao_verificado` honestos (o que ficou sem prova vai no segundo).
-- Item **decidir**: 2 a 9 `opcoes`, a sua `recomendada: true` (no máximo uma), `detalhe` com a consequência de cada.
-- **Evidências reais**: captura da tela que o item pergunta, `antes_depois` quando algo mudou de aparência, `log`
-  curto. Para código, um `diff` unificado **recortado nos hunks que o item pergunta**
-  (`git diff -U3 <base> -- <arquivo>` e corte o resto). O dono comenta linha a linha, então diff enxuto é o que ele lê.
-  Arquivos em `evidencias/`; a `legenda` diz largura e tema (`1440, claro`) ou o arquivo.
-- Pergunta de cor não existe: o dono é daltônico. Pergunte por texto, contagem, claridade, mudou ou não.
-
-Rode `review check <pasta>` até sair sem erro.
-
-## 5. Abrir e esperar
-
-- Com o dono presente: rode `review <pasta>` **em background** e diga a ele, em uma linha, que a sessão abriu e
-  quantos itens tem. Espere o processo terminar, sem consultar.
-- Em fila sem supervisão (orq, cron): deixe a pasta pronta e escreva no registro da tarefa o comando
-  `review <pasta>` para o dono rodar depois.
-
-Saída: código 0 com o JSON de `respostas.json` no stdout; 130 se ele fechou sem enviar (o que respondeu continua
-salvo em `<pasta>/respostas.json`).
-
-## 6. Aplicar
-
-Cada resposta tem `estado`, `texto` e, se o dono anotou, `anotacoes[]`. Cada anotação é um **pedido localizado**:
-`trecho` citado, `linhas` (`arquivo`, `lado`, `de`–`ate`) ou `regiao` (fração da imagem), e `texto`; `riscar` sem
-texto pede para tirar o trecho.
-
-- `aprovado`: marque como validado onde o projeto registra (checklist, roadmap). Anotações num aprovado são
-  observações: faça as pequenas, liste as outras no relatório.
-- `mudanca`: o `texto` e cada anotação são pedidos do dono. Faça, prove e registre cada um, citando `arquivo:linha`.
-- `decidido`: registre a escolha (`opcao` e/ou `texto`) onde o projeto guarda decisões, e siga com ela.
-- `pulado` ou sem resposta: pendente; liste no fim, sem reabrir a sessão por conta própria.
-- `comentario_geral` (topo do JSON): vale para a entrega inteira; trate como pedido.
-
-Pronto quando cada item e cada anotação está em uma de quatro listas (validado, mudança feita, decisão
-registrada, pendente) e o relatório ao dono traz as quatro contagens e o que ficou pendente.
+$ARGUMENTS
