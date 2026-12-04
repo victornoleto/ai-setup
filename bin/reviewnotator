@@ -1,0 +1,6 @@
+#!/bin/sh
+# reviewnotator — review a delivery in the browser and hand the owner's answer back to the agent.
+# Format and contract: /var/www/victor/produtos/reviewnotator/docs/format.md
+export PATH="$HOME/.bun/bin:$PATH"
+export PLANNOTATOR_DATA_DIR="${PLANNOTATOR_DATA_DIR:-$HOME/.local/share/reviewnotator}"
+exec bun /var/www/victor/produtos/reviewnotator/apps/hook/server/cli.ts "$@"
