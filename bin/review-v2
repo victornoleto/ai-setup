@@ -1,0 +1,5 @@
+#!/bin/sh
+# review-v2 — revisão de entrega no fork do plannotator. Formato e contrato: /var/www/victor/produtos/review-v2/docs/formato.md
+export PATH="$HOME/.bun/bin:$PATH"
+export PLANNOTATOR_DATA_DIR="${PLANNOTATOR_DATA_DIR:-$HOME/.local/share/review-v2}"
+exec bun /var/www/victor/produtos/review-v2/apps/hook/server/review-cli.ts "$@"
