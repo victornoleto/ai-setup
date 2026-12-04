@@ -258,13 +258,12 @@ v=$("$SETUP/bin/verbosidade" 2>/dev/null) && note "verbosidade: $v"
 if [ "$(sh "$SETUP/orq/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/orq/web/dist/src.hash" 2>/dev/null)" ]; then ok "orq web: dist/ bate com a fonte"
 else bad "orq web: dist/ mais velho que a fonte — cd orq/web && npm install && npm run build"; fi
 
-# review: Python da stdlib e a tela compilada no repositório (mesma regra do dist/ do orq).
-python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null && ok "review: python3 >= 3.10" \
-	|| bad "review: precisa de python3 >= 3.10"
-[ -f "$SETUP/review/web/dist/index.html" ] && ok "review: web/dist/index.html existe" \
-	|| bad "review: web/dist/index.html não existe — cd review/web && npm install && npm run build"
-if [ "$(sh "$SETUP/review/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/review/web/dist/src.hash" 2>/dev/null)" ]; then ok "review: dist/ bate com a fonte"
-else bad "review: dist/ mais velho que a fonte — cd review/web && npm install && npm run build"; fi
+# reviewnotator (docs/reviewnotator.md): Bun e a página compilada no repositório do fork.
+RN=/var/www/victor/produtos/reviewnotator
+if [ -x "$HOME/.bun/bin/bun" ] || command -v bun >/dev/null 2>&1; then ok "reviewnotator: bun instalado"
+else bad "reviewnotator: bun não instalado — curl -fsSL https://bun.sh/install | bash"; fi
+[ -f "$RN/apps/hook/dist/index.html" ] && ok "reviewnotator: apps/hook/dist/index.html existe" \
+	|| bad "reviewnotator: página não compilada — cd $RN && bun install && bun run build"
 
 # plannotator (docs/plannotator.md): a ferramenta do Inbox fica desligada pelo config.json (conferido acima, na
 # cópia). Se o Inbox for aberto à mão, ele conecta os agentes que acha e escreve uma nota nas instruções de cada

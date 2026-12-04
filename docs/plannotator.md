@@ -5,7 +5,7 @@ que o agente propõe, antes da execução.
 
 A revisão da **entrega** foi pilotada nele em 2026-12-03 e saiu no mesmo dia: o conteúdo do guia funcionou
 (capítulos, o porquê com fonte, Conferir, Provado, Não verificado), a forma não. A entrega passou para o
-[review](review.md), que copiou o layout e as interações daqui. O que o piloto mostrou está em [Piloto](#piloto).
+[reviewnotator](reviewnotator.md), um fork podado daqui (2026-12-04). O que o piloto mostrou está em [Piloto](#piloto).
 
 ## O que usamos
 
@@ -13,7 +13,7 @@ A revisão da **entrega** foi pilotada nele em 2026-12-03 e saiu no mesmo dia: o
 |---|---|
 | Revisar o plano antes de executar | automático: o agente sai do modo de plano e a tela abre |
 
-Ler uma entrega, anotar um diff e pedir ajuste: `/revisao`, no [review](review.md). O **Inbox** está desligado
+Ler uma entrega, anotar um diff e pedir ajuste: `/revisao`, no [reviewnotator](reviewnotator.md). O **Inbox** está desligado
 desde 2026-12-03: decisão que trava o trabalho é perguntada no chat.
 
 ## Instalar
@@ -71,7 +71,7 @@ e atualização).
 ## Piloto
 
 Rodou em 2026-12-03, com 10 PRs de um projeto revisados pelo `/revisao` em Guided Review, e fechou no mesmo dia com a
-decisão do dono: **evoluir o validator, renomeado para [review](review.md), em vez de adotar o plannotator para
+decisão do dono: **evoluir o validator, renomeado para review, em vez de adotar o plannotator para
 a entrega**. O plannotator segue na revisão do plano.
 
 O que pesou:
@@ -85,15 +85,15 @@ O que pesou:
 | Cada arquivo entra em um capítulo só, então "um capítulo por commit" raramente existe | Guided Review |
 
 O que o review levou daqui: as três colunas (sumário, texto, anotações), comentar, riscar e aprovar por seleção,
-os rótulos do capítulo e os valores dos tokens de tema (atribuição em
-[`review/LICENSE.plannotator`](../review/LICENSE.plannotator); nenhum código foi copiado, então não houve fork).
+os rótulos do capítulo e os valores dos tokens de tema. Em 2026-12-04 o review v1 deu lugar ao
+[reviewnotator](reviewnotator.md), um fork podado do plannotator (atribuição no `NOTICE` dele).
 
 Decisões que o piloto deixou:
 
 | Decisão | Situação |
 |---|---|
 | Aposentar o validator | não: virou o `review` |
-| Abrir um fork | não: o review copia layout e interação, sem o código |
+| Abrir um fork | sim, em 2026-12-04: o [reviewnotator](reviewnotator.md) |
 | Ligar os outros harnesses ao Inbox | sem efeito: o `review` é um comando, e qualquer harness o roda |
 | Desligar o Inbox ou mantê-lo só para decisões | desligado em 2026-12-03: resposta do dono na revisão da entrega do `review` |
 | Gerar a revisão sozinha ao fim de todo trabalho | aberta |

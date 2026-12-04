@@ -1,13 +1,13 @@
 ---
 name: revisao
-description: Leitura obrigatória de uma entrega (branch, commit, intervalo ou o que não foi commitado) — página no review-v2 com o problema, como foi resolvido, os commits agrupados por contexto e o que conferir; aplica a resposta do dono rodada a rodada. Use quando pedirem para revisar, validar ou conferir o que a IA escreveu
+description: Leitura obrigatória de uma entrega (branch, commit, intervalo ou o que não foi commitado) — página no reviewnotator com o problema, como foi resolvido, os commits agrupados por contexto e o que conferir; aplica a resposta do dono rodada a rodada. Use quando pedirem para revisar, validar ou conferir o que a IA escreveu
 ---
 
 ## Revisão
 
 O dono não escreveu o código: ele valida. A saída é a **leitura obrigatória** da entrega: uma página do
-`review-v2` que ele lê inteira, anota no trecho exato, marca cada commit como lido e decide uma vez pela entrega
-inteira. Formato da pasta, do `review.md` e do `respostas.json`: `/var/www/victor/produtos/review-v2/docs/formato.md`.
+`reviewnotator` que ele lê inteira, anota no trecho exato, marca cada commit como lido e decide uma vez pela entrega
+inteira. Formato da pasta, do `review.md` e do `responses.json` (contrato em inglês): `/var/www/victor/produtos/reviewnotator/docs/format.md`.
 
 ### Entrada
 
@@ -75,22 +75,22 @@ Feito quando cada arquivo alto e médio tem um veredito: provado (como) ou não 
 
 ## Passo 6 — Escrever o `review.md` e abrir a página
 
-Sem o comando `review-v2` (`command -v review-v2` falha): entregue o roteiro em texto do fim desta skill e pare aqui.
+Sem o comando `reviewnotator` (`command -v reviewnotator` falha): entregue o roteiro em texto do fim desta skill e pare aqui.
 
 Monte a pasta de sessão fora do controle de versão (o scratchpad da sessão, ou uma pasta que o git do projeto já
-ignora), com `evidencias/` dentro:
+ignora), com `evidence/` dentro:
 
 ```bash
-git -c core.quotepath=false diff <de> <até> > <pasta>/evidencias/alvo.diff
+git -c core.quotepath=false diff <de> <até> > <pasta>/evidence/target.diff
 ```
 
 Para o que não foi commitado: `git diff HEAD` e, somado ao mesmo arquivo, `git diff --no-index /dev/null <arquivo>`
-de cada arquivo novo. Os prints do passo 5 vão para `evidencias/`.
+de cada arquivo novo. Os prints do passo 5 vão para `evidence/`.
 
 O `review.md` é leitura obrigatória: cada linha precisa ser necessária.
 
-- **Front matter:** `repositorio` (caminho absoluto), `alvo` (`<de>..<até>` em nomes legíveis), `patch:
-  evidencias/alvo.diff` e `veredito`: `pode aprovar`, `aprovar depois de N conferências` ou `não aprovar: motivo`.
+- **Front matter:** `repository` (caminho absoluto), `target` (`<de>..<até>` em nomes legíveis), `patch:
+  evidence/target.diff` e `verdict`: `pode aprovar`, `aprovar depois de N conferências` ou `não aprovar: motivo`.
 - **`# Título`:** a entrega em uma linha. Logo abaixo, uma linha com N commits, N arquivos, +A −R.
 - **Abertura**, logo depois do título e antes do primeiro `##`: **Problema**, **Como foi resolvido**, **O que
   conferir**.
@@ -102,56 +102,56 @@ O `review.md` é leitura obrigatória: cada linha precisa ser necessária.
   Os achados do passo 3 entram na seção do commit que os trouxe.
 - **Só as principais alterações**, cada uma como link de código: `[login.py:42](auth/login.py:42)`. O dono abre
   o diff pelo link; um bloco ` ```diff ` entra só quando o trecho explica o que o texto não explica.
-- **Evidência:** cada print como imagem `![Login, 1440, claro](evidencias/login.png)`, com largura e tema na
+- **Evidência:** cada print como imagem `![Login, 1440, claro](evidence/login.png)`, com largura e tema na
   legenda; o antes e o depois lado a lado, na mesma linha.
-- **`## Decisões`**, a última seção, só se houver: um `###` por decisão que só o dono toma, com as opções, a
-  consequência de cada uma e a sua recomendada. Ele responde com um comentário no trecho.
+- **`## Decisões`**, a última seção, só se houver: um bloco `:::question` por decisão que só o dono toma (`id:`,
+  a pergunta, uma opção `- [ ]` por escolha com a consequência, e `Recommended:` com a sua). Ele responde na página.
 
-Rode `review-v2 check <pasta>` até sair sem erro. Depois:
+Rode `reviewnotator check <pasta>` até sair sem erro. Depois:
 
-- Com o dono presente: rode `review-v2 <pasta>` **em background**, diga a ele em uma linha que a página abriu e
+- Com o dono presente: rode `reviewnotator <pasta>` **em background**, diga a ele em uma linha que a página abriu e
   quantos commits tem, e termine o turno. O processo sai quando ele envia, e a notificação traz o JSON.
-- Em fila sem supervisão (orq, cron): deixe a pasta pronta e escreva o comando `review-v2 <pasta>` no registro da
+- Em fila sem supervisão (orq, cron): deixe a pasta pronta e escreva o comando `reviewnotator <pasta>` no registro da
   tarefa, para ele abrir depois.
 
 Feito quando o `check` saiu limpo e o comando está rodando (ou está no registro da tarefa).
 
 ## Passo 7 — Aplicar a resposta
 
-O stdout do comando é o `respostas.json`. Código 130: o dono fechou sem enviar; o que ele respondeu está em
-`<pasta>/respostas.json`, e a página fica fechada até ele pedir.
+O stdout do comando é o `responses.json`. Código 130: o dono fechou sem enviar; nada foi gravado, e a página fica
+fechada até ele pedir.
 
-Cada item de `anotacoes` é um **pedido aberto**. O `trecho`, a `secao`, o `commit` e a `regiao` (numa imagem)
-dizem onde; `feedback` traz o mesmo pedido em texto, agrupado por commit. `commits_lidos` só registra a leitura:
-não aprova nem pede nada.
+Cada item de `annotations` é um **pedido aberto**, salvo `answer` e o 👍. O `excerpt`, a `section`, o `commit` e a
+`region` (numa imagem) dizem onde; `feedback` traz o mesmo pedido em texto, agrupado por commit. `read_commits` só
+registra a leitura: não aprova nem pede nada.
 
-| O dono mandou | Você faz | `estado` da réplica |
+| O dono mandou | Você faz | `status` da réplica |
 |---|---|---|
-| `comentario`, ou `rotulo` que pede algo (🧪 Faltam testes, 🔍 Confira isto…) | a mudança, a prova e um commit só para ela | `feito`, com `commit` |
-| `riscar` | tira o trecho (do texto ou do código) | `feito`, com `commit` se mexeu no código |
-| pergunta, ou resposta numa thread (`em_resposta_a`) | responde; o código fica como está | `respondido` |
-| pedido que você não atende | diz por quê | `recusado` |
-| `rotulo` 👍 Está bom | nada: é só um sinal do que está bom | sem réplica |
+| `comment`, ou `label` que pede algo (🧪 Faltam testes, 🔍 Confira isto…) | a mudança, a prova e um commit só para ela | `done`, com `commit` |
+| `delete` | tira o trecho (do texto ou do código) | `done`, com `commit` se mexeu no código |
+| pergunta, ou `reply` numa thread (`in_reply_to`) | responde; o código fica como está | `answered` |
+| pedido que você não atende | diz por quê | `declined` |
+| `label` 👍 | nada: é só um sinal do que está bom | sem réplica |
+| `answer` (uma decisão) | registra onde o projeto guarda decisões e segue com ela | sem réplica |
 
-- Escolha numa seção de `## Decisões`: registre onde o projeto guarda decisões e siga com ela.
-- `comentario_geral`: é pedido para a entrega inteira; a resposta vai na abertura do `review.md`.
+- `general_comment`: é pedido para a entrega inteira; a resposta vai na abertura do `review.md`.
 
 Depois, na mesma pasta:
 
-1. Escreva `replicas.json`: uma lista com uma réplica por pedido aberto, pelo `id` da anotação.
+1. Escreva `replies.json`: uma lista `{annotation, status, text, commit?}`, uma por pedido aberto, pelo `id`.
 2. Reescreva o `review.md` e o patch com o `até` novo. Cada commit novo ganha o seu `###` no grupo certo; o hash
    no título mantém o "lido" dos commits que ficaram.
-3. `review-v2 check <pasta>` e `review-v2 <pasta>` em background de novo. As anotações da rodada anterior voltam
+3. `reviewnotator check <pasta>` e `reviewnotator <pasta>` em background de novo. As anotações da rodada anterior voltam
    com a sua réplica na thread.
 
-Repita a cada envio, até o JSON chegar com `veredito: "aprovada"`.
+Repita a cada envio, até o JSON chegar com `verdict: "approved"`.
 
-Feito quando cada pedido aberto tem réplica no `replicas.json` e a página reabriu, ou o veredito é `aprovada`.
+Feito quando cada pedido aberto tem réplica no `replies.json` e a página reabriu, ou o veredito é `approved`.
 
 ## Passo 8 — Registrar
 
 Toda entrega aprovada ganha uma página no ai-memory: é pedido permanente do dono. Quando o JSON chegar com
-`veredito: "aprovada"`, grave pela skill `ai-memory-durable-pages` em `entregas/AAAA-MM-DD-<slug>.md`, com
+`verdict: "approved"`, grave pela skill `ai-memory-durable-pages` em `entregas/AAAA-MM-DD-<slug>.md`, com
 `kind: delivery` e `tier: semantic`.
 
 ~~~markdown
@@ -168,7 +168,7 @@ Feito quando a escrita devolveu o caminho da página.
 
 ## Roteiro em texto
 
-Só para o caminho sem o `review-v2`. Na resposta, neste formato, com no máximo 25 linhas:
+Só para o caminho sem o `reviewnotator`. Na resposta, neste formato, com no máximo 25 linhas:
 
 ~~~markdown
 **Veredito:** <pode aprovar | aprovar depois de N conferências | não aprovar: motivo> · N commits, N arquivos, +A −R
