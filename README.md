@@ -20,6 +20,7 @@ história vai para memória ([ai-memory](https://github.com/akitaonrails/ai-memo
 | **Catálogo**: o que o ai-setup tem e o que não tem (skills, regras absorvidas, plugins que saíram e skills que ficaram no pacote de origem) | [docs/catalogo.md](docs/catalogo.md) |
 | **Referências de UI**: a direção visual e os produtos de referência (Linear, Vercel, Coinbase…) para interface nova, e quando o kit do projeto vence | [docs/referencias-ui.md](docs/referencias-ui.md) |
 | **Segurança**: GitHub pelo `gh`, permissões, credenciais negadas, sandbox do Codex | [docs/seguranca.md](docs/seguranca.md) |
+| **claude-bridge**: o LLM do ai-memory pela assinatura do Claude Code (`claude -p`), no lugar de uma chave paga | [docs/claude-bridge.md](docs/claude-bridge.md) |
 | **memory-ui**: o que o ai-memory guardou, no navegador, só leitura | [docs/memory-ui.md](docs/memory-ui.md) |
 | **reviewnotator**: a leitura obrigatória de uma entrega. O `/revisao` vira uma página em três colunas (sumário, texto, anotações), com o problema, os commits agrupados e as evidências; você comenta no trecho, marca cada commit como lido e decide uma vez, e o agente responde e reabre | [docs/reviewnotator.md](docs/reviewnotator.md) |
 | **plannotator**: a revisão do plano antes da execução, numa tela local | [docs/plannotator.md](docs/plannotator.md) |
@@ -55,8 +56,9 @@ Passo a passo, com o ai-memory e a segunda conta do Claude: [docs/instalacao.md]
 │   ├── git/ignore         gitignore global
 │   └── shell/aliases.sh   claude2, xclaude, xclaude2, xcodex, xagy, xkiro
 ├── skills/                skills nossas e copiadas (UPSTREAM.md: origem e versão)
-├── bin/                   orq, memory-ui, reviewnotator, ai-usage, ai-usage-monitor, roteiro-verifica, handoff-copia, verbosidade
+├── bin/                   orq, claude-bridge, memory-ui, reviewnotator, ai-usage, ai-usage-monitor, roteiro-verifica, handoff-copia, verbosidade
 ├── orq/                   o motor do orq, a interface web (orq/web) e os testes
+├── claude-bridge/         API estilo OpenAI sobre o claude -p, para o ai-memory
 ├── memory-ui/             o servidor do memory-ui
 ├── usage/                 coletores do ai-usage, o ai-usage-monitor e a página dele
 ├── docs/                  um doc por funcionalidade

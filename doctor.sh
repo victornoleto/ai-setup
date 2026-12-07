@@ -177,6 +177,12 @@ if [ -f "$HOME/.config/systemd/user/ai-usage-monitor.service" ]; then
 		|| bad "ai-usage-monitor parado: journalctl --user -u ai-usage-monitor -n 20"
 fi
 
+# --- claude-bridge (opcional: só se o serviço foi instalado) ---
+if [ -f "$HOME/.config/systemd/user/claude-bridge.service" ]; then
+	systemctl --user is-active --quiet claude-bridge && ok "claude-bridge ativo" \
+		|| bad "claude-bridge parado (o ai-memory fica sem LLM): journalctl --user -u claude-bridge -n 20"
+fi
+
 # --- pendências que só o usuário resolve ---
 # Token em texto puro em config de harness vaza para todo backup que um instalador grava ao
 # lado. GitHub vai pelo `gh` (token no keyring), não por MCP com header.

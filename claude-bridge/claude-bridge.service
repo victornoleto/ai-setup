@@ -1,0 +1,14 @@
+# Instalado por `claude-bridge install` em ~/.config/systemd/user/.
+[Unit]
+Description=claude-bridge: API estilo OpenAI sobre o claude -p (LLM do ai-memory)
+After=docker.service
+
+[Service]
+# O claude vem do PATH do usuário (~/.local/bin), que o systemd --user não herda.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.ai-setup/bin/claude-bridge
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

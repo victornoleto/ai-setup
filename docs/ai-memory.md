@@ -18,8 +18,9 @@ Versão em uso: **3.6.3** (servidor e cliente).
 
 - Docker, `jq` e `git`.
 - Pelo menos um harness instalado (Claude Code, Codex, OpenCode, `agy` ou Kiro CLI).
-- Uma chave de LLM. Aqui é OpenRouter com `anthropic/claude-haiku-5.5`: o servidor usa o LLM para consolidar
-  sessões e para reordenar resultados de busca. Sem chave, a busca por texto continua funcionando.
+- Um LLM. Aqui é o Haiku pela assinatura do Claude Code, via [claude-bridge](claude-bridge.md): o servidor usa
+  o LLM para consolidar sessões e para reordenar resultados de busca. Sem LLM, a busca por texto continua
+  funcionando.
 
 ## 2. O CLI
 
@@ -36,12 +37,12 @@ As chaves ficam fora de qualquer repositório, em `~/.config/ai-memory/server.en
 
 ```sh
 AI_MEMORY_LLM_PROVIDER=openai-compat
-AI_MEMORY_LLM_BASE_URL=https://openrouter.ai/api/v1
+AI_MEMORY_LLM_BASE_URL=http://172.17.0.1:49375/v1      # claude-bridge; OpenRouter: https://openrouter.ai/api/v1
 AI_MEMORY_LLM_MODEL=anthropic/claude-haiku-5.5
 AI_MEMORY_LLM_REASONING_EFFORT=low
 AI_MEMORY_EMBEDDING_PROVIDER=local
 AI_MEMORY_RERANKER=llm
-LLM_API_KEY=<sua chave>
+LLM_API_KEY=<conteúdo de ~/.config/claude-bridge/token>
 ```
 
 ```sh

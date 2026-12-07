@@ -1,0 +1,19 @@
+#!/bin/sh
+# claude-bridge — API estilo OpenAI sobre o `claude -p`, para o ai-memory. Doc: docs/claude-bridge.md
+#   claude-bridge            sobe o servidor (é o que o serviço systemd roda)
+#   claude-bridge install    gera o token (se faltar) e liga o serviço systemd --user
+set -eu
+dir=$(dirname "$(readlink -f "$0")")
+tok="$HOME/.config/claude-bridge/token"
+case "${1:-}" in
+install)
+	mkdir -p "$(dirname "$tok")" "$HOME/.config/systemd/user"
+	[ -s "$tok" ] || (umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' >"$tok")
+	cp "$dir/../claude-bridge/claude-bridge.service" "$HOME/.config/systemd/user/"
+	systemctl --user daemon-reload
+	systemctl --user enable --now claude-bridge
+	systemctl --user restart claude-bridge
+	;;
+"") exec python3 "$dir/../claude-bridge/server.py" ;;
+*) echo "uso: claude-bridge [install]" >&2; exit 2 ;;
+esac
