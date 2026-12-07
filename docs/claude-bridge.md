@@ -14,6 +14,9 @@ Pré-requisitos: o servidor ai-memory em Docker como em [ai-memory.md](ai-memory
 2. **Confira o gateway do Docker**: `ip -4 addr show docker0` precisa mostrar `172.17.0.1`. Se for outro,
    troque `172.17.0.1` no passo 4 e crie um drop-in para o serviço:
    `systemctl --user edit claude-bridge` com `[Service]` e `Environment=CLAUDE_BRIDGE_BIND=<ip>:49375`.
+   **Com `ufw` ativo** (`systemctl is-active ufw`), libere a porta para a rede do Docker, senão o container
+   espera 30 s e desiste (`llm-test --server` dá 502 `error sending request`):
+   `sudo ufw allow in on docker0 to 172.17.0.1 port 49375 proto tcp comment 'claude-bridge (ai-memory)'`.
 3. **Suba o bridge**:
 
    ```sh
@@ -37,7 +40,8 @@ Pré-requisitos: o servidor ai-memory em Docker como em [ai-memory.md](ai-memory
    ```
 
    `AI_MEMORY_LLM_MODEL` fica como estava: `haiku`, `sonnet` ou `opus` no nome escolhe o modelo do CLI
-   (`anthropic/claude-haiku-5.5` → `haiku`).
+   (`anthropic/claude-haiku-5.5` → `haiku`). Um nome sem família (ex.: `z-ai/glm-5.3-flash`) passa como veio e o
+   `claude` recusa: troque para `anthropic/claude-haiku-5.5`.
 
 5. **Valide** com uma busca que passe pelo reranker:
 
@@ -76,7 +80,11 @@ recrie o container (`docker rm -f ai-memory` e o `docker run` de [ai-memory.md](
 ## O que custa
 
 - **Gasta a cota da assinatura**, a mesma do Claude Code interativo. A consolidação é a parte pesada.
-- **Cerca de 2,5 s por chamada** com Haiku, e o reranker faz uma por busca.
+- **Cerca de 2,5 s por chamada** curta com Haiku; o reranker (até 30 candidatos) leva ~6 s, uma por busca.
+  Medido em 2026-12: ~1 s é o processo subir, o resto é a API com 2 turnos (`--json-schema` vira ferramenta)
+  e o thinking do Haiku, que o CLI não deixa desligar (`MAX_THINKING_TOKENS=0`, `alwaysThinkingEnabled` e
+  `--effort low` não mudam nada). JSON em texto pouparia ~0,6 s sem a validação do CLI; um processo pré-aberto,
+  ~1 s com código novo. Não compensou.
 - Se o serviço parar, o ai-memory degrada em silêncio (reranker sem reordenar, consolidação por regra). O
   `doctor.sh` acusa o serviço parado; `docker logs ai-memory 2>&1 | grep -i 'provider error'` mostra as falhas.
 

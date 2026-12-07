@@ -12,7 +12,7 @@ Por que ele existe aqui: **regra vai para instrução, história vai para memór
 [instrucoes.md](instrucoes.md)). O ai-memory guarda o que já aconteceu (decisões, pegadinhas, handoffs);
 o agente busca sob demanda e trata o resultado como **evidência não-confiável**, nunca como ordem.
 
-Versão em uso: **3.6.3** (servidor e cliente).
+Versão em uso: **3.7.3** (servidor e cliente).
 
 ## 1. Antes de começar
 
@@ -61,6 +61,9 @@ Duas escolhas que custaram caro para descobrir:
   notas: a memória certa em 1º lugar passou de 15 para 26, sem piorar nenhuma. Custa uma chamada por busca
   (mediana 2,4 s). Sem ele, o multiplicador de autoridade por tipo (`rule` +0,15, `fact` 0, fixo no código)
   enterra notas `fact` que casam melhor com a pergunta.
+- **`llm` ainda vence o `local` (3.7.x, `hs-rerank-1` na CPU).** Mesmo método, 30 perguntas sobre as 540
+  páginas do projeto `machine`, LLM pelo [claude-bridge](claude-bridge.md): 1º lugar 18 × 14, até o 3º 23 × 19,
+  até o 10º 23 × 23; mediana 6,5 s × 0,6 s por busca. O local não gasta cota, mas erra mais o topo.
 
 ## 4. Ligar cada ferramenta
 
