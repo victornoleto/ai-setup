@@ -300,4 +300,15 @@ idade=$(( ( $(date +%s) - $(date -d "$copiado" +%s) ) / 86400 ))
 [ "$idade" -le 90 ] && ok "skills copiadas revisadas há $idade dias" \
 	|| note "AVISO skills copiadas do superpowers sem revisão há $idade dias — veja skills/UPSTREAM.md"
 
+# --- backup ---
+# Só para quem tem o backup-restic no PATH (vem do sync/). Backup quebrado passa meses calado sem esta linha.
+if command -v backup-restic >/dev/null 2>&1; then
+	for linha in $(backup-restic idade 2>/dev/null | tr ' ' ':'); do
+		horas=${linha##*:}; horas=${horas%h}
+		[ "$horas" -le 36 ] 2>/dev/null && ok "backup ${linha%%:*}: último snapshot há ${horas}h" \
+			|| bad "backup ${linha%%:*}: último snapshot há ${horas}h — rode: backup-restic backup"
+	done
+	[ -n "${linha:-}" ] || bad "backup-restic não respondeu — rode: backup-restic snapshots"
+fi
+
 exit $rc
