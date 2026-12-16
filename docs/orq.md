@@ -71,7 +71,7 @@ pronta, quando a branch das regras não é a atual do repositório e quando não
 ```sh
 orq new <pasta> [--repo DIR]
 orq check <pasta>
-orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--headless] [--gui]
+orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--new] [--headless] [--gui]
 orq web [--port N] [--no-open]  # a interface web, uma para todas as execuções, só em 127.0.0.1
 orq runs [-n 10]
 orq attach [run-dir]
@@ -91,6 +91,11 @@ Toda execução entra num registro fora do repositório (`~/.local/state/orq/run
 `orq run` aceita a pasta da atividade (com `orq/` dentro) ou a própria fila. A árvore precisa estar limpa no
 começo de cada tarefa; se não estiver, a tarefa fica **bloqueada**. Com `on_fail = "stop"` (padrão), a fila para
 na primeira tarefa que falha.
+
+`orq run` de uma fila cuja execução mais recente não terminou (parada, interrompida ou com `--next`) **continua
+essa execução**, como o `orq resume`, e avisa qual é; se ela ainda está rodando, recusa e indica o `orq attach`.
+Começa do zero só quando a última terminou, com `--new` ou com `--run-dir`. Ao continuar, vale a configuração salva
+da execução (o `--repo` é ignorado; `--account` e `--next` valem).
 
 `--next N` (em `run` e `resume`) executa só as próximas N tarefas pendentes e para como o `/stop`: a execução fica
 **parada**, sem resumo final, e `orq resume` continua da seguinte, com ou sem `--next`. Conta toda tarefa que o motor

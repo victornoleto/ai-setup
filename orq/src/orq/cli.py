@@ -22,7 +22,7 @@ USAGE = """\
 Uso:
   orq new <pasta> [--repo DIR]   cria <pasta>/orq/ e abre o wizard (sessão interativa com a skill orq-setup)
   orq check <pasta>              confere a fila antes de rodar
-  orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--headless] [--gui]
+  orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--new] [--headless] [--gui]
   orq runs [-n 10]               as últimas execuções: estado, tarefas feitas/total, fila e run dir
   orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--next N] [--headless] [--gui]
   orq web [--port N] [--no-open] a interface web (todas as execuções), só em 127.0.0.1
@@ -36,6 +36,7 @@ Uso:
 
 Sem --headless (e num terminal), o motor roda em segundo plano e o painel abre no terminal; --gui abre a interface
 web no navegador. --next N executa só as próximas N tarefas e para; orq resume continua (com ou sem --next).
+orq run de uma fila cuja última execução não terminou continua essa execução; --new (ou --run-dir) começa do zero.
 Sem run dir, attach/status/send usam a execução mais recente que está rodando (ou a última); resume e review, a última.
 <pasta>: a pasta da atividade (com orq/ dentro) ou a própria fila (NN-nome.md + orq.toml ou queue.conf).
 """
@@ -302,6 +303,15 @@ def cmd_run(args) -> int:
             cfg.task_config(task).rules_text()
     except config.ConfigError as e:
         die(str(e))
+    if not args.new and not args.run_dir:
+        prev = last_run_of(queue_dir)
+        if prev and run_state(prev) != "terminou":
+            if prev.engine_alive():
+                die(f"esta fila já está rodando; use orq attach {prev.dir}")
+            done = sum(1 for t in prev.state()["tasks"].values() if t.get("result"))
+            print(f"orq: continuando {prev.dir} ({done} tarefa(s) feita(s)); --new começa do zero", file=sys.stderr)
+            args.cmd = "resume"
+            return start(prev, load_run_cfg(prev, args), args)
     run_dir = Path(args.run_dir) if args.run_dir else queue_dir / "runs" / datetime.now().strftime("%Y-%m-%d-%H%M")
     store = RunStore(run_dir)
     try:
@@ -311,6 +321,16 @@ def cmd_run(args) -> int:
     Engine(cfg, store).start_event()
     store.log(f"run dir: {store.dir}")
     return start(store, cfg, args)
+
+
+def last_run_of(queue_dir: Path) -> RunStore | None:
+    """A execução mais recente (criada ou retomada) desta fila, pelo registro."""
+    q = queue_dir.resolve()
+    for r in registered_runs(500):
+        store = RunStore(Path(r["run"]))
+        if Path(store.top("queue") or r["queue"]).resolve() == q:
+            return store
+    return None
 
 
 def cmd_resume(args) -> int:
@@ -454,6 +474,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--headless", action="store_true")
     r.add_argument("--gui", action="store_true")
     r.add_argument("--next", type=int)
+    r.add_argument("--new", action="store_true")
     rn = sub.add_parser("runs")
     rn.add_argument("-n", "--limit", type=int, default=10)
     rs = sub.add_parser("resume")

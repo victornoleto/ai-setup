@@ -481,3 +481,42 @@ def test_next_zero_e_recusado(tmp_path):
     from orq import cli
     with pytest.raises(SystemExit):
         cli.main(["run", str(tmp_path), "--next", "0"])
+
+
+def test_run_de_novo_continua_a_execucao_parada_da_fila(tmp_path, capsys):
+    from orq import cli
+    cfg = make_queue(tmp_path, {"plan": [PLAN], "execute": [EXEC_OK], "review": [APPROVED]}, tasks=("01-a", "02-b"))
+    q = str(cfg.queue_dir)
+    cli.main(["run", q, "--next", "1", "--headless"])
+    cli.main(["run", q, "--headless"])
+    runs = list((cfg.queue_dir / "runs").iterdir())
+    assert len(runs) == 1
+    s = RunStore(runs[0])
+    assert s.get("01-a", "result") == "ok" and s.get("02-b", "result") == "ok"
+    assert [e["type"] for e in s.events()].count("task_end") == 2
+    assert "continuando" in capsys.readouterr().err
+
+
+def test_run_com_new_comeca_do_zero(tmp_path):
+    from orq import cli
+    cfg = make_queue(tmp_path, {"plan": [PLAN], "execute": [EXEC_OK], "review": [APPROVED]}, tasks=("01-a", "02-b"))
+    q = str(cfg.queue_dir)
+    cli.main(["run", q, "--next", "1", "--headless"])
+    cli.main(["run", q, "--new", "--next", "1", "--headless", "--run-dir", str(tmp_path / "nova")])
+    s = RunStore(tmp_path / "nova")
+    assert s.get("01-a", "result") == "ok" and s.get("02-b", "result") is None
+
+
+def test_run_depois_de_terminar_cria_execucao_nova(tmp_path, monkeypatch):
+    from orq import cli
+    cfg = make_queue(tmp_path, {"plan": [PLAN], "execute": [EXEC_OK], "review": [APPROVED]}, tasks=("01-a",))
+    q = str(cfg.queue_dir)
+    cli.main(["run", q, "--headless"])
+
+    class Depois(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2099, 1, 1)
+    monkeypatch.setattr(cli, "datetime", Depois)
+    cli.main(["run", q, "--headless"])
+    assert len(list((cfg.queue_dir / "runs").iterdir())) == 2
