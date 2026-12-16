@@ -22,9 +22,9 @@ USAGE = """\
 Uso:
   orq new <pasta> [--repo DIR]   cria <pasta>/orq/ e abre o wizard (sessão interativa com a skill orq-setup)
   orq check <pasta>              confere a fila antes de rodar
-  orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--headless] [--tui]
+  orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--headless] [--tui]
   orq runs [-n 10]               as últimas execuções: estado, tarefas feitas/total, fila e run dir
-  orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--headless] [--tui]
+  orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--next N] [--headless] [--tui]
   orq web [--port N] [--no-open] a interface web (todas as execuções), só em 127.0.0.1
   orq attach [run-dir]           reabre o painel (q desanexa; a execução continua)
   orq status [run-dir]           tarefas, custo e a pergunta aberta, com o comando que a responde
@@ -35,7 +35,7 @@ Uso:
   orq selftest
 
 Sem --headless (e num terminal), o motor roda em segundo plano e a interface web abre no navegador; --tui abre o
-painel no terminal.
+painel no terminal. --next N executa só as próximas N tarefas e para; orq resume continua (com ou sem --next).
 Sem run dir, attach/status/send usam a execução mais recente que está rodando (ou a última); resume e review, a última.
 <pasta>: a pasta da atividade (com orq/ dentro) ou a própria fila (NN-nome.md + orq.toml ou queue.conf).
 """
@@ -66,10 +66,11 @@ def load_run_cfg(store: RunStore, args) -> config.Config:
                                  "account": getattr(args, "account", None) or store.top("account")})
 
 
-def run_engine(cfg: config.Config, store: RunStore, retries=(), resumed=False) -> int:
+def run_engine(cfg: config.Config, store: RunStore, retries=(), resumed=False, next_n: int | None = None) -> int:
     """O motor em primeiro plano: roda a fila até o fim ou até um sinal."""
     async def main() -> int:
         eng = Engine(cfg, store)
+        eng.budget = next_n
         task = asyncio.current_task()
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):  # SIGHUP: terminal fechado com o motor em primeiro plano
@@ -120,7 +121,7 @@ def run_engine(cfg: config.Config, store: RunStore, retries=(), resumed=False) -
 
 def engine_flags(args) -> list[str]:
     out = []
-    for k in ("account", "repo"):
+    for k in ("account", "repo", "next"):
         if getattr(args, k, None):
             out += [f"--{k}", str(getattr(args, k))]
     for tid in getattr(args, "retry", None) or []:
@@ -134,7 +135,8 @@ def start(store: RunStore, cfg: config.Config, args) -> int:
     """Headless: o motor em primeiro plano. Senão: motor desanexado + painel."""
     if args.headless or not sys.stdout.isatty():
         store.echo = True
-        return run_engine(cfg, store, getattr(args, "retry", None) or [], getattr(args, "cmd", None) == "resume")
+        return run_engine(cfg, store, getattr(args, "retry", None) or [], getattr(args, "cmd", None) == "resume",
+                          getattr(args, "next", None))
     import time
     with open(store.dir / "engine.out", "a") as out:
         subprocess.Popen([sys.executable, "-m", "orq.cli", "_engine", str(store.dir), *engine_flags(args)],
@@ -280,10 +282,16 @@ def cmd_attach(args) -> int:
 def cmd_engine(args) -> int:
     """Interno: o motor desanexado que o `orq run` sobe."""
     store = RunStore(Path(args.run_dir))
-    return run_engine(load_run_cfg(store, args), store, args.retry or [], args.resumed)
+    return run_engine(load_run_cfg(store, args), store, args.retry or [], args.resumed, getattr(args, "next", None))
+
+
+def check_next(args) -> None:
+    if getattr(args, "next", None) is not None and args.next < 1:
+        die("--next exige um número a partir de 1")
 
 
 def cmd_run(args) -> int:
+    check_next(args)
     if not Path(args.queue).is_dir():
         die("informe a pasta da fila")
     queue_dir = config.resolve_queue_dir(args.queue)
@@ -306,6 +314,7 @@ def cmd_run(args) -> int:
 
 
 def cmd_resume(args) -> int:
+    check_next(args)
     store = pick_run(args.run_dir, prefer_alive=False)
     if store.engine_alive():
         die(f"o motor desta execução ainda está rodando; use orq attach {store.dir}")
@@ -444,6 +453,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--run-dir")
     r.add_argument("--headless", action="store_true")
     r.add_argument("--tui", action="store_true")
+    r.add_argument("--next", type=int)
     rn = sub.add_parser("runs")
     rn.add_argument("-n", "--limit", type=int, default=10)
     rs = sub.add_parser("resume")
@@ -452,6 +462,7 @@ def main(argv: list[str] | None = None) -> int:
     rs.add_argument("--retry", action="append")
     rs.add_argument("--headless", action="store_true")
     rs.add_argument("--tui", action="store_true")
+    rs.add_argument("--next", type=int)
     wb = sub.add_parser("web")
     wb.add_argument("--port", type=int, default=49390)
     wb.add_argument("--no-open", action="store_true")
@@ -463,6 +474,7 @@ def main(argv: list[str] | None = None) -> int:
     en.add_argument("--repo")
     en.add_argument("--retry", action="append")
     en.add_argument("--resumed", action="store_true")
+    en.add_argument("--next", type=int)
     st = sub.add_parser("status")
     st.add_argument("run_dir", nargs="?")
     rv = sub.add_parser("review")

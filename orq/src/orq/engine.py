@@ -130,6 +130,8 @@ class Engine:
         self.redrafts: dict[str, asyncio.Task] = {}  # /plan em curso, por tarefa: a revalidação espera
         self.control = Control(self)
         self.notifier = notify.load()  # None: sem ~/.config/orq/notify.toml, só o notify-send
+        self.budget: int | None = None  # --next N: tarefas que esta subida do motor ainda executa; None = todas
+        self.ran = 0  # tarefas executadas nesta subida
 
     # --- infraestrutura -----------------------------------------------------------------------------
     def harness(self, name: str) -> Harness:
@@ -341,7 +343,9 @@ class Engine:
         try:
             return await self._run_queue()
         except StopRun:
-            self.s.notice("stopped", f"Execução parada pelo painel. Continue com: orq resume {self.s.dir}")
+            why = (f"Execução parcial (--next): {self.ran} tarefa(s) executada(s)." if self.budget == 0
+                   else "Execução parada pelo painel.")
+            self.s.notice("stopped", f"{why} Continue com: orq resume {self.s.dir}")
             return True
         finally:
             poller.cancel()
@@ -479,8 +483,13 @@ class Engine:
             f = todo[0]
             self.handled.add(f.stem)
             if self.s.get(f.stem, "phase") != "done":
+                if self.budget == 0:  # --next atingido com tarefa pendente: para como o /stop, sem run_end
+                    raise StopRun
                 self.s.log(f"=== tarefa: {f.name}")
                 await self.run_task(f)
+                self.ran += 1
+                if self.budget is not None:
+                    self.budget -= 1
             if self.s.get(f.stem, "result") not in OK_RESULTS:
                 failed += 1
                 if self.cfg.on_fail == "stop":

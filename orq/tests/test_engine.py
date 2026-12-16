@@ -448,3 +448,36 @@ async def test_conselho_vira_uma_etapa_so(tmp_path):
     assert [s["label"] for s in steps(e.s.events(), "01-a")] == [
         "plano", "conselho", "plano (atualização)", "exec c1", "revisão c1"]
     assert not any(x["type"] == "step" and x["role"] == "voter" for x in e.s.events())
+
+
+SCRIPT_OK = {"plan": [PLAN], "execute": [EXEC_OK], "review": [APPROVED]}
+
+
+async def test_next_para_depois_de_n_tarefas_e_resume_continua(tmp_path):
+    cfg = make_queue(tmp_path, SCRIPT_OK, tasks=("01-a", "02-b", "03-c"))
+    e = engine(tmp_path, cfg)
+    e.budget = 1
+    assert await e.run()
+    assert [x["task"] for x in e.s.events() if x["type"] == "task_end"] == ["01-a"]
+    last = e.s.events()[-1]
+    assert last["type"] == "notice" and last["kind"] == "stopped" and "parcial" in last["text"]
+    assert "run_end" not in types(e)
+    e2 = Engine(cfg, e.s)  # simula orq resume --next 1
+    e2.budget = 1
+    assert await e2.run()
+    assert [x["task"] for x in e2.s.events() if x["type"] == "task_end"] == ["01-a", "02-b"]
+    assert "run_end" not in types(e2)
+
+
+async def test_next_igual_ao_que_falta_termina_normal(tmp_path):
+    cfg = make_queue(tmp_path, SCRIPT_OK, tasks=("01-a", "02-b"))
+    e = engine(tmp_path, cfg)
+    e.budget = 2
+    assert await e.run()
+    assert types(e).count("task_end") == 2 and types(e)[-1] == "run_end"
+
+
+def test_next_zero_e_recusado(tmp_path):
+    from orq import cli
+    with pytest.raises(SystemExit):
+        cli.main(["run", str(tmp_path), "--next", "0"])
