@@ -71,11 +71,11 @@ pronta, quando a branch das regras não é a atual do repositório e quando não
 ```sh
 orq new <pasta> [--repo DIR]
 orq check <pasta>
-orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--headless] [--tui]
+orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--headless] [--gui]
 orq web [--port N] [--no-open]  # a interface web, uma para todas as execuções, só em 127.0.0.1
 orq runs [-n 10]
 orq attach [run-dir]
-orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--next N] [--headless] [--tui]
+orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--next N] [--headless] [--gui]
 orq send [run-dir] "/comando …"
 orq status [run-dir]            # tarefas, custo e a pergunta aberta, com o comando que a responde
 orq review [run-dir]            # o que conferir em cada tarefa: commits, como validar, pendências, diff
@@ -271,8 +271,8 @@ Etiquetas do journal e da timeline: **[PRECISA DE VOCÊ]**, **[INTERVENÇÃO]**,
 
 ## Interface web
 
-`orq run` e `orq resume` sobem o motor em segundo plano e abrem a interface web no navegador (`--tui` abre o
-painel no terminal; `orq attach` também). `orq web` sobe só o servidor: um para todas as execuções registradas,
+`orq run` e `orq resume` sobem o motor em segundo plano e abrem o painel no terminal (`orq attach` o reabre);
+`--gui` abre a interface web no navegador. `orq web` sobe só o servidor: um para todas as execuções registradas,
 em `http://127.0.0.1:49390`, sem login e sem acesso de fora da máquina.
 
 A tela cabe inteira na janela, em cartões que rolam por dentro: a fila, a tarefa selecionada (Plano, Entrega e

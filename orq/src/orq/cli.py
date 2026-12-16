@@ -22,9 +22,9 @@ USAGE = """\
 Uso:
   orq new <pasta> [--repo DIR]   cria <pasta>/orq/ e abre o wizard (sessão interativa com a skill orq-setup)
   orq check <pasta>              confere a fila antes de rodar
-  orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--headless] [--tui]
+  orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--headless] [--gui]
   orq runs [-n 10]               as últimas execuções: estado, tarefas feitas/total, fila e run dir
-  orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--next N] [--headless] [--tui]
+  orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--next N] [--headless] [--gui]
   orq web [--port N] [--no-open] a interface web (todas as execuções), só em 127.0.0.1
   orq attach [run-dir]           reabre o painel (q desanexa; a execução continua)
   orq status [run-dir]           tarefas, custo e a pergunta aberta, com o comando que a responde
@@ -34,8 +34,8 @@ Uso:
   orq notify setup | test         ntfy no celular: cria o tópico (~/.config/orq/notify.toml) / manda um teste
   orq selftest
 
-Sem --headless (e num terminal), o motor roda em segundo plano e a interface web abre no navegador; --tui abre o
-painel no terminal. --next N executa só as próximas N tarefas e para; orq resume continua (com ou sem --next).
+Sem --headless (e num terminal), o motor roda em segundo plano e o painel abre no terminal; --gui abre a interface
+web no navegador. --next N executa só as próximas N tarefas e para; orq resume continua (com ou sem --next).
 Sem run dir, attach/status/send usam a execução mais recente que está rodando (ou a última); resume e review, a última.
 <pasta>: a pasta da atividade (com orq/ dentro) ou a própria fila (NN-nome.md + orq.toml ou queue.conf).
 """
@@ -151,9 +151,9 @@ def start(store: RunStore, cfg: config.Config, args) -> int:
         if not ended:  # morreu ao subir (configuração, regras…): o erro está no engine.out, não no painel
             tail = (store.dir / "engine.out").read_text(errors="replace").strip().splitlines()[-8:]
             die("o motor não subiu" + (":\n  " + "\n  ".join(tail) if tail else f" (ver {store.dir / 'engine.out'})"))
-    if getattr(args, "tui", False):
-        return attach(store)
-    return open_web(store)
+    if getattr(args, "gui", False):
+        return open_web(store)
+    return attach(store)
 
 
 # --- web ---------------------------------------------------------------------------------------------------------
@@ -452,7 +452,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--account")
     r.add_argument("--run-dir")
     r.add_argument("--headless", action="store_true")
-    r.add_argument("--tui", action="store_true")
+    r.add_argument("--gui", action="store_true")
     r.add_argument("--next", type=int)
     rn = sub.add_parser("runs")
     rn.add_argument("-n", "--limit", type=int, default=10)
@@ -461,7 +461,7 @@ def main(argv: list[str] | None = None) -> int:
     rs.add_argument("--account")
     rs.add_argument("--retry", action="append")
     rs.add_argument("--headless", action="store_true")
-    rs.add_argument("--tui", action="store_true")
+    rs.add_argument("--gui", action="store_true")
     rs.add_argument("--next", type=int)
     wb = sub.add_parser("web")
     wb.add_argument("--port", type=int, default=49390)
