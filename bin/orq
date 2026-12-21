@@ -1,4 +1,9 @@
 #!/bin/sh
 # orq — fila de tarefas para agentes de código, com painel no terminal. Documentação: ~/.ai-setup/docs/orq.md
-project=$(dirname "$(readlink -f "$0")")/../orq
-exec uv run --frozen --quiet --project "$project" orq "$@"
+project=$(dirname "$(readlink -f "$0")")/../apps/orq
+bin=$project/target/release/orq
+if [ ! -x "$bin" ]; then
+	echo "orq: binário ausente. Compile uma vez (~1 min): cargo build --release --manifest-path $project/Cargo.toml" >&2
+	exit 127
+fi
+exec "$bin" "$@"

@@ -196,4 +196,4 @@ O `doctor.sh` confere as três pontas em cada ferramenta: hooks, MCP e instruç�
   use o modo interativo.
 - **OpenCode carrega plugin quando a sessão é criada**, não quando o servidor sobe.
 - Sessão de teste suja o acervo: `ai-memory purge-session --session-id <uuid> --confirm`.
-- Para ver o que o ai-memory guardou, sem risco de mudar nada: [memory-ui.md](memory-ui.md).
+- Para ver o que o ai-memory guardou, no navegador: a tela do próprio servidor, em `http://127.0.0.1:49374/web`.

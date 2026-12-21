@@ -28,7 +28,7 @@ Pré-requisitos: o servidor ai-memory em Docker como em [ai-memory.md](ai-memory
 4. **Aponte o ai-memory para ele**:
 
    ```sh
-   sh ~/.ai-setup/claude-bridge/usar-no-ai-memory.sh
+   sh ~/.ai-setup/apps/claude-bridge/usar-no-ai-memory.sh
    ```
 
    Ele guarda o `server.env` em `server.env.bak-antes-do-bridge`, troca três linhas e recria o container:
@@ -91,5 +91,5 @@ recrie o container (`docker rm -f ai-memory` e o `docker run` de [ai-memory.md](
 ## Testes
 
 ```sh
-python3 -m unittest discover -s ~/.ai-setup/claude-bridge/tests    # claude falso, não gasta cota
+python3 -m unittest discover -s ~/.ai-setup/apps/claude-bridge/tests    # claude falso, não gasta cota
 ```

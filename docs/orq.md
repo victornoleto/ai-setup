@@ -9,15 +9,16 @@ dúvidas decididas por mais de um modelo, e você chamado só quando a decisão 
 A atividade vira uma **fila de tarefas pequenas**, uma por arquivo. Cada tarefa roda em **sessões novas**,
 com papéis separados:
 
-| Papel | O que faz | Padrão (`orq/orq.toml`) |
+| Papel | O que faz | Padrão (`apps/orq/orq.toml`) |
 |---|---|---|
 | planejador | lê a tarefa e o repositório, escreve o plano, revisa cada entrega e assume no último ciclo | Claude Opus 5.5, effort high |
 | executor | executa o plano e commita | Claude Sonnet 5, effort high |
 | revisor | confere em sessão nova o que o planejador assumiu | Claude Opus 5.5 |
 | conselho | 3 votantes em paralelo, só leitura: decidem as dúvidas | Claude Opus 5.5 |
 | desempatador | decide quando o conselho não tem maioria | Claude Opus 5.5, effort max |
-| operador | o chat do painel: lê seu texto livre e propõe comandos | Claude Sonnet 5, effort medium |
-| wizard | o `orq new`: monta a fila com você, em sessão interativa | Claude Opus 5.5 |
+| operador | a ação "operador" do painel: lê seu texto livre e propõe comandos | Claude Sonnet 5, effort medium |
+| wizard | o `orq new` e o refinamento do `orq "texto"`: sessão interativa com você | Claude Opus 5.5 |
+| narrador | resume a tarefa para o painel (feito, fazendo agora, falta, precisa de você), só leitura | Claude Haiku 5.5, effort low |
 
 Cada papel escolhe harness e modelo: **claude**, **codex**, **opencode** (e, por ele, OpenRouter) ou **kiro**.
 
@@ -33,18 +34,49 @@ O ciclo de uma tarefa:
    responder em 1 h).
 6. Cada sessão recebe o **progresso** da fila: o que já foi feito (resumo e commits), a atual e o que falta.
 
-Você acompanha pela **interface web** ou por um **painel** no terminal (o motor roda desanexado: fechar a tela não para a fila) e
+Você acompanha por um **painel** no terminal (o motor roda desanexado: fechar o painel não para a fila) e
 recebe no celular, pelo ntfy, só o que precisa de você. **`git push` é bloqueado** em todas as sessões.
 
-**Use quando** o trabalho se divide em tarefas de 20 a 90 min de agente, cada uma com "pronto quando"
-e uma verificação. **Não use** para exploração aberta ou para algo que cabe numa sessão só.
+**Fila** (`orq run`) quando o trabalho se divide em tarefas de 20 a 90 min de agente, cada uma com "pronto quando"
+e uma verificação. **Demanda única** (`orq "texto"`) quando é uma coisa só e você quer o mesmo processo sem montar
+fila. **Não use** para exploração aberta.
+
+## Uma demanda só
+
+```sh
+cd ~/projetos/api
+orq "trocar o cache de sessão em memória por Redis, com TTL de 30 min"
+orq --file demanda.md --no-refine      # texto já pronto: pula o refinamento
+```
+
+O ciclo de uma tarefa da fila, para **uma** demanda, com você por perto:
+
+1. **Refinar**: abre uma sessão interativa (papel `wizard`, prompt `prompts/refine.md`) que lê o repositório e
+   pergunta uma coisa por vez até não sobrar dúvida. Ela grava a tarefa com **Pronto quando** (critérios de aceite)
+   e **Verificar** (o comando, que vira o `[verify] command`: uma linha inteira entre crases ou a primeira linha de um
+   bloco de código; outro texto não é executado, e o orq avisa). Ao sair da sessão, a execução começa.
+2. **Aprovar o plano**: o planejador escreve o plano e a execução **espera a sua resposta, sem prazo**. Leia na aba
+   Tarefa → Plano e responda `1`. Para mudar, edite com `e` ou responda com texto livre (`i`): o planejador refaz o
+   rascunho com a sua instrução (o mesmo que `/plan`) e a pergunta volta. Se o rascunho falhar, a execução também
+   espera: tentar de novo ou parar. Parar não aprova: o `orq resume` pergunta de novo.
+3. **Rodar**: execução, verificação, revisão e conselho, como na fila. Bloqueio e falha perguntam a você.
+
+| | `orq "texto"` | `orq run <pasta>` |
+|---|---|---|
+| Entrada | uma frase, ou `--file` | pasta com `NN-nome.md` |
+| Refinamento | sessão interativa antes de rodar | o `orq new` já fez |
+| Plano | você aprova, sem prazo (`[run] mode = "assisted"`) | roda direto; com `[plan] ahead`, aprovação com prazo |
+| Onde fica | `~/.local/state/orq/do/<data>-<slug>/orq/` | `<pasta>/orq/` |
+
+É um run dir comum: `orq resume`, `status`, `review`, `attach` e `send` funcionam igual. A fila é N vezes esse
+mesmo processo, sem a sua presença.
 
 ## Começar uma fila
 
 ```sh
 orq new docs/.local/specs/fire-hotspot/2026-09-30-painel   # wizard: monta <pasta>/orq/ com você
 orq check docs/.local/specs/fire-hotspot/2026-09-30-painel # confere antes de rodar
-orq run docs/.local/specs/fire-hotspot/2026-09-30-painel   # motor em segundo plano + interface web
+orq run docs/.local/specs/fire-hotspot/2026-09-30-painel   # motor em segundo plano + painel
 ```
 
 A `<pasta>` pode ter qualquer origem (card do Notion, spec, anotações). O `orq new` cria `<pasta>/orq/` e abre o
@@ -69,13 +101,13 @@ pronta, quando a branch das regras não é a atual do repositório e quando não
 ## Comandos
 
 ```sh
+orq "<demanda>" [--file demanda.md] [--no-refine] [--repo DIR] [--account N] [--headless]
 orq new <pasta> [--repo DIR]
 orq check <pasta>
-orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--new] [--headless] [--gui]
-orq web [--port N] [--no-open]  # a interface web, uma para todas as execuções, só em 127.0.0.1
+orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--headless]
 orq runs [-n 10]
-orq attach [run-dir]
-orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--next N] [--headless] [--gui]
+orq attach [run-dir]            # reabre o painel
+orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--headless]
 orq send [run-dir] "/comando …"
 orq status [run-dir]            # tarefas, custo e a pergunta aberta, com o comando que a responde
 orq review [run-dir]            # o que conferir em cada tarefa: commits, como validar, pendências, diff
@@ -92,62 +124,86 @@ Toda execução entra num registro fora do repositório (`~/.local/state/orq/run
 começo de cada tarefa; se não estiver, a tarefa fica **bloqueada**. Com `on_fail = "stop"` (padrão), a fila para
 na primeira tarefa que falha.
 
-`orq run` de uma fila cuja execução mais recente não terminou (parada, interrompida ou com `--next`) **continua
-essa execução**, como o `orq resume`, e avisa qual é; se ela ainda está rodando, recusa e indica o `orq attach`.
-Começa do zero só quando a última terminou, com `--new` ou com `--run-dir`. Ao continuar, vale a configuração salva
-da execução (o `--repo` é ignorado; `--account` e `--next` valem).
-
-`--next N` (em `run` e `resume`) executa só as próximas N tarefas pendentes e para como o `/stop`: a execução fica
-**parada**, sem resumo final, e `orq resume` continua da seguinte, com ou sem `--next`. Conta toda tarefa que o motor
-começou ou retomou nesta subida, inclusive a que falhou; se a N-ésima é a última da fila, a execução termina normal.
-Com `[plan] ahead`, os rascunhos continuam sendo de todas as pendentes.
-
 Cada execução nova salva a configuração efetiva (incluindo o `--repo`) em `state.json`. O `resume` usa esse
 snapshot, mesmo que o TOML ou o ambiente tenham mudado; `--account` continua sendo uma substituição explícita.
 Execuções antigas recuperam o repositório do evento inicial e carregam as demais opções da configuração atual.
 O motor mantém locks exclusivos da execução e da árvore de trabalho: duas filas não executam simultaneamente
-no mesmo worktree. `--retry` exige o nome exato da tarefa e arquiva seus relatórios antes de recomeçar.
+no mesmo worktree. `--retry` exige o nome exato da tarefa e arquiva seus relatórios antes de recomeçar;
+no `orq "texto"`, o plano novo também espera a sua aprovação.
 
 ## Painel
 
-![Painel do orq: tarefas com estado, duração, custo e diff à esquerda; timeline embaixo; stream das sessões à direita](img/orq-painel.png)
+`orq run`, `orq resume` e `orq "texto"` sobem o motor em segundo plano e abrem o painel; **`q`** fecha o painel e a
+execução continua, `orq attach` reabre. Com `--headless` (ou sem terminal), o motor roda em primeiro plano, sem painel.
 
-- O motor roda desanexado: **`q`** (ou `ctrl+q`) fecha o painel e a execução continua; `orq attach` reabre.
-- Estado por glifo e texto, sem depender de cor: `✓` ok, `▶` rodando, `⏸` pausada, `·` pendente, `✗` falhou,
-  `⊘` pulada.
-- **enter** (ou clique) numa tarefa abre o histórico dela: arquivos alterados, o fluxo de ciclos (plano → execução
-  → verificação → revisão), onde foi o tempo de cada fase, as pendências e o custo por papel.
+Duas linhas fixas no topo: a fila, o estado do motor, a tarefa e a fase em curso, o tempo, o custo e a previsão de
+término. Com pergunta aberta, uma faixa logo abaixo, com as opções numeradas. O resto mora em abas:
 
-  ![Detalhe de uma tarefa: diff por arquivo, fluxo dos ciclos com tempo por fase, pendências e custo](img/orq-detalhe-tarefa.png)
-
-- **enter** num item da timeline abre o detalhe. Numa revisão reprovada, mostra por que voltou: o resumo do
-  planejador e uma tabela com severidade, onde, o quê e a correção pedida. Numa decisão, mostra os votos e as
-  justificativas, com um botão para trocar a escolha.
-
-  ![Detalhe de uma revisão reprovada: resumo do planejador e tabela de problemas com severidade e correção](img/orq-revisao-reprovada.png)
-- Abaixo de 120 colunas, as metades alternam com **`ctrl+t`**. **`esc`** sai do chat, **`i`** volta a ele;
-  fora do chat, `p` pausa ou continua e `f` liga ou desliga o seguimento do stream.
-
-### Chat: ajustes ao vivo
-
-| Comando | Efeito |
+| Aba | O que mostra |
 |---|---|
-| `/add <texto> [--after NN]` | cria a tarefa na fila (no fim, ou `NNa-…` logo depois da NN) |
-| `/skip NN` · `/unskip NN` | pula ou devolve uma tarefa pendente |
-| `/edit NN` | abre a tarefa pendente no `$EDITOR` |
-| `/note <texto> [--task NN]` | instrução para o próximo prompt da tarefa em curso (ou da NN) e das seguintes |
-| `/answer <id> <nº ou texto>` | responde a pergunta aberta (no painel, basta digitar sem barra) |
-| `/decision <qid> <opção ou texto>` | troca uma decisão do conselho; se a tarefa já terminou, cria a tarefa de ajuste |
-| `/plan NN <instrução>` | o planejador refaz o rascunho do plano de uma tarefa pendente (só com `[plan] ahead`) |
-| `/cost [NN]` | custo estimado por papel (planejador, executor, revisor final, conselho, operador), total e por tarefa |
-| `/pause` · `/resume` · `/stop` | pausa ou para no próximo ponto seguro (entre duas chamadas); `orq resume` continua |
-| texto sem barra | vai ao **operador** (LLM, só leitura), que responde e propõe comandos; `y` aplica, `n` descarta |
+| **Visão** | a lista de tarefas e, ao lado, o resumo da tarefa escolhida |
+| **Tarefa** | seções Resumo · Plano · Decisões · Etapas (tempo por etapa e por ferramenta, custo por papel) · Diff |
+| **Stream** | a saída ao vivo dos harnesses; `a` alterna entre todas as tarefas e só a escolhida |
+| **Linha do tempo** | os eventos; `enter` abre o detalhe (numa decisão, `1`–`9` troca a escolha) |
+| **Journal** | o `journal.md` da execução |
 
-Os mesmos comandos funcionam sem painel: `orq send <run-dir> "/skip 03"`.
+O **Resumo** é o `narrative.md` do narrador enquanto a tarefa roda e o `report.md` (entrega e como validar) depois
+que ela termina. Plano, decisões, resumo e journal aparecem como markdown renderizado.
+
+Estado sempre por símbolo e palavra, sem depender de cor: `✓` ok, `▶` rodando, `⏸` pausada ou esperando você,
+`·` pendente, `✗` falhou, `⊘` pulada.
+
+| Tecla | Ação |
+|---|---|
+| `tab` · `shift+tab` · `v` `t` `s` `l` `j` | troca de aba |
+| `↑` `↓` · `pgup` `pgdn` · `home` `end` | escolhe a tarefa ou o evento; rola o texto |
+| `enter` · `esc` | abre a tarefa escolhida ou o detalhe do evento · volta |
+| `←` `→` · `[` `]` | seção da aba Tarefa · tarefa anterior e próxima |
+| `1`–`9` | responde a pergunta aberta |
+| `i` | instrução (abaixo) |
+| `n` | pede ao narrador o resumo da tarefa escolhida |
+| `e` | abre no `$EDITOR` a tarefa pendente; na seção Plano, o rascunho do plano |
+| `p` · `f` | pausa ou continua · volta a seguir o fim do stream |
+| `?` · `q` | as teclas · fecha o painel |
+
+`[ui] motion = false` (ou `NO_MOTION` no ambiente) tira a animação do indicador "rodando". Abaixo de 100 colunas, a
+Visão mostra só a lista.
+
+### Instrução: ajustes ao vivo
+
+`i` abre o compositor: **alvo** (a fila inteira ou uma tarefa, `ctrl+t` troca) → **ação** (`tab` troca) → texto →
+`enter`. A linha `envia:` mostra o comando exato antes de enviar.
+
+| Ação | Comando | Efeito |
+|---|---|---|
+| nota | `/note <texto> [--task NN]` | instrução para o próximo prompt da tarefa (ou da fila) e das seguintes |
+| operador | `/ask <texto>` | o **operador** (LLM, só leitura) responde e propõe comandos; `y` aplica, `n` descarta; com outra janela aberta, a proposta espera ela fechar |
+| nova tarefa | `/add <texto> [--after NN]` | cria a tarefa na fila (no fim, ou `NNa-…` logo depois da NN) |
+| refazer plano | `/plan NN <instrução>` | o planejador refaz o rascunho de uma tarefa pendente |
+| pular | `/skip NN` (`/unskip NN` devolve) | pula uma tarefa pendente |
+| pausar · parar | `/pause` · `/resume` · `/stop` | no próximo ponto seguro (entre duas chamadas); `orq resume` continua |
+| resposta (com pergunta aberta) | `/answer <id> <texto>` | responde com texto livre, no lugar das opções |
+
+Outros comandos, que o compositor aceita escritos à mão (texto começando com `/`) e que o `orq send` também envia:
+`/decision <qid> <opção ou texto>` troca uma decisão do conselho (se a tarefa já terminou, cria a tarefa de ajuste)
+e `/narrate [NN]` pede o resumo ao narrador.
+
+`--task` e `--after` só valem no começo ou no fim do texto: no meio, são parte do que você escreveu.
+
+Os mesmos comandos funcionam sem painel: `orq send <run-dir> "/skip 03"`. Com o motor parado, o comando fica
+guardado e vale no próximo `orq resume`.
 
 Comandos são confirmados individualmente depois de aplicados. A criação de tarefas, notas e trocas de decisão
 usam o ID do comando para evitar duplicação na reentrega; respostas à intervenção são persistidas. `/stop`
 também interrompe a espera entre tentativas por quota ou erro transitório, antes da próxima chamada.
+
+### Narrador
+
+Ao fim de cada fase que trabalhou (plano, execução, verificação, revisão, takeover) e depois de abrir uma pergunta de
+bloqueio, falha ou conselho dividido, o narrador escreve `NN-tarefa/narrative.md`: **Feito**, **Fazendo agora**, **Falta**, **Precisa de
+você**. Roda em segundo plano, só leitura, com um modelo barato: nunca segura a fila, não conta no tempo ativo, e
+uma falha dele fica só no `orq.log`. É um resumo por vez em cada tarefa: o que for pedido durante outro sai em seguida. O custo entra na conta da tarefa (`narrador`). `[narrator] auto = false`
+deixa só o resumo pedido (`n` ou `/narrate NN`).
 
 ## Quando a fila precisa de você
 
@@ -162,10 +218,10 @@ Com `[intervene] enabled = true` (padrão), a fila **pausa e pergunta** em vez d
 Cada opção de bloqueio/falha é uma ação: `retry` (refaz a fase com uma nota), `replan` (volta ao plano), `accept`
 (fecha como **ok, aceita pelo usuário**), `skip` (pula) ou `stop` (para; `orq resume` volta à mesma pergunta).
 
-A pergunta aparece num bloco destacado acima do chat (`[PRECISA DE VOCÊ]`, a recomendada com `★ RECOMENDADA`); o
+A pergunta aparece numa faixa fixa no topo do painel (`! Precisa de você`, a recomendada com `★ recomendada`); o
 celular (ntfy) recebe só a fila e a tarefa. Consulte os detalhes no painel antes de responder com o **número** da
-opção (no painel ou no botão da notificação) ou com **texto livre** no
-painel: o operador avalia se basta; se não, faz a próxima pergunta. Depois de 3 rodadas, só número.
+opção (tecla `1`–`9` no painel ou o botão da notificação) ou com **texto livre** (`i`): o operador avalia se
+basta; se não, faz a próxima pergunta. Depois de 3 rodadas, só número.
 
 ### ntfy no celular
 
@@ -187,11 +243,11 @@ e o fim da fila.
 
 ## Configuração
 
-O global fica em [`orq/orq.toml`](../orq/orq.toml). A fila repete só o que muda, em `<pasta>/orq/orq.toml` (modelo em
-[`orq/defaults/`](../orq/defaults/)). Precedência: global → fila → variáveis `ORQ_*` → flags.
+O global fica em [`apps/orq/orq.toml`](../apps/orq/orq.toml). A fila repete só o que muda, em `<pasta>/orq/orq.toml` (modelo em
+[`apps/orq/defaults/`](../apps/orq/defaults/)). Precedência: global → fila → variáveis `ORQ_*` → flags.
 
 ```toml
-[roles.executor]                 # planner, executor, reviewer, voter (count), tiebreak, operator, wizard
+[roles.executor]                 # planner, executor, reviewer, voter (count), tiebreak, operator, wizard, narrator
 harness = "codex"                # claude | codex | opencode | kiro
 model = "gpt-5.6-sol"            # opencode: "provedor/modelo", ex. "openrouter/~deepseek/deepseek-v4-flash-latest" · kiro: nome do `kiro-cli chat --list-models`, ex. "claude-opus-5.5"
 effort = "high"                  # claude e kiro: low…max · codex: minimal…high · opencode: --variant
@@ -203,6 +259,9 @@ timeout = "30m"
 
 [report]
 llm_summary = true               # no fim, o planejador (só leitura) escreve "O que foi entregue" no journal
+
+[narrator]
+auto = true                      # resumo da tarefa ao fim de cada fase; false: só com `n` ou /narrate NN
 
 [plan]
 ahead = false                    # true: rascunha o plano de todas as tarefas antes da primeira execução
@@ -238,14 +297,15 @@ Com `[plan] ahead = true`, você lê e ajusta o plano de cada tarefa antes de a 
    vai ao conselho (e a você, sem unanimidade) já nessa fase.
 2. **Aprovação com prazo**: a fila pergunta "Planos prontos. Começar a execução?" e espera `approve_timeout`. Sem
    resposta, começa sozinha. "Parar a fila" encerra o motor; `orq resume` começa a executar sem perguntar de novo.
-3. **Seus ajustes**: na web, **Editar plano** grava o `plan.md` (evento `plan_edit`); a barra de instrução ou
-   `/plan NN <instrução>` pede ao planejador para refazer o rascunho. Os dois viram restrição da revalidação.
-4. **Revalidação**: quando a tarefa começa, a mesma sessão do planejador confere as premissas contra o que as
+3. **Seus ajustes**: no painel, `e` na seção Plano abre o `plan.md` no `$EDITOR` (evento `plan_edit`); a ação
+   "refazer plano" (`/plan NN <instrução>`) pede outro rascunho ao planejador. Os dois viram restrição da revalidação.
+4. **Revalidação** (no `orq "texto"`, só se algo mudou desde a aprovação: uma tarefa terminou, o texto da tarefa foi
+   editado ou uma instrução sua não entrou no plano): quando a tarefa começa, a mesma sessão do planejador confere as premissas contra o que as
    anteriores entregaram de fato e confirma ou atualiza o plano. Se falhar, a tarefa planeja do zero.
 
-Na aba Plano, a tarefa diz `rascunho`, `desatualizado` (a fila mudou depois dele: tarefa criada, pulada, decisão
-trocada, tarefa anterior que falhou) ou `revalidado`. Rascunho, refação e revalidação contam como tempo e custo de
-plano da própria tarefa. Rascunho que falha não derruba a fila: aquela tarefa e as seguintes planejam na hora.
+Na linha do tempo, o plano aparece como `rascunho`, `rascunho refeito` ou `revalidado`. Rascunho, refação e
+revalidação contam como tempo e custo de plano da própria tarefa. Rascunho que falha não derruba a fila: aquela tarefa e as seguintes planejam na hora
+(no `orq "texto"`, a execução pergunta se tenta de novo ou para).
 
 ## Run dir
 
@@ -259,6 +319,7 @@ pelo planejador no fim, só leitura), uma entrada por tarefa com "Como validar" 
 | `stream.log` / `orq.log` | o stream dos harnesses / o log corrido |
 | `inbox.jsonl` | os comandos do painel e do `orq send` |
 | `NN-tarefa/plan.md`, `decisions.md` | o plano e as decisões |
+| `NN-tarefa/narrative.md` | o último resumo do narrador |
 | `NN-tarefa/verify-<ciclo>.log` | a saída completa da verificação automática |
 | `NN-tarefa/calls/*` | prompt, stream cru e resposta de cada chamada |
 
@@ -267,43 +328,13 @@ usuário nem o tempo com o motor parado) aparece entre parênteses. A lista do p
 ativa. O journal e o painel mostram a tentativa atual; `events.jsonl` mantém o histórico completo. Depois de `--retry`,
 o journal aponta também para o relatório arquivado. Custos incluem tentativas com erro quando o harness informa
 o consumo. Sem informação de custo (por exemplo, no adaptador Codex), o total aparece como **parcial**; zero
-informado e custo desconhecido são situações distintas. O detalhamento está em `/cost` e nos relatórios finais.
+informado e custo desconhecido são situações distintas. O detalhamento está na seção Etapas da aba Tarefa e nos
+relatórios finais.
 
 Etiquetas do journal e da timeline: **[PRECISA DE VOCÊ]**, **[INTERVENÇÃO]**, **[DECISÃO SEM USUÁRIO]**, **[VERIFICAÇÃO cN]** (só timeline), **[FALHOU]**, **[BLOQUEIO]**, **[ASSUMIDA PELO PLANEJADOR]**,
 **[DECISÃO 2 pts]**/**[DECISÃO 2,5 pts]** (sem unanimidade: vale conferir), **[DECISÃO DO USUÁRIO]**, **[PENDÊNCIAS]**
 (só a contagem: o texto de cada pendência e destaque fica na seção da tarefa), **[LIMITE DE USO]**, **[TROCA DE CONTA]**, **[TIMEOUT]**, **[ERRO]**, **[INTERROMPIDO]**, **[PAUSA]**,
 **[AJUSTE]**, **[OPERADOR]**, **[ÁRVORE SUJA]**, **[SEM COMMIT]** (terminou ok sem commit: confira).
-
-## Interface web
-
-`orq run` e `orq resume` sobem o motor em segundo plano e abrem o painel no terminal (`orq attach` o reabre);
-`--gui` abre a interface web no navegador. `orq web` sobe só o servidor: um para todas as execuções registradas,
-em `http://127.0.0.1:49390`, sem login e sem acesso de fora da máquina.
-
-A tela cabe inteira na janela, em cartões que rolam por dentro: a fila, a tarefa selecionada (Plano, Entrega e
-como validar, Histórico, Ao vivo), a pergunta que espera você e a atividade, com o que mudou desde a sua última
-visita. No topo, o trilho das cinco etapas da tarefa em curso, com harness e modelo. Tema claro e escuro.
-Estado nunca depende só de cor: cada item da fila traz a palavra do estado.
-
-Ela lê os mesmos arquivos do run dir que o painel (`orq/src/orq/web/view.py`) e age como o `orq send`: cada
-ação vira um comando na caixa de entrada do motor, e a resposta dele aparece na barra de instrução.
-
-| Na tela | Comando |
-|---|---|
-| botão de uma opção na pergunta que espera você | `/answer` |
-| outra opção numa decisão do conselho (aba Plano), com confirmação | `/decision`; em tarefa concluída cria a tarefa de ajuste |
-| barra de instrução, com alvo "Tarefa NN" ou "Fila inteira" | `/ask`: o operador responde e propõe comandos; **Aplicar** os envia, **Descartar** fecha |
-| Pular, Devolver à fila (tarefa pendente) | `/skip`, `/unskip` |
-| Pausar, Retomar, Parar (com confirmação) | `/pause`, `/resume`, `/stop` |
-| Editar texto (tarefa pendente) | grava o arquivo da tarefa na fila, como o `/edit` do painel |
-| Editar plano (tarefa pendente com rascunho) | grava o `plan.md`; a revalidação respeita a edição |
-
-Com o motor parado, o comando fica guardado e vale no próximo `orq resume`. O servidor só aceita ação com
-`Origin` local e um token que a página recebe ao ser servida: outra aba do navegador não comanda os agentes.
-
-A fonte fica em `orq/web/` (Svelte 5 + Vite) e o resultado
-compilado em `orq/web/dist/` vai no repositório: quem só usa não precisa de Node. Para alterar a tela:
-`cd orq/web && npm install && npm run build`. O `doctor.sh` acusa `dist/` mais velho que a fonte.
 
 ## Proteções
 
@@ -315,13 +346,17 @@ compilado em `orq/web/dist/` vai no repositório: quem só usa não precisa de N
   mas sem enxergar as credenciais do HOME (`~/.ssh`, `~/.config/gh`, `~/.aws`, `.netrc`, agente SSH, keyring).
   Sem chave, não há push nem leitura de segredo. Custo: `git fetch` de repositório privado e instalação de
   pacote privado deixam de funcionar dentro da sessão. Desligado por padrão.
-- Conselho e operador rodam só leitura. Planejador, executor e revisor rodam com as permissões liberadas; o que
+- Conselho, operador e narrador rodam só leitura, com `GIT_OPTIONAL_LOCKS=0` e `diff.autoRefreshIndex=false` (como o
+  diff do painel): o git deles não disputa o `index.lock` com um commit do executor. Planejador, executor e revisor rodam com as permissões liberadas; o que
   eles podem fazer é o que a tarefa e as regras dizem. Plano ou revisão que mexa no repositório vira
   **[ESCRITA FORA DE HORA]** no journal.
 - O run dir é `0700`: streams e logs guardam saída de ferramenta.
 - Timeout por chamada (`call_timeout`, 4 h) e orçamento por tarefa e por execução (`[loop] max_task_time`,
   `max_run_cost`): estourou, a fila pergunta em vez de seguir gastando. Erro transitório tem nova tentativa. No limite de uso, espera o reset
   (até `limit_max_wait`, 8 h) ou troca de conta.
+- `state.json` que existe e não abre como JSON nunca é gravado por cima: o motor (e o `orq resume`) para com erro até
+  você restaurar o arquivo. Evento ou estado que não grava (disco cheio, permissão) também para o motor no próximo ponto
+  seguro.
 - `Ctrl-C`/`kill` no motor registram "interrompido"; `orq resume` continua da fase em curso. IDs de sessão são
   persistidos assim que conhecidos (antes da chamada quando o harness permite escolher o ID). A retomada do
   Codex preserva o acesso somente leitura. O encerramento aguarda até 1 s após TERM e usa KILL no grupo restante.
@@ -332,20 +367,15 @@ do agente e seu registro ainda exige conferir o estado do repositório. Nenhuma 
 
 ## Desenvolvimento
 
-Projeto uv em Python ([`orq/src/orq/`](../orq/src/orq/)); o painel usa Textual. `orq selftest` (ou
-`uv run --project ~/.ai-setup/orq pytest`) roda a suíte com o harness **fake**
-([`harness/fake.py`](../orq/src/orq/harness/fake.py)): respostas de um JSON por schema, sem gastar quota. O mesmo fake
-serve para ver o painel com uma fila de mentira (`harness = "fake"`, `model = "script.json"`).
+Rust ([`apps/orq/src/`](../apps/orq/src/)): motor em `engine/`, um adaptador por harness em `harness/`, painel em
+`tui/` (ratatui). Prompts, schemas e o `orq.toml` global vão embutidos no binário; `ORQ_HOME` aponta para uma pasta
+que os sobrescreve. O `bin/orq` executa `apps/orq/target/release/orq`: depois de mexer na fonte,
+`cargo build --release --manifest-path ~/.ai-setup/apps/orq/Cargo.toml` (o `install.sh` compila, e o `doctor.sh`
+acusa binário mais velho que a fonte).
 
-Para rodar a suíte local isolada, sem rede nem acesso às credenciais (de dentro de `orq/`):
-
-```sh
-bash tests/run-isolated.sh -q
-```
-
-Esse lançador requer Linux com Bubblewrap e `prlimit`, além da `.venv` já instalada. O checkout fica somente
-leitura; arquivos temporários ficam em tmpfs limitado a 256 MiB. A execução tem limites de 110 s de parede,
-90 s de CPU, 2 GiB de memória virtual, 128 processos, 32 MiB por arquivo e 256 descritores. Não instala dependências.
+`orq selftest` (ou `cargo test` em `apps/orq/`) roda a suíte com o harness **fake**
+([`harness/fake.rs`](../apps/orq/src/harness/fake.rs)): respostas de um JSON por schema, sem gastar quota. O mesmo
+fake serve para ver o painel com uma fila de mentira (`harness = "fake"`, `model = "script.json"`).
 
 ## Uma fila, vários repositórios
 

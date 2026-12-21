@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["narrative"],
+  "properties": {
+    "narrative": {"type": "string", "description": "resumo da tarefa em markdown, pt-BR: Feito, Fazendo agora, Falta, Precisa de você"}
+  }
+}

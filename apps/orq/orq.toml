@@ -1,0 +1,97 @@
+# orq — configuração global. Precedência, da mais fraca para a mais forte:
+#   este arquivo → <fila>/orq.toml → variáveis ORQ_* (nomes do queue.conf antigo) → flags (--account, --repo).
+# A fila só repete o que muda (ex.: [roles.executor] harness = "codex").
+#
+# harness: claude | codex | opencode (OpenRouter: harness = "opencode", model = "openrouter/<modelo>")
+# effort: claude → low|medium|high|max · codex → minimal|low|medium|high · opencode → --variant do provedor
+
+[roles.planner]      # planeja, revisa cada ciclo e assume no último
+harness = "claude"
+model = "claude-opus-5-5"
+effort = "high"
+
+[roles.executor]     # executa e commita
+harness = "claude"
+model = "claude-sonnet-5"
+effort = "high"
+
+[roles.reviewer]     # revisão independente, em sessão nova, depois do takeover
+harness = "claude"
+model = "claude-opus-5-5"
+effort = "high"
+
+[roles.voter]        # conselho: votam em paralelo, só leitura
+harness = "claude"
+model = "claude-opus-5-5"
+effort = "high"
+count = 3
+
+[roles.tiebreak]     # desempate quando o conselho não tem maioria
+harness = "claude"
+model = "claude-opus-5-5"
+effort = "max"
+
+[roles.operator]     # chat do painel: traduz texto livre em comandos
+harness = "claude"
+model = "claude-sonnet-5"
+effort = "medium"
+
+[roles.wizard]       # orq new e o refinamento do `orq "texto"`: sessão interativa com você
+harness = "claude"
+model = "claude-opus-5-5"
+effort = "high"
+
+[roles.narrator]     # resumo da tarefa para o painel (feito, fazendo, falta): só leitura, modelo barato
+harness = "claude"
+model = "claude-haiku-5-5"
+effort = "low"
+
+# Conta do claude por papel: `account = 1` no papel; vazio = default. Os aliases xclaude/xclaude2 não valem
+# em script: o orq faz o que eles fazem (CLAUDE_CONFIG_DIR + permissões).
+[accounts.claude]
+default = "1"
+fallback = ""        # vazio: no limite de uso, espera o reset; "1" ou "2": troca para essa conta
+dirs = { "1" = "~/.claude", "2" = "~/.claude2" }
+
+[loop]
+max_cycles = 3             # execuções revisadas antes de o planejador assumir
+max_decision_rounds = 5    # rodadas de conselho por tarefa (trava contra laço de dúvidas)
+on_fail = "stop"           # stop | continue
+max_task_time = "3h"       # tempo ativo por tarefa (chamadas e verificação); passou, pergunta ao usuário. "0" desliga
+max_run_cost = 0           # US$ estimados da execução inteira; passou, pergunta ao usuário (uma vez por tarefa). 0 desliga
+
+[verify]
+command = ""               # ex. "make test": roda na raiz do repo depois de cada execução; falhou = reprovada (gasta ciclo)
+timeout = "30m"
+
+[narrator]
+auto = true                # resumo da tarefa ao fim de cada fase que trabalhou; false: só com `n` ou /narrate NN
+
+[plan]
+ahead = false              # true: antes da primeira execução, o planejador rascunha o plano de todas as tarefas, em ordem
+approve_timeout = "30m"    # espera você aprovar os rascunhos; sem resposta, a execução começa sozinha. "0" não espera
+
+[intervene]
+enabled = true             # a fila pausa e pergunta ao usuário (painel + ntfy) em vez de falhar/bloquear
+decision_timeout = "1h"    # decisão sem unanimidade: segue com a escolha do conselho depois disso
+reminder = "2h"            # lembrete no ntfy enquanto a pergunta estiver aberta
+
+[report]
+llm_summary = true         # no fim, o planejador (só leitura) escreve o resumo da entrega no journal
+
+[time]
+call_timeout = "4h"        # por chamada ao harness
+limit_max_wait = "8h"      # espera total máxima por limite de uso, por chamada
+limit_poll = "30m"         # espera quando a mensagem não traz o horário do reset
+
+[run]
+repo = ""                  # vazio: o toplevel git da pasta da fila
+rules_file = ""            # regras anexadas a todo prompt (relativo à fila)
+
+[ui]
+stream = "main"            # main (sem os votantes) | all | none
+thinking = false
+motion = true              # false (ou NO_MOTION no ambiente) deixa o painel sem animação
+
+[test]
+force_changes = false      # força a revisão do planejador a reprovar (exercita o takeover)
