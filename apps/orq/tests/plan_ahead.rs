@@ -242,3 +242,32 @@ fn parar_na_aprovacao_do_assistido_pergunta_de_novo_no_resume() {
     assert!(of(&e2, "exec").is_empty() && e2.s.open_ask().unwrap()["kind"] == "plans");
     assert!(e2.fake_calls().is_empty()); // o rascunho é o mesmo
 }
+
+#[test]
+fn texto_livre_na_aprovacao_do_assistido_refaz_o_rascunho_e_pergunta_de_novo() {
+    let t = tmp();
+    // o rascunho refeito traz uma dúvida: vai ao conselho antes de a pergunta voltar
+    let redrafted = json!({"summary": "s2", "questions": [question()]});
+    let e = engine(&t.path, &assisted(&t, with(script(), json!({"plan": [plan(), redrafted, plan()], "voter:vote": [vote("a")]}))));
+    run_while(&e, async {
+        let first = answer(&e, "", "não gostei, troque a abordagem").await;
+        asked(&e, &first).await;
+    });
+    assert!(of(&e, "exec").is_empty() && e.s.open_ask().unwrap()["kind"] == "plans");
+    let edit = &of(&e, "plan_edit")[0];
+    assert!(edit["instruction"] == "não gostei, troque a abordagem" && edit["task"] == "01-a", "{edit}");
+    let redraft = e.fake_calls().into_iter().find(|c| c.name.starts_with("plan-redraft-")).expect("não refez o rascunho");
+    assert!(redraft.resume && redraft.prompt.contains("troque a abordagem"));
+    assert!(of(&e, "plan").last().unwrap()["revised"] == true && of(&e, "decision").len() == 1);
+}
+
+#[test]
+fn rascunho_refeito_que_falha_volta_a_pergunta() {
+    let t = tmp();
+    let e = engine(&t.path, &assisted(&t, with(script(), json!({"plan": [plan(), {"_error": "fatal"}]}))));
+    run_while(&e, async {
+        let first = answer(&e, "", "troque").await;
+        asked(&e, &first).await;
+    });
+    assert!(of(&e, "exec").is_empty() && notices(&e, "error").iter().any(|n| n["text"].as_str().unwrap().contains("não refez o rascunho")));
+}

@@ -56,7 +56,8 @@ O ciclo de uma tarefa da fila, para **uma** demanda, com você por perto:
    e **Verificar** (o comando, que vira o `[verify] command`: uma linha inteira entre crases ou a primeira linha de um
    bloco de código; outro texto não é executado, e o orq avisa). Ao sair da sessão, a execução começa.
 2. **Aprovar o plano**: o planejador escreve o plano e a execução **espera a sua resposta, sem prazo**. Leia na aba
-   Tarefa → Plano, edite com `e` ou peça outro com `/plan`, e responda `1`. Se o rascunho falhar, a execução também
+   Tarefa → Plano e responda `1`. Para mudar, edite com `e` ou responda com texto livre (`i`): o planejador refaz o
+   rascunho com a sua instrução (o mesmo que `/plan`) e a pergunta volta. Se o rascunho falhar, a execução também
    espera: tentar de novo ou parar. Parar não aprova: o `orq resume` pergunta de novo.
 3. **Rodar**: execução, verificação, revisão e conselho, como na fila. Bloqueio e falha perguntam a você.
 

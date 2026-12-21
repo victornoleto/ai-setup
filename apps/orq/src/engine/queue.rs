@@ -51,7 +51,12 @@ impl Engine {
             }
         }
         self.s.set_top("plan_ahead", json!({"phase": "approve"}));
-        let approved = self.approve_plans().await;
+        let approved = loop {
+            match self.approve_plans().await {
+                Ok(false) => continue, // o dono pediu outro rascunho: pergunta de novo
+                other => break other.map(|_| ()),
+            }
+        };
         // parar na aprovação também conta como visto: o resume começa a executar. No assistido, só a resposta aprova
         if approved.is_ok() || (matches!(approved, Err(Flow::Stop)) && !self.assisted()) {
             self.s.set_top("plan_ahead", json!({"phase": "done"}));
@@ -92,9 +97,31 @@ impl Engine {
         let plan_file = t.plan_file.display().to_string();
         let text = prompt("plan_draft", &[("BASE", t.base_prompt.clone()), ("PLAN_FILE", plan_file.clone()), ("PREVIOUS", previous)])?;
         let (out, sid) = self.call(Some(t), "planner", "plan-draft", "plan", &text, CallOpts::default()).await?;
-        let Some(mut out) = out else { return Ok(false) };
+        let Some(out) = out else { return Ok(false) };
         self.warn_if_wrote(t, "O planejador", &before);
         s.set(&t.id, "planner_sid", json!(sid));
+        self.finish_draft(t, sid, out, false).await
+    }
+
+    /// Assistido: o dono respondeu à aprovação com uma instrução; a mesma sessão do planejador refaz o rascunho.
+    async fn redraft(&self, t: &Task) -> R<bool> {
+        let pending = self.redrafts.borrow_mut().remove(&t.id);
+        if let Some(pending) = pending {
+            let _ = pending.await; // /plan ainda rodando na mesma sessão: espera terminar
+        }
+        let before = self.repo_mark(t);
+        let sid = self.s.get_str(&t.id, "planner_sid");
+        let text = self.revalidate_prompt(t)?;
+        let (out, sid) = self.call(Some(t), "planner", &format!("plan-redraft-{}", hms()), "plan", &text, CallOpts::resume(sid)).await?;
+        let Some(out) = out else { return Ok(false) };
+        self.warn_if_wrote(t, "O planejador", &before);
+        self.finish_draft(t, sid, out, true).await
+    }
+
+    /// Resolve as dúvidas de um rascunho e o registra. → false se o conselho ou o planejador falhou.
+    async fn finish_draft(&self, t: &Task, sid: Option<String>, mut out: Value, revised: bool) -> R<bool> {
+        let s = &self.s;
+        let plan_file = t.plan_file.display().to_string();
         loop {
             // dúvidas do rascunho vão ao conselho (e ao dono) já aqui, antes de a fila andar
             let answers = match self.resolve_questions(t, "planejador", &out).await? {
@@ -109,25 +136,30 @@ impl Engine {
             out = updated;
         }
         s.update_task(&t.id, json!({"draft": "draft", "decision_rounds": 0}));
-        s.event("plan", json!({"task": t.id, "summary": g(&out, "summary"), "plan_rel": format!("{}/plan.md", t.id), "draft": true}));
+        let mut ev = json!({"task": t.id, "summary": g(&out, "summary"), "plan_rel": format!("{}/plan.md", t.id), "draft": true});
+        if revised {
+            ev["revised"] = json!(true);
+        }
+        s.event("plan", ev);
         Ok(true)
     }
 
-    async fn approve_plans(&self) -> R<()> {
+    /// → false se o dono (assistido) respondeu com uma instrução e o rascunho foi refeito: falta aprovar.
+    async fn approve_plans(&self) -> R<bool> {
         let assisted = self.assisted();
         let configured = self.cfg.get(&["plan", "approve_timeout"]).map(crate::val::py).unwrap_or_else(|| "30m".into());
         let timeout = parse_duration(&configured)?;
         let drafted = self.drafted();
         if drafted.is_empty() || (timeout == 0 && !assisted) {
-            return Ok(());
+            return Ok(true);
         }
         let mut ask = self.s.top("open_ask").unwrap_or(Value::Null);
         if st(&ask, "kind") != "plans" {
             // resume com a pergunta aberta: a mesma, com o prazo que ela já tinha
             let (question, diagnosis) = if assisted {
                 ("Plano pronto. Começar a execução?".to_string(),
-                 "Leia o plano no painel (aba Tarefa → Plano; `e` edita, `/plan NN <instrução>` pede outro rascunho) antes de \
-                  responder. A execução só começa com a sua resposta.")
+                 "Leia o plano no painel (aba Tarefa → Plano; `e` edita) antes de responder. Texto livre pede outro rascunho com \
+                  a sua instrução. A execução só começa quando você escolher começar.")
             } else {
                 (format!("Planos de {} tarefa(s) prontos. Começar a execução?", drafted.len()),
                  "Leia e ajuste os planos no painel (aba Tarefa → Plano; `e` edita) antes de responder. Sem resposta, a \
@@ -142,6 +174,17 @@ impl Engine {
         }
         let text = intervene::wait(self, &mut ask).await?;
         let opt = text.as_deref().and_then(|t| intervene::match_option(&ask, t));
+        if let (true, Some(text), None) = (assisted, &text, &opt) {
+            intervene::close(self, &ask, json!({"action": "replan", "note": text}));
+            for f in &drafted {
+                let t = self.make_task(f)?;
+                self.s.event("plan_edit", json!({"task": t.id, "instruction": text, "command_id": format!("ask-{}", st(&ask, "id"))}));
+                if !self.redraft(&t).await? {
+                    self.s.notice("error", "O planejador não refez o rascunho; a instrução vale na revalidação.", &t.id);
+                }
+            }
+            return Ok(false);
+        }
         if let (Some(text), None) = (&text, &opt) {
             // texto livre: vale como nota para todas as tarefas, e a fila começa
             self.s.event("note", json!({"text": text, "for_task": "", "command_id": format!("ask-{}", st(&ask, "id"))}));
@@ -156,7 +199,7 @@ impl Engine {
         if action == "stop" {
             return Err(Flow::Stop);
         }
-        Ok(())
+        Ok(true)
     }
 
     fn plan_edits(&self, t: &Task) -> String {
