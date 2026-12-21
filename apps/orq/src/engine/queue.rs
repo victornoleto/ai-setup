@@ -1,0 +1,264 @@
+//! A fila: planos antecipados (`[plan] ahead`), o laço de tarefas e o resumo final.
+use std::path::PathBuf;
+
+use serde_json::{Map, Value, json};
+
+use super::task::{Asked, Task};
+use super::{CallOpts, Engine, Flow, OK_RESULTS, R, hms, prompt};
+use crate::config::{parse_duration, stem};
+use crate::intervene;
+use crate::store::now;
+use crate::val::{g, num, slice, st};
+
+impl Engine {
+    /// `[run] mode = "assisted"` (o `orq "texto"`): o dono aprova o plano, sem prazo.
+    pub fn assisted(&self) -> bool {
+        self.cfg.get(&["run", "mode"]).and_then(Value::as_str) == Some("assisted")
+    }
+
+    pub fn drafted(&self) -> Vec<PathBuf> {
+        self.task_files().into_iter().filter(|f| self.s.get(&stem(f), "draft").is_some()).collect()
+    }
+
+    /// Rascunho encadeado: um plano por tarefa pendente, em ordem, cada um lendo os anteriores. Depois, a
+    /// aprovação do dono. Rascunho que falha não derruba nada: dali em diante as tarefas planejam na hora delas.
+    pub async fn draft_plans(&self) -> R<()> {
+        if !(self.cfg.flag(&["plan", "ahead"], false) || self.assisted()) {
+            return Ok(());
+        }
+        let stage = self.s.top("plan_ahead").map(|v| st(&v, "phase").to_string()).unwrap_or_default();
+        if stage == "done" {
+            return Ok(());
+        }
+        if stage != "approve" {
+            for f in self.task_files() {
+                let id = stem(&f);
+                if self.s.get(&id, "phase").is_some() || self.s.get(&id, "draft").is_some() {
+                    continue;
+                }
+                self.checkpoint().await?;
+                self.s.set_top("plan_ahead", json!({"phase": "draft", "task": id, "since": now()}));
+                let mut t = self.make_task(&f)?;
+                if !self.draft(&mut t).await? {
+                    self.s.notice("error", "O rascunho do plano falhou; esta tarefa e as seguintes planejam quando começarem (ver orq.log).", &id);
+                    break;
+                }
+            }
+        }
+        self.s.set_top("plan_ahead", json!({"phase": "approve"}));
+        let approved = self.approve_plans().await;
+        // parar na aprovação também conta como visto: o resume começa a executar
+        if matches!(approved, Ok(()) | Err(Flow::Stop)) {
+            self.s.set_top("plan_ahead", json!({"phase": "done"}));
+        }
+        approved
+    }
+
+    async fn draft(&self, t: &mut Task) -> R<bool> {
+        let s = &self.s;
+        t.base_prompt = self.base_prompt(t)?;
+        let t = &*t;
+        let previous: Vec<String> = self.drafted().iter().map(|f| format!("- `{}`: {}", stem(f), s.dir.join(stem(f)).join("plan.md").display())).collect();
+        let previous = if previous.is_empty() { "(nenhum: esta é a primeira tarefa da fila)".to_string() } else { previous.join("\n") };
+        let before = self.repo_mark(t);
+        let plan_file = t.plan_file.display().to_string();
+        let text = prompt("plan_draft", &[("BASE", t.base_prompt.clone()), ("PLAN_FILE", plan_file.clone()), ("PREVIOUS", previous)])?;
+        let (out, sid) = self.call(Some(t), "planner", "plan-draft", "plan", &text, CallOpts::default()).await?;
+        let Some(mut out) = out else { return Ok(false) };
+        self.warn_if_wrote(t, "O planejador", &before);
+        s.set(&t.id, "planner_sid", json!(sid));
+        loop {
+            // dúvidas do rascunho vão ao conselho (e ao dono) já aqui, antes de a fila andar
+            let answers = match self.resolve_questions(t, "planejador", &out).await? {
+                Asked::Nothing => break,
+                Asked::Failed => return Ok(false),
+                Asked::Answered(answers) => answers,
+            };
+            let text = prompt("plan_update", &[("ANSWERS", answers), ("PLAN_FILE", plan_file.clone())])?;
+            let (updated, _) = self.call(Some(t), "planner", &format!("plan-update-{}", hms()), "plan", &text, CallOpts::resume(sid.clone())).await?;
+            s.set(&t.id, "partial_answers", Value::Null);
+            let Some(updated) = updated else { return Ok(false) };
+            out = updated;
+        }
+        s.update_task(&t.id, json!({"draft": "draft", "decision_rounds": 0}));
+        s.event("plan", json!({"task": t.id, "summary": g(&out, "summary"), "plan_rel": format!("{}/plan.md", t.id), "draft": true}));
+        Ok(true)
+    }
+
+    async fn approve_plans(&self) -> R<()> {
+        let assisted = self.assisted();
+        let configured = self.cfg.get(&["plan", "approve_timeout"]).map(crate::val::py).unwrap_or_else(|| "30m".into());
+        let timeout = parse_duration(&configured)?;
+        let drafted = self.drafted();
+        if drafted.is_empty() || (timeout == 0 && !assisted) {
+            return Ok(());
+        }
+        let mut ask = self.s.top("open_ask").unwrap_or(Value::Null);
+        if st(&ask, "kind") != "plans" {
+            // resume com a pergunta aberta: a mesma, com o prazo que ela já tinha
+            let (question, diagnosis) = if assisted {
+                ("Plano pronto. Começar a execução?".to_string(),
+                 "Leia o plano no painel (aba Tarefa → Plano; `e` edita, `/plan NN <instrução>` pede outro rascunho) antes de \
+                  responder. A execução só começa com a sua resposta.")
+            } else {
+                (format!("Planos de {} tarefa(s) prontos. Começar a execução?", drafted.len()),
+                 "Leia e ajuste os planos no painel (aba Tarefa → Plano; `e` edita) antes de responder. Sem resposta, a \
+                  execução começa sozinha no prazo.")
+            };
+            let options = vec![
+                json!({"id": "start", "label": "Começar a execução"}),
+                json!({"id": "stop", "label": "Parar a fila para eu revisar com calma (orq resume continua)"}),
+            ];
+            let deadline = if assisted { None } else { Some(now() + timeout as f64) };
+            ask = intervene::new_ask(&stem(&drafted[0]), "plans", "plan", &question, diagnosis, options, "start", deadline);
+        }
+        let text = intervene::wait(self, &mut ask).await?;
+        let opt = text.as_deref().and_then(|t| intervene::match_option(&ask, t));
+        if let (Some(text), None) = (&text, &opt) {
+            // texto livre: vale como nota para todas as tarefas, e a fila começa
+            self.s.event("note", json!({"text": text, "for_task": "", "command_id": format!("ask-{}", st(&ask, "id"))}));
+        }
+        let action = match (&text, &opt) {
+            (None, _) => "timeout".to_string(),
+            (_, Some(opt)) => st(opt, "id").to_string(),
+            _ => "start".to_string(),
+        };
+        let note = if opt.is_some() { String::new() } else { text.clone().unwrap_or_default() };
+        intervene::close(self, &ask, json!({"action": action, "note": note}));
+        if action == "stop" {
+            return Err(Flow::Stop);
+        }
+        Ok(())
+    }
+
+    fn plan_edits(&self, t: &Task) -> String {
+        let lines: Vec<String> = self
+            .s
+            .events()
+            .iter()
+            .filter(|e| st(e, "type") == "plan_edit" && st(e, "task") == t.id)
+            .map(|e| {
+                let what = match st(e, "instruction") {
+                    "" => "O dono editou o plano à mão: o texto que está no arquivo é dele.".to_string(),
+                    instruction => format!("Instrução do dono: {instruction}"),
+                };
+                format!("- ({}) {what}", slice(st(e, "ts"), 11, 16))
+            })
+            .collect();
+        if lines.is_empty() { "(nenhum)".into() } else { lines.join("\n") }
+    }
+
+    pub(crate) fn revalidate_prompt(&self, t: &Task) -> anyhow::Result<String> {
+        prompt("plan_revalidate", &[
+            ("PLAN_FILE", t.plan_file.display().to_string()),
+            ("TASK", t.text.trim_end_matches('\n').to_string()),
+            ("PROGRESS", self.progress(t)),
+            ("EDITS", self.plan_edits(t)),
+        ])
+    }
+
+    /// /plan: o planejador refaz o rascunho em segundo plano (só escreve o arquivo do plano). Pedidos para a
+    /// mesma tarefa rodam em fila: a sessão é uma só.
+    pub fn launch_redraft(&self, tid: &str) {
+        let previous = self.redrafts.borrow_mut().remove(tid);
+        let (me, id) = (self.rc(), tid.to_string());
+        let job = self.spawn_background(async move {
+            if let Some(previous) = previous {
+                let _ = previous.await;
+            }
+            let Some(file) = me.task_files().into_iter().find(|f| stem(f) == id) else { return };
+            if me.s.get(&id, "phase").is_some() {
+                return; // a tarefa começou antes: a instrução entra na revalidação (plan_edits)
+            }
+            let Ok(t) = me.make_task(&file) else { return };
+            let Ok(text) = me.revalidate_prompt(&t) else { return };
+            let opts = CallOpts { sid: me.s.get_str(&id, "planner_sid"), resume: true, ungated: true, ..Default::default() };
+            let out = me.call(Some(&t), "planner", &format!("plan-redraft-{}", hms()), "plan", &text, opts).await;
+            let Ok((Some(out), _)) = out else {
+                me.s.notice("error", "O planejador não refez o rascunho; a instrução vale na revalidação.", &id);
+                return;
+            };
+            // dúvida nova aqui não vai ao conselho: a revalidação, quando a tarefa começar, a levanta de novo
+            me.s.event("plan", json!({"task": id, "summary": g(&out, "summary"), "plan_rel": format!("{id}/plan.md"), "draft": true, "revised": true}));
+        });
+        self.redrafts.borrow_mut().insert(tid.to_string(), job);
+    }
+
+    pub(crate) async fn run_queue(&self) -> R<bool> {
+        let s = &self.s;
+        let (mut failed, mut stop) = (0, false);
+        self.draft_plans().await?;
+        while !stop {
+            self.checkpoint().await?;
+            // relida a cada tarefa: /add entra aqui
+            let Some(file) = self.task_files().into_iter().find(|f| !self.handled.borrow().contains(&stem(f))) else { break };
+            let id = stem(&file);
+            self.handled.borrow_mut().insert(id.clone());
+            if s.get_str(&id, "phase").as_deref() != Some("done") {
+                s.log(&format!("=== tarefa: {}", file.file_name().unwrap_or_default().to_string_lossy()), "");
+                self.run_task(&file).await?;
+            }
+            if !s.get_str(&id, "result").is_some_and(|r| OK_RESULTS.contains(&r.as_str())) {
+                failed += 1;
+                if self.cfg.on_fail() == "stop" {
+                    stop = true;
+                    s.log("on_fail = stop: a fila para aqui", "");
+                }
+            }
+            if let Some(hook) = self.after_task.borrow().as_ref() {
+                hook(self, &id);
+            }
+        }
+        self.drain();
+        let files = self.task_files();
+        let n = files.len();
+        let skipped = files.iter().filter(|f| s.get_str(&stem(f), "result").as_deref() == Some("skipped")).count();
+        let summary = if stop {
+            format!("parada na tarefa que falhou ({failed} com problema)")
+        } else if failed != 0 {
+            format!("{failed} tarefa(s) com problema")
+        } else if skipped != 0 {
+            format!("{} tarefa(s) ok, {skipped} pulada(s)", n - skipped)
+        } else {
+            format!("todas as {n} tarefas ok")
+        };
+        if self.cfg.flag(&["report", "llm_summary"], true) && s.events().iter().any(|e| st(e, "type") == "task_end") {
+            self.summarize().await?;
+        }
+        let mut by_role: Map<String, Value> = Map::new();
+        for roles in s.cost_by().values().filter_map(Value::as_object) {
+            for (role, v) in roles {
+                let total = by_role.get(role).and_then(num).unwrap_or(0.0) + num(v).unwrap_or(0.0);
+                by_role.insert(role.clone(), json!((total * 10000.0).round() / 10000.0));
+            }
+        }
+        s.event("run_end", json!({"result": summary, "cost": format!("{:.4}", s.cost()), "cost_by_role": by_role, "cost_unknown": s.unknown_costs()}));
+        s.log(&format!("fim: {summary} · journal: {}", s.journal_path.display()), "");
+        self.notify(&format!("orq {} terminou", self.queue_name()), &summary, 3, &[]);
+        Ok(failed == 0)
+    }
+
+    /// Resumo final escrito pelo planejador (sessão nova, só leitura); falhou, fica o resumo determinístico.
+    async fn summarize(&self) -> R<()> {
+        let repo = self.cfg.repo().display().to_string();
+        let events = self.s.events();
+        let starts: Vec<&Value> = events.iter().filter(|e| st(e, "type") == "task_start").collect();
+        let repo_of = |e: &Value| Some(st(e, "repo")).filter(|r| !r.is_empty()).unwrap_or(&repo).to_string();
+        let base = starts.iter().find(|e| repo_of(e) == repo).map_or("HEAD", |e| st(e, "base")).to_string();
+        let bases: Vec<String> = starts.iter().map(|e| format!("{}: {} base {}", st(e, "task"), repo_of(e), st(e, "base"))).collect();
+        let text = format!(
+            "{}\nRepositórios e bases por tarefa (use cada SHA apenas no respectivo repositório):\n{}",
+            prompt("summary", &[("REPO", repo.clone()), ("RUN_DIR", self.s.dir.display().to_string()), ("BASE", base)])?,
+            bases.join("\n")
+        );
+        let opts = CallOpts { read_only: true, ..Default::default() };
+        let (out, _) = self.call(None, "planner", &format!("summary-{}", hms()), "summary", &text, opts).await?;
+        match out {
+            Some(out) => {
+                self.s.event("run_summary", json!({"text": g(&out, "narrative")}));
+            }
+            None => self.s.notice("error", "O resumo final (LLM) falhou; o journal segue com o resumo determinístico.", ""),
+        }
+        Ok(())
+    }
+}

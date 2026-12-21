@@ -164,6 +164,8 @@ pub struct RunStore {
     pub pid_path: PathBuf,
     pub journal_path: PathBuf,
     lock_path: PathBuf,
+    /// O state.json não pôde ser gravado: o motor para no próximo ponto seguro (ver healthy).
+    write_failed: AtomicBool,
     inner: Mutex<Inner>,
 }
 
@@ -185,6 +187,7 @@ impl RunStore {
             pid_path: dir.join("engine.pid"),
             journal_path: dir.join("journal.md"),
             lock_path: dir.join("events.lock"),
+            write_failed: AtomicBool::new(false),
             inner: Mutex::new(Inner::default()),
             dir,
         }
@@ -373,6 +376,14 @@ impl RunStore {
         self.with_state(Value::clone)
     }
 
+    /// Erro se alguma gravação do estado falhou (disco cheio, permissão): seguir seria perder a retomada.
+    pub fn healthy(&self) -> Result<()> {
+        if self.write_failed.load(Ordering::Relaxed) {
+            anyhow::bail!("não foi possível gravar {}; a execução parou para não perder o estado", self.state_path.display());
+        }
+        Ok(())
+    }
+
     /// Altera o estado e grava (troca atômica do arquivo).
     fn mutate<T>(&self, f: impl FnOnce(&mut Map<String, Value>) -> T) -> T {
         let mut inner = self.inner.lock().unwrap();
@@ -384,6 +395,7 @@ impl RunStore {
         let text = serde_json::to_string_pretty(&inner.state).unwrap_or_default();
         if let Err(err) = write_atomic(&self.state_path, &text) {
             eprintln!("orq: {err:#}");
+            self.write_failed.store(true, Ordering::Relaxed);
         }
         inner.state_stamp = stamp(&self.state_path);
         out

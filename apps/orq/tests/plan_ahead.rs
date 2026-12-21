@@ -1,0 +1,180 @@
+//! [plan] ahead: rascunho encadeado dos planos antes da primeira execução, aprovação com prazo, revalidação quando
+//! a tarefa começa, e a edição do dono como restrição.
+mod common;
+
+use common::*;
+use orq::engine::{Engine, block_on};
+use orq::journal;
+use serde_json::{Value, json};
+
+const AHEAD: &str = "[plan]\nahead = true\napprove_timeout = \"0\"\n";
+const TASKS: [&str; 3] = ["01-a", "02-b", "03-c"];
+
+fn script() -> Value {
+    json!({"plan": [plan()], "execute": [exec_ok()], "review": [approved()]})
+}
+
+fn queue(t: &Tmp, script: Value, tasks: &[&str], extra: &str) -> orq::config::Config {
+    make_queue_with(&t.path, script, Queue { tasks, extra_toml: extra, ..Default::default() })
+}
+
+fn calls(e: &Engine, tid: &str) -> Vec<String> {
+    of(e, "step").iter().filter(|x| x["task"] == tid).map(|x| x["call"].as_str().unwrap().to_string()).collect()
+}
+
+fn draft(e: &Engine) {
+    assert!(matches!(block_on(e.draft_plans()), Ok(())));
+}
+
+#[test]
+fn rascunha_todos_os_planos_antes_da_primeira_execucao() {
+    let t = tmp();
+    let e = engine(&t.path, &queue(&t, script(), &TASKS, AHEAD));
+    assert!(run(&e));
+    let evs = e.s.events();
+    let first_start = evs.iter().position(|x| x["type"] == "task_start").unwrap();
+    let drafts: Vec<&str> = evs[..first_start].iter().filter(|x| x["type"] == "plan" && x["draft"] == true).map(|x| x["task"].as_str().unwrap()).collect();
+    assert_eq!(drafts, TASKS);
+    assert!(TASKS.iter().all(|t| result(&e, t) == "ok"));
+    // cada rascunho recebe os anteriores; a tarefa revalida na mesma sessão em vez de planejar do zero
+    let p2 = read(e.s.dir.join("02-b/calls/plan-draft.prompt.md"));
+    assert!(p2.contains(e.s.dir.join("01-a/plan.md").to_str().unwrap()) && !p2.split("## Seu papel").nth(1).unwrap().contains("03-c"));
+    let c = calls(&e, "02-b");
+    assert!(c[..2] == ["plan-draft", "plan-revalidate"] && !c.contains(&"plan".to_string()), "{c:?}");
+    assert_eq!(e.s.get_str("02-b", "draft").as_deref(), Some("revalidated"));
+    let revalidated: Vec<bool> = evs.iter().filter(|x| x["type"] == "plan" && x["task"] == "02-b").map(|x| x["revalidated"] == true).collect();
+    assert_eq!(revalidated, [false, true]);
+    assert!(of(&e, "ask").is_empty()); // approve_timeout = 0: sem pergunta
+}
+
+#[test]
+fn sem_ahead_nada_muda() {
+    let t = tmp();
+    let e = engine(&t.path, &queue(&t, script(), &["01-a"], ""));
+    assert!(run(&e));
+    assert!(calls(&e, "01-a")[0] == "plan" && e.s.get("01-a", "draft").is_none());
+}
+
+#[test]
+fn aprovacao_vence_o_prazo_e_a_fila_segue() {
+    let t = tmp();
+    let e = engine(&t.path, &queue(&t, script(), &["01-a", "02-b"], "[plan]\nahead = true\napprove_timeout = \"1s\"\n"));
+    assert!(run(&e));
+    let ask = &of(&e, "ask")[0];
+    assert!(ask["kind"] == "plans" && ask["recommended"] == "start" && ask["question"].as_str().unwrap().contains("2 tarefa"));
+    assert_eq!(of(&e, "ask_answer")[0]["action"], "timeout");
+    assert!(e.s.top("open_ask").is_none_or(|a| a.is_null()) && result(&e, "02-b") == "ok");
+}
+
+#[test]
+fn aprovacao_respondida_com_parar_nao_executa() {
+    let t = tmp();
+    let cfg = queue(&t, script(), &["01-a"], "[plan]\nahead = true\napprove_timeout = \"30m\"\n");
+    let e = engine(&t.path, &cfg);
+    let ok = run_with(&e, async {
+        wait_for("pergunta aberta", || e.s.top("open_ask").is_some_and(|a| a.is_object())).await;
+        e.s.send(&format!("/answer {} 2", e.s.top("open_ask").unwrap()["id"].as_str().unwrap()), "").unwrap();
+    });
+    assert!(ok);
+    assert!(of(&e, "task_start").is_empty() && notices(&e, "stopped").len() == 1);
+    // orq resume: os planos já foram vistos, a execução começa sem perguntar de novo
+    e.s.set_top("control", json!({"paused": false, "stop": false})); // o que o `orq resume` faz
+    let e2 = reopen(&e, &cfg);
+    assert!(run(&e2));
+    assert!(result(&e2, "01-a") == "ok" && of(&e2, "ask").len() == 1);
+}
+
+#[test]
+fn duvida_do_rascunho_vai_ao_conselho_antes_da_execucao() {
+    let t = tmp();
+    let s = with(script(), json!({"plan": [{"summary": "s", "questions": [question()]}, plan()], "voter:vote": [vote("a")]}));
+    let e = engine(&t.path, &queue(&t, s, &["01-a", "02-b"], AHEAD));
+    assert!(run(&e));
+    let evs = e.s.events();
+    let first_start = evs.iter().position(|x| x["type"] == "task_start").unwrap();
+    let decided: Vec<&str> = evs[..first_start].iter().filter(|x| x["type"] == "decision").map(|x| x["task"].as_str().unwrap()).collect();
+    assert_eq!(decided, ["01-a"]);
+    assert!(calls(&e, "01-a").iter().any(|c| c.starts_with("plan-update-")));
+}
+
+#[test]
+fn rascunho_que_falha_volta_ao_plano_normal() {
+    let t = tmp();
+    let e = engine(&t.path, &queue(&t, with(script(), json!({"plan": [{"_error": "fatal"}, plan()]})), &["01-a", "02-b"], AHEAD));
+    assert!(run(&e));
+    assert!(result(&e, "01-a") == "ok" && result(&e, "02-b") == "ok");
+    assert!(e.s.get("02-b", "draft").is_none() && calls(&e, "02-b").contains(&"plan".to_string()));
+    assert!(of(&e, "notice").iter().any(|x| x["text"].as_str().unwrap().contains("rascunho")));
+}
+
+#[test]
+fn edicao_do_dono_entra_na_revalidacao_como_restricao() {
+    let t = tmp();
+    let e = engine(&t.path, &queue(&t, script(), &["01-a", "02-b"], AHEAD));
+    draft(&e);
+    e.s.event("plan_edit", json!({"task": "02-b", "manual": true}));
+    e.s.event("plan_edit", json!({"task": "02-b", "instruction": "use sqlite, não postgres"}));
+    assert!(run(&e));
+    let p = read(e.s.dir.join("02-b/calls/plan-revalidate.prompt.md"));
+    assert!(p.contains("editou o plano à mão") && p.contains("use sqlite, não postgres") && p.contains("`01-a`"));
+    assert!(!read(e.s.dir.join("01-a/calls/plan-revalidate.prompt.md")).contains("sqlite"));
+}
+
+#[test]
+fn comando_plan_refaz_o_rascunho() {
+    let t = tmp();
+    let e = engine(&t.path, &queue(&t, script(), &["01-a", "02-b"], AHEAD));
+    block_on(async {
+        assert!(matches!(e.draft_plans().await, Ok(())));
+        let (ok, msg) = e.apply("/plan 02 troque a ordem dos passos", "c1").unwrap();
+        assert!(ok && msg.contains("02-b"));
+        wait_for("o rascunho refeito", || calls(&e, "02-b").iter().any(|c| c.starts_with("plan-redraft-"))).await;
+    });
+    assert!(of(&e, "plan_edit").iter().any(|x| x["instruction"] == "troque a ordem dos passos"));
+    let redraft = calls(&e, "02-b").into_iter().find(|c| c.starts_with("plan-redraft-")).unwrap();
+    assert!(read(e.s.dir.join(format!("02-b/calls/{redraft}.prompt.md"))).contains("troque a ordem dos passos"));
+    assert!(of(&e, "plan").iter().any(|x| x["task"] == "02-b" && x["revised"] == true));
+    assert!(!e.apply("/plan 09 x", "c2").unwrap().0);
+    assert!(!e.apply("/plan 02", "c3").unwrap().0);
+    e.s.update_task("01-a", json!({"phase": "exec"}));
+    let (ok, msg) = e.apply("/plan 01 x", "c4").unwrap();
+    assert!(!ok && msg.contains("já começou"));
+}
+
+#[test]
+fn comando_plan_sem_rascunho_e_recusado() {
+    let t = tmp();
+    let e = engine(&t.path, &queue(&t, script(), &["01-a"], ""));
+    let (ok, msg) = e.apply("/plan 01 x", "c1").unwrap();
+    assert!(!ok && msg.contains("rascunho"));
+}
+
+#[test]
+fn journal_mostra_o_rascunho_na_tarefa() {
+    let t = tmp();
+    let e = engine(&t.path, &queue(&t, script(), &["01-a"], AHEAD));
+    assert!(run(&e));
+    let report = read(e.s.dir.join("01-a/report.md"));
+    assert!(report.contains("### Plano (rascunho)") && report.contains("### Plano (revalidado)"));
+    assert!(e.s.events().iter().any(|x| journal::event_line(x).is_some_and(|l| l.contains("[PLANO · rascunho]"))));
+    let labels: Vec<String> = journal::steps(&e.s.events(), "01-a").iter().map(|s| s.label.clone()).collect();
+    assert!(labels[0].starts_with("plano (") && labels[1].starts_with("plano ("), "{labels:?}");
+}
+
+/// Modo assistido (o `orq "texto"`): o plano espera a aprovação do dono, sem prazo.
+#[test]
+fn modo_assistido_espera_a_aprovacao_sem_prazo() {
+    let t = tmp();
+    let cfg = queue(&t, script(), &["01-a"], "");
+    let toml = cfg.queue_dir.join("orq.toml");
+    std::fs::write(&toml, read(&toml).replace("[run]\n", "[run]\nmode = \"assisted\"\n")).unwrap();
+    let e = engine(&t.path, &load(&cfg.queue_dir));
+    let ok = run_with(&e, async {
+        wait_for("pergunta aberta", || e.s.top("open_ask").is_some_and(|a| a.is_object())).await;
+        let ask = e.s.top("open_ask").unwrap();
+        assert!(ask["kind"] == "plans" && ask["deadline"].is_null(), "{ask}");
+        assert!(of(&e, "task_start").is_empty());
+        e.s.send(&format!("/answer {} 1", ask["id"].as_str().unwrap()), "").unwrap();
+    });
+    assert!(ok && result(&e, "01-a") == "ok");
+}

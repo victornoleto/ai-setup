@@ -14,8 +14,12 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1"
 chrono = "0.4"
+futures-util = { version = "0.3.34", default-features = false, features = ["alloc"] }
+jsonschema = { version = "0.67.0", default-features = false }
+libc = "0.2.192"
 regex = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1.55.0", features = ["rt", "macros", "process", "io-util", "time", "signal", "sync"] }
 toml = "0.8"
 ureq = "2"
 

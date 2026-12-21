@@ -1,7 +1,15 @@
-//! orq — fila de tarefas para agentes de código. Documentação: ~/.ai-setup/docs/orq.md
+pub mod assets;
+pub mod cli;
 pub mod config;
 pub mod context;
+pub mod control;
+pub mod council;
+pub mod engine;
+pub mod harness;
+pub mod intervene;
 pub mod journal;
 pub mod notify;
 pub mod store;
 pub mod val;
+pub mod view;
+pub mod wizard;
