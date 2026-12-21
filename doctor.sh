@@ -260,9 +260,12 @@ g=$(wc -c < "$SETUP/sync/memory/GLOBAL.md")
 # Tamanho das respostas finais do Claude nos últimos 14 dias (meta: mediana <= 80 palavras).
 v=$("$SETUP/bin/verbosidade" 2>/dev/null) && note "verbosidade: $v"
 
-# A tela do orq vai compilada no repositório: fonte alterada sem novo build deixa o dist/ velho.
-if [ "$(sh "$SETUP/apps/orq/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/apps/orq/web/dist/src.hash" 2>/dev/null)" ]; then ok "orq web: dist/ bate com a fonte"
-else bad "orq web: dist/ mais velho que a fonte — cd apps/orq/web && npm install && npm run build"; fi
+# O orq é um binário Rust compilado na máquina: fonte mais nova que ele pede novo build.
+ORQ="$SETUP/apps/orq"
+if [ ! -x "$ORQ/target/release/orq" ]; then bad "orq: binário ausente — cargo build --release --manifest-path $ORQ/Cargo.toml"
+elif [ -n "$(find "$ORQ/src" "$ORQ/prompts" "$ORQ/schemas" "$ORQ/defaults" "$ORQ/orq.toml" "$ORQ/Cargo.toml" -newer "$ORQ/target/release/orq" -print -quit)" ]; then
+	bad "orq: binário mais velho que a fonte — cargo build --release --manifest-path $ORQ/Cargo.toml"
+else ok "orq: binário em dia com a fonte"; fi
 
 # reviewnotator (docs/reviewnotator.md): Bun e a página compilada no repositório do fork.
 RN=/var/www/victor/produtos/reviewnotator

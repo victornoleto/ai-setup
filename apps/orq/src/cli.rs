@@ -518,8 +518,8 @@ fn hook_no_background_agent() -> i32 {
 }
 
 fn cmd_selftest() -> Result<i32> {
-    let home = config::orq_home().unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")));
-    Ok(Command::new("cargo").arg("test").current_dir(home).status()?.code().unwrap_or(1))
+    // a suíte mora com a fonte de onde este binário foi compilado
+    Ok(Command::new("cargo").arg("test").current_dir(env!("CARGO_MANIFEST_DIR")).status()?.code().unwrap_or(1))
 }
 
 fn dispatch(cmd: &str, rest: &[String]) -> Result<i32> {

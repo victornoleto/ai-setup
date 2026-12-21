@@ -120,6 +120,13 @@ if npm_global playwright-cli @playwright/cli; then
 	done
 fi
 
+# --- orq: binário Rust, compilado aqui só quando falta ou a fonte é mais nova (~1 min na primeira vez) ---
+ORQ="$SETUP/apps/orq"
+if [ -x "$ORQ/target/release/orq" ] && [ -z "$(find "$ORQ/src" "$ORQ/prompts" "$ORQ/schemas" "$ORQ/defaults" "$ORQ/orq.toml" "$ORQ/Cargo.toml" -newer "$ORQ/target/release/orq" -print -quit)" ]; then :
+elif ! command -v cargo >/dev/null 2>&1; then say "FALTA cargo no PATH (https://rustup.rs): o orq não foi compilado"; rc=1
+elif cargo build --release --quiet --manifest-path "$ORQ/Cargo.toml"; then say "orq   binário compilado"
+else say "FALHA ao compilar o orq: cargo build --release --manifest-path $ORQ/Cargo.toml"; rc=1; fi
+
 # --- segunda conta do Claude Code (opcional: só se ~/.claude2 existir) ---
 # CLAUDE_CONFIG_DIR=~/.claude2 isola credencial e .claude.json; o resto é symlink para ~/.claude,
 # então instrução, settings, skills, plugins e histórico são os mesmos nas duas contas.

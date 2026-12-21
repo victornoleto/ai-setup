@@ -341,7 +341,7 @@ impl Engine {
                 self.resumed.notify_one();
                 yes("para no próximo ponto seguro; continue com orq resume")
             }
-            "edit" => no("/edit só no painel (abre o $EDITOR)"),
+            "edit" => no("edição é no painel: tecla e sobre a tarefa pendente (abre o $EDITOR)"),
             _ => no(format!("comando desconhecido. {HELP}")),
         }
     }
