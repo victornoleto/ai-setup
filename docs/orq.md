@@ -198,10 +198,10 @@ também interrompe a espera entre tentativas por quota ou erro transitório, ant
 
 ### Narrador
 
-Ao fim de cada fase que trabalhou (plano, execução, verificação, revisão, takeover) e quando a tarefa para numa
-pergunta, o narrador escreve `NN-tarefa/narrative.md`: **Feito**, **Fazendo agora**, **Falta**, **Precisa de
+Ao fim de cada fase que trabalhou (plano, execução, verificação, revisão, takeover) e depois de abrir uma pergunta de
+bloqueio, falha ou conselho dividido, o narrador escreve `NN-tarefa/narrative.md`: **Feito**, **Fazendo agora**, **Falta**, **Precisa de
 você**. Roda em segundo plano, só leitura, com um modelo barato: nunca segura a fila, não conta no tempo ativo, e
-uma falha dele fica só no `orq.log`. O custo entra na conta da tarefa (`narrador`). `[narrator] auto = false`
+uma falha dele fica só no `orq.log`. É um resumo por vez em cada tarefa: o que for pedido durante outro sai em seguida. O custo entra na conta da tarefa (`narrador`). `[narrator] auto = false`
 deixa só o resumo pedido (`n` ou `/narrate NN`).
 
 ## Quando a fila precisa de você

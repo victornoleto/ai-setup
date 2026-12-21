@@ -55,6 +55,9 @@ fn open(eng: &Engine, ask: &Value) {
         Some(p) => eng.notify(&p.title, &p.message, p.priority, &p.actions),
         None => notify::desktop(&format!("{} precisa de você: {}", st(ask, "task"), st(ask, "question"))),
     }
+    if matches!(st(ask, "kind"), "blocked" | "failed" | "council") {
+        eng.narrate_auto(st(ask, "task")); // só agora: o resumo lê a pergunta no report
+    }
 }
 
 /// Espera a resposta (painel, `orq send` ou ntfy). → o texto, ou None se o prazo venceu.

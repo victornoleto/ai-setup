@@ -14,15 +14,21 @@ impl Engine {
         }
     }
 
-    /// → false se já há um resumo desta tarefa em curso (o pedido novo não empilha outro).
+    /// → false se já há um resumo desta tarefa em curso: o pedido espera ele terminar (um só; o mais novo substitui).
     pub fn launch_narration(&self, tid: &str) -> bool {
         if self.narrations.borrow().get(tid).is_some_and(|job| !job.is_finished()) {
+            self.narrate_again.borrow_mut().insert(tid.to_string());
             return false;
         }
         let (me, id) = (self.rc(), tid.to_string());
         let job = self.spawn_background(async move {
-            if let Err(why) = me.narrate(&id).await {
-                me.s.log(&format!("narrador: resumo não escrito ({why})"), &id);
+            loop {
+                if let Err(why) = me.narrate(&id).await {
+                    me.s.log(&format!("narrador: resumo não escrito ({why})"), &id);
+                }
+                if !me.narrate_again.borrow_mut().remove(&id) {
+                    break;
+                }
             }
         });
         self.narrations.borrow_mut().insert(tid.to_string(), job);

@@ -199,6 +199,8 @@ pub struct Engine {
     pub(crate) redrafts: RefCell<HashMap<String, JoinHandle<()>>>,
     /// Narrações em curso, por tarefa.
     pub(crate) narrations: RefCell<HashMap<String, JoinHandle<()>>>,
+    /// Tarefas com um resumo pedido durante outro: sai assim que o atual termina.
+    pub(crate) narrate_again: RefCell<HashSet<String>>,
     /// None: sem ~/.config/orq/notify.toml, só o notify-send.
     pub notifier: RefCell<Option<Ntfy>>,
     /// Erro transitório: espera antes de tentar de novo (segundos).
@@ -236,6 +238,7 @@ impl Engine {
             handled: RefCell::new(HashSet::new()),
             redrafts: RefCell::new(HashMap::new()),
             narrations: RefCell::new(HashMap::new()),
+            narrate_again: RefCell::new(HashSet::new()),
             notifier: RefCell::new(notify::load(None)),
             retry_delay: Cell::new(120.0),
             children_dir: RefCell::new(None),

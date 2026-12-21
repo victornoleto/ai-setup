@@ -324,7 +324,7 @@ impl Engine {
                 if self.launch_narration(&id) {
                     yes(format!("{id}: resumo pedido ao narrador; aparece na aba Resumo do painel"))
                 } else {
-                    yes(format!("{id}: o narrador já está escrevendo o resumo"))
+                    yes(format!("{id}: o narrador já está escrevendo; o resumo pedido sai em seguida"))
                 }
             }
             "pause" => {

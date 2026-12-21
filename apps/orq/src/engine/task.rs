@@ -162,14 +162,16 @@ impl Engine {
             let ran = phase;
             phase = match self.step(t, phase).await {
                 Ok(next) => next,
-                Err(Flow::Problem(p)) => {
-                    self.narrate_auto(&t.id); // a tarefa vai parar numa pergunta: o dono lê o resumo antes de responder
-                    self.problem(t, p, None).await?
-                }
+                Err(Flow::Problem(p)) => self.problem(t, p, None).await?,
                 Err(other) => return Err(other),
             };
             // só depois de fase que trabalhou: as de passagem (limpeza, perguntas) não mudam o resumo
-            if matches!(ran, Phase::Plan | Phase::Exec | Phase::ExecAnswers | Phase::Verify | Phase::Review | Phase::Takeover | Phase::TakeoverAnswers | Phase::FinalVerify) {
+            let worked = match ran {
+                Phase::Plan | Phase::Exec | Phase::ExecAnswers | Phase::Review | Phase::Takeover | Phase::TakeoverAnswers => true,
+                Phase::Verify | Phase::FinalVerify => !t.cfg.verify_command().is_empty(),
+                _ => false,
+            };
+            if worked {
                 self.narrate_auto(&t.id);
             }
         }

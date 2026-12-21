@@ -457,3 +457,64 @@ fn conselho_vira_uma_etapa_so() {
     assert_eq!(steps(&e.s.events(), "01-a").iter().map(|s| s.label.clone()).collect::<Vec<_>>(), ["plano", "conselho", "plano (atualização)", "exec c1", "revisão c1"]);
     assert!(!of(&e, "step").iter().any(|x| x["role"] == "voter"));
 }
+
+/// Cada narração, na ordem: já havia uma pergunta (evento `ask`) quando a chamada começou?
+fn narrations_after_ask(e: &orq::engine::Engine) -> std::rc::Rc<std::cell::RefCell<Vec<bool>>> {
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let log = seen.clone();
+    *e.before_call.borrow_mut() = Some(Box::new(move |e, _, role, _| {
+        if role == "narrator" {
+            log.borrow_mut().push(!of(e, "ask").is_empty());
+        }
+    }));
+    seen
+}
+
+/// Bloqueio, falha e conselho dividido: o resumo sai depois de a pergunta abrir, mesmo com outro ainda em curso.
+#[test]
+fn resumo_da_pergunta_comeca_depois_de_ela_abrir() {
+    // o resumo do plano (0,4 s) ainda roda quando a pergunta abre
+    let short = |v: Value| with(v, json!({"_sleep": 0.05}));
+    let blocked = short(json!({"status": "blocked", "summary": "sem acesso", "commits": [], "checks": [], "pending": []}));
+    let split = json!({"summary": "s", "questions": [question()]});
+    for (plan_out, exec) in [(plan(), blocked), (plan(), short(json!({"_error": "fatal"}))), (split, exec_ok())] {
+        let t = tmp();
+        let cfg = make_queue_with(&t.path, json!({"plan": [plan_out], "execute": [exec], "review": [approved()], "voter:vote": [short(vote("a")), vote("a"), vote("b")],
+            "ask": [short(json!({"_error": "fatal"}))], "narrate": [{"narrative": "n", "_sleep": 0.4}]}), Queue { intervene: "enabled = true", extra_toml: "[narrator]\nauto = true\n", ..Default::default() });
+        let e = engine(&t.path, &cfg);
+        let seen = narrations_after_ask(&e);
+        run_until(&e, || seen.borrow().contains(&true));
+        assert_eq!(*seen.borrow(), [false, true], "{:?}", types(&e));
+        let report = read(e.s.dir.join("01-a/report.md"));
+        assert!(report.contains("### Pergunta ao usuário"), "{report}"); // o que o narrador lê
+    }
+}
+
+/// Um pedido pendente por tarefa: vários durante um resumo em curso viram um só, depois dele.
+#[test]
+fn pedidos_de_resumo_durante_outro_viram_um_so() {
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, json!({"narrate": [{"narrative": "n", "_sleep": 0.1}]})));
+    orq::engine::block_on(async {
+        assert!(e.launch_narration("01-a"));
+        assert!(!e.launch_narration("01-a") && !e.launch_narration("01-a"));
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        assert!(e.launch_narration("01-a"));
+    });
+    assert_eq!(e.fake_calls().len(), 2);
+}
+
+#[test]
+fn verificacao_desligada_nao_gera_resumo() {
+    // plano, as duas execuções e a revisão que reprovou; com o comando, mais as duas verificações
+    for (verify, expected) in [("", 4), ("[verify]\ncommand = \"true\"\n", 6)] {
+        let t = tmp();
+        let slow = |v: Value| with(v, json!({"_sleep": 0.15}));
+        let cfg = make_queue_with(&t.path, json!({"plan": [slow(plan())], "execute": [slow(exec_ok())], "review": [slow(changes()), slow(approved())]}),
+                                  Queue { extra_toml: &format!("[narrator]\nauto = true\n[loop]\nmax_cycles = 2\n{verify}"), ..Default::default() });
+        let e = engine(&t.path, &cfg);
+        assert!(run(&e));
+        let n = e.fake_calls().iter().filter(|c| c.role.name == "narrator").count();
+        assert_eq!(n, expected, "verify: {verify:?}");
+    }
+}
