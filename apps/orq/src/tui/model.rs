@@ -29,6 +29,7 @@ pub fn ask_kind(kind: &str) -> &str {
         "blocked" => "bloqueada",
         "failed" => "falhou",
         "plans" => "planos para aprovar",
+        "draft" => "rascunho falhou",
         other => other,
     }
 }

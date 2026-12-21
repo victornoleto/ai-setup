@@ -178,3 +178,53 @@ fn modo_assistido_espera_a_aprovacao_sem_prazo() {
     });
     assert!(ok && result(&e, "01-a") == "ok");
 }
+
+// --- modo assistido (o `orq "texto"`): nada executa sem a aprovação do dono ------------------------------------------
+fn assisted(t: &Tmp, script: Value) -> orq::config::Config {
+    let cfg = queue(t, script, &["01-a"], "");
+    let toml = cfg.queue_dir.join("orq.toml");
+    std::fs::write(&toml, read(&toml).replace("[run]\n", "[run]\nmode = \"assisted\"\n")).unwrap();
+    load(&cfg.queue_dir)
+}
+
+/// Espera uma pergunta aberta diferente de `previous`. → o id dela.
+async fn asked(e: &Engine, previous: &str) -> String {
+    wait_for("pergunta aberta", || e.s.open_ask().is_some_and(|a| a["id"] != previous)).await;
+    e.s.open_ask().unwrap()["id"].as_str().unwrap().to_string()
+}
+
+async fn answer(e: &Engine, previous: &str, text: &str) -> String {
+    let id = asked(e, previous).await;
+    e.s.send(&format!("/answer {id} {text}"), "").unwrap();
+    id
+}
+
+/// Roda o motor com o dono ao lado e o interrompe quando `side` termina: ele fica esperando uma resposta.
+fn run_while(e: &Engine, side: impl Future<Output = ()>) {
+    block_on(async { tokio::select! { done = e.run() => panic!("o motor terminou: {done:?}"), _ = side => {} } });
+}
+
+#[test]
+fn rascunho_que_falha_no_assistido_pergunta_em_vez_de_executar() {
+    let t = tmp();
+    let cfg = assisted(&t, with(script(), json!({"plan": [{"_error": "fatal"}, {"_error": "fatal"}, plan()]})));
+    let e = engine(&t.path, &cfg);
+    // parar deixa a pergunta aberta; o resume volta a ela sem gastar outra chamada
+    assert!(run_with(&e, async { answer(&e, "", "2").await; }));
+    let ask = e.s.open_ask().unwrap();
+    assert!(ask["kind"] == "draft" && ask["deadline"].is_null() && of(&e, "exec").is_empty(), "{ask}");
+    e.s.set_top("control", json!({"paused": false, "stop": false}));
+    let e2 = reopen(&e, &cfg);
+    let ok = run_with(&e2, async {
+        assert_eq!(asked(&e2, "").await, ask["id"].as_str().unwrap());
+        assert!(e2.fake_calls().is_empty());
+        let first = answer(&e2, "", "1").await;
+        let second = answer(&e2, &first, "leia o README antes").await; // texto livre: tenta de novo com a nota
+        let plans = asked(&e2, &second).await;
+        assert!(e2.s.open_ask().unwrap()["kind"] == "plans" && of(&e2, "exec").is_empty());
+        e2.s.send(&format!("/answer {plans} 1"), "").unwrap();
+    });
+    assert!(ok && result(&e2, "01-a") == "ok");
+    let drafts: Vec<String> = e2.fake_calls().iter().filter(|c| c.name == "plan-draft").map(|c| c.prompt.clone()).collect();
+    assert!(drafts.len() == 2 && drafts[1].contains("leia o README antes"));
+}

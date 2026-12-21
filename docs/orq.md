@@ -55,7 +55,8 @@ O ciclo de uma tarefa da fila, para **uma** demanda, com você por perto:
    pergunta uma coisa por vez até não sobrar dúvida. Ela grava a tarefa com **Pronto quando** (critérios de aceite)
    e **Verificar** (o comando, que vira o `[verify] command`). Ao sair da sessão, a execução começa.
 2. **Aprovar o plano**: o planejador escreve o plano e a execução **espera a sua resposta, sem prazo**. Leia na aba
-   Tarefa → Plano, edite com `e` ou peça outro com `/plan`, e responda `1`.
+   Tarefa → Plano, edite com `e` ou peça outro com `/plan`, e responda `1`. Se o rascunho falhar, a execução também
+   espera: tentar de novo ou parar.
 3. **Rodar**: execução, verificação, revisão e conselho, como na fila. Bloqueio e falha perguntam a você.
 
 | | `orq "texto"` | `orq run <pasta>` |
@@ -299,7 +300,8 @@ Com `[plan] ahead = true`, você lê e ajusta o plano de cada tarefa antes de a 
    anteriores entregaram de fato e confirma ou atualiza o plano. Se falhar, a tarefa planeja do zero.
 
 Na linha do tempo, o plano aparece como `rascunho`, `rascunho refeito` ou `revalidado`. Rascunho, refação e
-revalidação contam como tempo e custo de plano da própria tarefa. Rascunho que falha não derruba a fila: aquela tarefa e as seguintes planejam na hora.
+revalidação contam como tempo e custo de plano da própria tarefa. Rascunho que falha não derruba a fila: aquela tarefa e as seguintes planejam na hora
+(no `orq "texto"`, a execução pergunta se tenta de novo ou para).
 
 ## Run dir
 

@@ -31,7 +31,7 @@ impl Engine {
             return Ok(());
         }
         if stage != "approve" {
-            for f in self.task_files() {
+            'tasks: for f in self.task_files() {
                 let id = stem(&f);
                 if self.s.get(&id, "phase").is_some() || self.s.get(&id, "draft").is_some() {
                     continue;
@@ -39,9 +39,14 @@ impl Engine {
                 self.checkpoint().await?;
                 self.s.set_top("plan_ahead", json!({"phase": "draft", "task": id, "since": now()}));
                 let mut t = self.make_task(&f)?;
-                if !self.draft(&mut t).await? {
-                    self.s.notice("error", "O rascunho do plano falhou; esta tarefa e as seguintes planejam quando começarem (ver orq.log).", &id);
-                    break;
+                let failed_ask = || self.s.open_ask().filter(|a| st(a, "kind") == "draft" && st(a, "task") == id);
+                // resume com a pergunta aberta: volta a ela, sem outra chamada
+                while failed_ask().is_some() || !self.draft(&mut t).await? {
+                    if !self.assisted() {
+                        self.s.notice("error", "O rascunho do plano falhou; esta tarefa e as seguintes planejam quando começarem (ver orq.log).", &id);
+                        break 'tasks;
+                    }
+                    self.ask_draft_retry(&id, failed_ask()).await?;
                 }
             }
         }
@@ -52,6 +57,29 @@ impl Engine {
             self.s.set_top("plan_ahead", json!({"phase": "done"}));
         }
         approved
+    }
+
+    /// Modo assistido, rascunho que falhou: sem plano não há o que aprovar, então o dono decide. Volta quando é para
+    /// tentar de novo; parar deixa a pergunta aberta para o `orq resume`.
+    async fn ask_draft_retry(&self, id: &str, open: Option<Value>) -> R<()> {
+        let mut ask = open.unwrap_or_else(|| {
+            let options = vec![json!({"id": "retry", "label": "Tentar de novo"}), json!({"id": "stop", "label": "Parar (orq resume volta a esta pergunta)"})];
+            let diagnosis = "O planejador não entregou o plano (ver orq.log). Nada foi executado. Texto livre também tenta de novo, com a sua instrução.";
+            intervene::new_ask(id, "draft", "plan", "O rascunho do plano falhou. O que fazer?", diagnosis, options, "retry", None)
+        });
+        let text = intervene::wait(self, &mut ask).await?.unwrap_or_default();
+        let action = intervene::match_option(&ask, &text).map(|o| st(&o, "id").to_string());
+        if action.as_deref() == Some("stop") {
+            intervene::keep_open(self, &ask, json!({"action": "stop"}));
+            return Err(Flow::Stop);
+        }
+        let note = if action.is_none() { text } else { String::new() };
+        if !note.is_empty() {
+            self.s.event("note", json!({"text": note, "for_task": id, "command_id": format!("ask-{}", st(&ask, "id"))}));
+        }
+        self.s.update_task(id, json!({"decision_rounds": 0, "partial_answers": null}));
+        intervene::close(self, &ask, json!({"action": "retry", "note": note}));
+        Ok(())
     }
 
     async fn draft(&self, t: &mut Task) -> R<bool> {

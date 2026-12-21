@@ -104,6 +104,12 @@ pub fn close(eng: &Engine, ask: &Value, answer: Value) {
     answered(eng, ask, answer);
 }
 
+/// Resposta "parar": registra e deixa a pergunta aberta; o `orq resume` volta a ela.
+pub fn keep_open(eng: &Engine, ask: &Value, answer: Value) {
+    eng.forget_answer(st(ask, "id"));
+    answered(eng, ask, answer);
+}
+
 fn answered(eng: &Engine, ask: &Value, answer: Value) {
     let mut ev = json!({"id": g(ask, "id"), "task": g(ask, "task"), "kind": g(ask, "kind"), "question": g(ask, "question")});
     for (k, v) in answer.as_object().into_iter().flatten() {
@@ -226,9 +232,7 @@ pub async fn failure(eng: &Engine, t: &Task, p: &Problem, ask: Option<Value>) ->
             },
         };
         if action == "stop" {
-            // a pergunta fica aberta: o `orq resume` volta a ela
-            eng.forget_answer(st(&ask, "id"));
-            answered(eng, &ask, json!({"action": action, "answer": text}));
+            keep_open(eng, &ask, json!({"action": action, "answer": text}));
             return Err(Flow::Stop);
         }
         close(eng, &ask, json!({"action": action, "note": note, "answer": text}));
