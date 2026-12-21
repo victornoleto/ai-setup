@@ -258,6 +258,7 @@ fn texto_nao_confiavel_vai_delimitado() {
     }
     // texto que vem de um modelo ou de uma saída de comando, em quem decide ou propõe
     for (name, fields) in [("vote", vec![("QUESTION", "pergunta"), ("QCONTEXT", "contexto"), ("OPTIONS", "opcoes")]), ("intervene", vec![("REASON", "motivo")]),
+                           ("tiebreak", vec![("QUESTION", "pergunta"), ("QCONTEXT", "contexto"), ("OPTIONS", "opcoes"), ("VOTES", "votos")]),
                            ("resolve", vec![("QUESTION", "pergunta"), ("DIAGNOSIS", "diagnostico"), ("OPTIONS", "opcoes")])] {
         let raw = read(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("prompts/{name}.md")));
         for (field, tag) in fields {
