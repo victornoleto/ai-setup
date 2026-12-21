@@ -518,3 +518,23 @@ fn verificacao_desligada_nao_gera_resumo() {
         assert_eq!(n, expected, "verify: {verify:?}");
     }
 }
+
+/// Queda logo depois de uma reprovação: o ciclo novo e a fase dele vão na mesma gravação.
+#[test]
+fn queda_depois_da_reprovacao_nao_pula_um_ciclo() {
+    let t = tmp();
+    // a verificação reprova uma vez e some com as regras: o motor cai ao montar a fase seguinte
+    let cfg = make_queue_with(&t.path, script(), Queue { extra_toml: "[verify]\ncommand = \"test -e ../ok || { touch ../ok; rm ../fila/regras.md; exit 1; }\"\n", ..Default::default() });
+    let (toml, rules) = (cfg.queue_dir.join("orq.toml"), cfg.queue_dir.join("regras.md"));
+    std::fs::write(&toml, read(&toml).replace("[run]\n", "[run]\nrules_file = \"regras.md\"\n")).unwrap();
+    std::fs::write(&rules, "r\n").unwrap();
+    let cfg = load(&cfg.queue_dir);
+    let e = engine(&t.path, &cfg);
+    assert!(orq::engine::block_on(e.run()).is_err());
+    std::fs::write(&rules, "r\n").unwrap();
+    let e2 = reopen(&e, &cfg);
+    assert_eq!((e2.s.get_i64("01-a", "cycle", 0), e2.s.get_str("01-a", "phase").as_deref()), (2, Some("exec")));
+    assert!(run(&e2) && result(&e2, "01-a") == "ok");
+    let cycles: Vec<i64> = of(&e2, "exec").iter().map(|x| x["cycle"].as_i64().unwrap()).collect();
+    assert_eq!(cycles, [1, 2]); // a correção do ciclo 2 rodou
+}

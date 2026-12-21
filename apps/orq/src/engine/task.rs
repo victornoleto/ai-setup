@@ -403,7 +403,8 @@ impl Engine {
         if cycle < max {
             let p = t.dir.join(format!("fix-{}.prompt.md", cycle + 1));
             write(&p, &prompt("fix", &[("CYCLE", cycle.to_string()), ("MAX_CYCLES", max.to_string()), ("REVIEW", why_md.to_string())])?)?;
-            self.s.update_task(&t.id, json!({"cycle": cycle + 1, "next_exec_prompt": show(&p)}));
+            // a fase vai junto: uma queda entre as duas gravações leria, no `resume`, um parecer do ciclo novo que não existe
+            self.s.update_task(&t.id, json!({"cycle": cycle + 1, "next_exec_prompt": show(&p), "phase": Phase::Exec.as_str()}));
             return Ok(Phase::Exec);
         }
         self.retake(t, why_md)?;
