@@ -289,11 +289,22 @@ fn cmd_run(args: &Args) -> Result<i32> {
     run_queue(&queue, args)
 }
 
-/// O comando da seção `## Verificar` da demanda refinada (uma linha entre crases), se houver.
+/// As linhas com texto da seção `## Verificar` da demanda.
+fn verify_section(task_text: &str) -> impl Iterator<Item = &str> {
+    task_text.lines().skip_while(|l| l.trim() != "## Verificar").skip(1).map(str::trim).filter(|l| !l.is_empty())
+}
+
+/// O comando da seção `## Verificar` da demanda refinada: uma linha inteira entre crases ou a primeira linha de um
+/// bloco de código. Qualquer outro texto não vira shell; o molde sem preencher (`<comando>`) conta como ausente.
 pub fn verify_of(task_text: &str) -> Option<String> {
-    let mut lines = task_text.lines().skip_while(|l| l.trim() != "## Verificar").skip(1).map(str::trim).filter(|l| !l.is_empty());
-    let command = lines.next()?.trim_matches('`').trim().to_string();
-    (!command.is_empty() && !command.starts_with('#') && !command.starts_with('<')).then_some(command)
+    let mut lines = verify_section(task_text);
+    let first = lines.next()?;
+    let command = if first.starts_with("```") {
+        lines.next().filter(|l| !l.starts_with("```"))?
+    } else {
+        first.strip_prefix('`')?.strip_suffix('`').filter(|c| !c.contains('`'))?.trim()
+    };
+    (!command.is_empty() && !command.starts_with('<') && !command.starts_with('#')).then(|| command.to_string())
 }
 
 /// `orq "texto"`: uma demanda pelo processo inteiro, assistida. Refina com o dono (sessão interativa), grava a
@@ -336,6 +347,8 @@ fn cmd_do(args: &Args) -> Result<i32> {
         settings += &format!("\n[verify]\ncommand = {}\n", toml_text(&command));
         std::fs::write(queue.join("orq.toml"), &settings)?;
         println!("orq: verificação automática: `{command}`");
+    } else if verify_section(&text).next().is_some_and(|l| !l.starts_with('#') && !l.starts_with("`<")) {
+        println!("orq: a seção \"## Verificar\" não traz um comando entre crases nem num bloco de código: segue sem verificação automática.");
     }
     if !text.contains("## Pronto quando") {
         println!("orq: a tarefa não tem a seção \"## Pronto quando\": o revisor vai julgar sem critérios de aceite escritos.");

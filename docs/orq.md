@@ -53,7 +53,8 @@ O ciclo de uma tarefa da fila, para **uma** demanda, com você por perto:
 
 1. **Refinar**: abre uma sessão interativa (papel `wizard`, prompt `prompts/refine.md`) que lê o repositório e
    pergunta uma coisa por vez até não sobrar dúvida. Ela grava a tarefa com **Pronto quando** (critérios de aceite)
-   e **Verificar** (o comando, que vira o `[verify] command`). Ao sair da sessão, a execução começa.
+   e **Verificar** (o comando, que vira o `[verify] command`: uma linha inteira entre crases ou a primeira linha de um
+   bloco de código; outro texto não é executado, e o orq avisa). Ao sair da sessão, a execução começa.
 2. **Aprovar o plano**: o planejador escreve o plano e a execução **espera a sua resposta, sem prazo**. Leia na aba
    Tarefa → Plano, edite com `e` ou peça outro com `/plan`, e responda `1`. Se o rascunho falhar, a execução também
    espera: tentar de novo ou parar.

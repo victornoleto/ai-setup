@@ -329,6 +329,45 @@ fn secao_verificar_vira_o_comando_de_verificacao() {
     assert_eq!(verify_of("sem seção"), None);
 }
 
+/// Só vira shell o que está marcado como comando: uma linha inteira entre crases ou um bloco de código.
+#[test]
+fn secao_verificar_aceita_bloco_de_codigo_e_recusa_prosa() {
+    use orq::cli::verify_of;
+    assert_eq!(verify_of("## Verificar\n\n```sh\n\ncargo test\n```\n").as_deref(), Some("cargo test"));
+    assert_eq!(verify_of("## Verificar\n```\nmake lint\nmake test\n```\n").as_deref(), Some("make lint"));
+    assert_eq!(verify_of("## Verificar\n```sh\n```\n\n`make`\n"), None); // bloco vazio
+    assert_eq!(verify_of("## Verificar\n```sh\n<comando>\n```\n"), None);
+    assert_eq!(verify_of("## Verificar\n```sh\n# a suíte\ncargo test\n```\n"), None); // comentário passaria sem verificar
+    assert_eq!(verify_of("## Verificar\n\nRode a suíte e apague o que sobrar em tmp\n"), None);
+    assert_eq!(verify_of("## Verificar\n\nRode `make test` e `make lint`\n"), None);
+    assert_eq!(verify_of("## Verificar\n\n`make test` e `make lint`\n"), None);
+}
+
+#[test]
+fn secao_verificar_em_prosa_avisa_e_roda_sem_verificacao() {
+    let t = tmp();
+    git_init(&t.path.join("repo"));
+    commit_empty(&t.path.join("repo"), "init");
+    // ORQ_HOME: todos os papéis no harness fake
+    let home = t.path.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::write(home.join("script.json"), json!({"plan": [{"_error": "fatal"}]}).to_string()).unwrap();
+    std::fs::write(home.join("orq.toml"), read(concat!(env!("CARGO_MANIFEST_DIR"), "/orq.toml")).lines().map(|l| {
+        if l.starts_with("harness =") { "harness = \"fake\"\n".to_string() } else if l.starts_with("model =") { format!("model = \"{}\"\n", home.join("script.json").display()) } else { format!("{l}\n") }
+    }).collect::<String>()).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_orq")).args(["Criar a.txt\n\n## Verificar\nRode a suíte\n", "--no-refine", "--headless"])
+        .current_dir(t.path.join("repo")).env("ORQ_HOME", &home).env("HOME", &home).env("XDG_CONFIG_HOME", home.join("cfg")).env("XDG_STATE_HOME", t.path.join("state"))
+        .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let mut out = String::new();
+    let mut reader = std::io::BufReader::new(child.stdout.take().unwrap());
+    while !out.contains("01-criar") {
+        assert!(std::io::BufRead::read_line(&mut reader, &mut out).unwrap() > 0, "{out}"); // o caminho da tarefa sai logo antes de rodar
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(out.contains("\"## Verificar\"") && out.contains("sem verificação automática"), "{out}");
+}
+
 #[test]
 fn demanda_pontual_espera_a_aprovacao_do_plano_e_roda() {
     let t = tmp();
