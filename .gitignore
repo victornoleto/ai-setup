@@ -1,3 +1,4 @@
 sync/
 local/
 *.pre-ai-setup
+__pycache__/
