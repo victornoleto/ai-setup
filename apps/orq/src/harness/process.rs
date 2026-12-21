@@ -145,6 +145,7 @@ pub async fn run_process(
     let mut group = Group::new(pgid, children_dir);
     let mut stdin = child.stdin.take();
     let stdout = child.stdout.take();
+    let mut write_error = None;
 
     let run = async {
         // O CLI pode morrer antes de ler o prompt (flag inválida, sem login): a escrita falha e a chamada segue
@@ -161,13 +162,19 @@ pub async fn run_process(
             let mut reader = BufReader::new(stdout);
             let mut buf: Vec<u8> = Vec::new();
             let mut deadline: Option<Instant> = None;
+            // → false se o disco recusou o stream: sem ele não há como conferir a chamada, que termina com erro
             let mut keep = |line: &[u8]| {
-                let _ = std::io::Write::write_all(&mut raw, line);
+                if let Err(err) = std::io::Write::write_all(&mut raw, line) {
+                    write_error = Some(err);
+                    killpg(pgid, libc::SIGKILL);
+                    return false;
+                }
                 if let Ok(ev) = serde_json::from_slice::<Value>(line) {
                     if ev.is_object() {
                         on_json(&ev);
                     }
                 }
+                true
             };
             loop {
                 tokio::select! {
@@ -175,8 +182,11 @@ pub async fn run_process(
                         if !matches!(read, Ok(n) if n > 0) {
                             break;
                         }
-                        keep(&buf);
+                        let kept = keep(&buf);
                         buf.clear();
+                        if !kept {
+                            break;
+                        }
                     }
                     exit = child.wait(), if status.is_none() => {
                         // O principal saiu: o que sobrou no grupo (neto em background) segura o stdout aberto.
@@ -213,6 +223,10 @@ pub async fn run_process(
     group.finished = true;
     drop(group);
     let code = status.map_or(-1, |s| s.code().unwrap_or_else(|| -s.signal().unwrap_or(1)));
+    if let Some(err) = write_error {
+        let code = if code == 0 { 1 } else { code };
+        return Exit { code, timed_out, stderr: format!("não foi possível gravar o stream em {}: {err}", raw_path.display()) };
+    }
     let stderr = std::fs::read(&err_path).map(|b| tail(&String::from_utf8_lossy(&b), 2000)).unwrap_or_default();
     Exit { code, timed_out, stderr }
 }

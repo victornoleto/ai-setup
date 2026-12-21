@@ -589,3 +589,15 @@ fn ultima_linha_sem_quebra_nao_se_perde() {
     let seen: usize = (0..60).map(|_| json_lines(&t, "printf '{\"ok\": 1}'").0).sum();
     assert_eq!(seen, 60);
 }
+
+#[test]
+fn stream_que_nao_grava_encerra_a_chamada_com_erro() {
+    let t = tmp();
+    std::os::unix::fs::symlink("/dev/full", t.path.join("raw")).unwrap(); // toda gravação falha com ENOSPC
+    let started = Instant::now();
+    for script in ["echo '{\"a\":1}'", "echo '{\"a\":1}'; sleep 30", "printf '{\"a\":1}'"] {
+        let exit = block_on(run_process(&argv(script), None, &t.path, &[], 60.0, &t.path.join("raw"), None, &mut |_| {}));
+        assert!(exit.code != 0 && !exit.timed_out && exit.stderr.contains("gravar o stream"), "{script}: código {}, {:?}", exit.code, exit.stderr);
+    }
+    assert!(started.elapsed() < Duration::from_secs(10)); // o grupo foi encerrado
+}
