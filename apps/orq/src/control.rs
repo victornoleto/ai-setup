@@ -314,6 +314,19 @@ impl Engine {
                 self.launch_redraft(&id);
                 yes(format!("{id}: o planejador vai refazer o rascunho com a instrução"))
             }
+            "narrate" => {
+                let current = || files.iter().find(|f| s.get(&stem(f), "phase").is_some_and(|p| p != "done")).cloned();
+                let file = if rest.is_empty() { current() } else { find_task(&files, &rest) };
+                let Some(file) = file else {
+                    return no(if rest.is_empty() { "nenhuma tarefa em curso: diga qual (/narrate NN)".to_string() } else { format!("tarefa '{rest}' não existe") });
+                };
+                let id = stem(&file);
+                if self.launch_narration(&id) {
+                    yes(format!("{id}: resumo pedido ao narrador; aparece na aba Resumo do painel"))
+                } else {
+                    yes(format!("{id}: o narrador já está escrevendo o resumo"))
+                }
+            }
             "pause" => {
                 self.paused.set(true);
                 yes("pausa no próximo ponto seguro (fim da chamada atual)")

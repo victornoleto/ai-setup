@@ -318,3 +318,67 @@ fn new_abre_o_wizard() {
     assert!(text.contains("Use a skill orq-setup") && text.contains(&format!("Fila (destino): {}", q.display())) && text.contains("ainda não tem tarefas"), "{text}");
     assert!(q.join("regras.md").exists());
 }
+
+// --- orq "texto": uma demanda pelo processo inteiro, assistida --------------------------------------------------------
+#[test]
+fn secao_verificar_vira_o_comando_de_verificacao() {
+    use orq::cli::verify_of;
+    assert_eq!(verify_of("# T\n\n## Verificar\n\n`cargo test --lib`\n").as_deref(), Some("cargo test --lib"));
+    assert_eq!(verify_of("## Verificar\n`<comando>`\n"), None); // o molde, sem preencher
+    assert_eq!(verify_of("## Verificar\n\n## Outra\n"), None);
+    assert_eq!(verify_of("sem seção"), None);
+}
+
+#[test]
+fn demanda_pontual_espera_a_aprovacao_do_plano_e_roda() {
+    let t = tmp();
+    let repo = t.path.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "-q"]);
+    commit_empty(&repo, "init");
+    // ORQ_HOME: o orq.toml global com todos os papéis no harness fake
+    let home = t.path.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let script = home.join("script.json");
+    std::fs::write(&script, json!({"plan": [plan()], "execute": [exec_ok()], "review": [approved()]}).to_string()).unwrap();
+    let global: String = read(concat!(env!("CARGO_MANIFEST_DIR"), "/orq.toml")).lines().map(|l| {
+        if l.starts_with("harness =") { "harness = \"fake\"\n".to_string() } else if l.starts_with("model =") { format!("model = \"{}\"\n", script.display()) } else { format!("{l}\n") }
+    }).collect();
+    std::fs::write(home.join("orq.toml"), global).unwrap();
+    let orq = |args: &[&str]| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_orq"));
+        cmd.args(args).current_dir(&repo).env("ORQ_HOME", &home).env("HOME", &home).env("XDG_CONFIG_HOME", home.join("cfg")).env("XDG_STATE_HOME", t.path.join("state"));
+        cmd
+    };
+    assert_eq!(orq(&["stauts"]).output().unwrap().status.code(), Some(1)); // uma palavra só não vira demanda
+    assert!(!t.path.join("state").exists());
+
+    let demand = "Criar o arquivo a.txt com a linha a\n\n## Pronto quando\n- a.txt existe\n\n## Verificar\n`test -f a.txt`\n";
+    let mut child = orq(&[demand, "--no-refine", "--headless"]).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    // modo assistido: o plano fica esperando o dono, sem prazo
+    let runs = t.path.join("state/orq/do");
+    let state_file = || std::fs::read_dir(&runs).ok()?.flatten().next().map(|d| d.path().join("orq/runs")).and_then(|r| std::fs::read_dir(r).ok()?.flatten().next()).map(|d| d.path());
+    let mut ask = Value::Null;
+    for _ in 0..200 {
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        if let Some(run) = state_file() {
+            ask = serde_json::from_str::<Value>(&read(run.join("state.json"))).map(|s| s["open_ask"].clone()).unwrap_or(Value::Null);
+            if ask["kind"] == "plans" {
+                break;
+            }
+        }
+    }
+    assert!(ask["kind"] == "plans" && ask["deadline"].is_null(), "{ask}");
+    assert!(child.try_wait().unwrap().is_none()); // nada roda antes da resposta
+    let run = state_file().unwrap();
+    assert!(orq(&["send", run.to_str().unwrap(), &format!("/answer {} 1", ask["id"].as_str().unwrap())]).status().unwrap().success());
+    let out = child.wait_with_output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("verificação automática: `test -f a.txt`"));
+    assert_eq!(read(repo.join("a.txt")), "a\n");
+    let events: Vec<Value> = read(run.join("events.jsonl")).lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+    let kinds: Vec<&str> = events.iter().map(|e| e["type"].as_str().unwrap()).collect();
+    assert!(kinds.contains(&"verify") && events.iter().any(|e| e["type"] == "task_end" && e["result"] == "ok"), "{kinds:?}");
+    // é um run dir comum: status e review funcionam nele
+    assert!(String::from_utf8_lossy(&orq(&["status", run.to_str().unwrap()]).output().unwrap().stdout).contains("01-criar-o-arquivo-a"));
+}

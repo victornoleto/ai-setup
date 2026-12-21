@@ -159,11 +159,19 @@ impl Engine {
                 let p = Problem { result: st(&open, "kind").into(), reason: st(&open, "reason").into(), phase: asked };
                 phase = self.problem(t, p, Some(open)).await?;
             }
+            let ran = phase;
             phase = match self.step(t, phase).await {
                 Ok(next) => next,
-                Err(Flow::Problem(p)) => self.problem(t, p, None).await?,
+                Err(Flow::Problem(p)) => {
+                    self.narrate_auto(&t.id); // a tarefa vai parar numa pergunta: o dono lê o resumo antes de responder
+                    self.problem(t, p, None).await?
+                }
                 Err(other) => return Err(other),
             };
+            // só depois de fase que trabalhou: as de passagem (limpeza, perguntas) não mudam o resumo
+            if matches!(ran, Phase::Plan | Phase::Exec | Phase::ExecAnswers | Phase::Verify | Phase::Review | Phase::Takeover | Phase::TakeoverAnswers | Phase::FinalVerify) {
+                self.narrate_auto(&t.id);
+            }
         }
     }
 

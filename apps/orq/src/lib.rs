@@ -8,6 +8,7 @@ pub mod engine;
 pub mod harness;
 pub mod intervene;
 pub mod journal;
+pub mod narrator;
 pub mod notify;
 pub mod store;
 pub mod val;

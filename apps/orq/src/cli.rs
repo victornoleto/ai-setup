@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 use std::rc::Rc;
 use std::time::Duration;
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use chrono::Local;
 use serde_json::{Value, json};
 
@@ -20,6 +20,9 @@ use crate::{council, journal, notify, wizard};
 
 pub const USAGE: &str = "\
 Uso:
+  orq \"<demanda>\" [--file demanda.md] [--no-refine] [--repo DIR] [--account N] [--headless]
+                                 uma demanda só, assistida: refina com você, você aprova o plano, e ela passa por
+                                 plano → execução → verificação → revisão (a fila é N vezes esse mesmo processo)
   orq new <pasta> [--repo DIR]   cria <pasta>/orq/ e abre o wizard (sessão interativa com a skill orq-setup)
   orq check <pasta>              confere a fila antes de rodar
   orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--headless]
@@ -28,7 +31,7 @@ Uso:
   orq attach [run-dir]           reabre o painel (q desanexa; a execução continua)
   orq status [run-dir]           tarefas, custo e a pergunta aberta, com o comando que a responde
   orq review [run-dir]           o que conferir em cada tarefa: commits, como validar, pendências, diff
-  orq send [run-dir] \"/add …\" | \"/skip NN\" | \"/note …\" | \"/decision qid opção\" | \"/pause\" | \"/resume\" | \"/stop\"
+  orq send [run-dir] \"/add …\" | \"/skip NN\" | \"/note …\" | \"/decision qid opção\" | \"/narrate NN\" | \"/pause\" | \"/resume\" | \"/stop\"
   orq decide \"<pergunta>\" --option id=\"rótulo: detalhe\" --option id=\"…\" [--context \"…\"] [--repo DIR]
   orq notify setup | test         ntfy no celular: cria o tópico (~/.config/orq/notify.toml) / manda um teste
   orq selftest
@@ -282,7 +285,66 @@ fn cmd_runs(args: &Args) -> Result<i32> {
 
 fn cmd_run(args: &Args) -> Result<i32> {
     let Some(queue) = args.pos.first().map(PathBuf::from).filter(|q| q.is_dir()) else { bail!("informe a pasta da fila") };
-    let queue_dir = config::resolve_queue_dir(&queue);
+    run_queue(&queue, args)
+}
+
+/// O comando da seção `## Verificar` da demanda refinada (uma linha entre crases), se houver.
+pub fn verify_of(task_text: &str) -> Option<String> {
+    let mut lines = task_text.lines().skip_while(|l| l.trim() != "## Verificar").skip(1).map(str::trim).filter(|l| !l.is_empty());
+    let command = lines.next()?.trim_matches('`').trim().to_string();
+    (!command.is_empty() && !command.starts_with('#') && !command.starts_with('<')).then_some(command)
+}
+
+/// `orq "texto"`: uma demanda pelo processo inteiro, assistida. Refina com o dono (sessão interativa), grava a
+/// tarefa numa fila de 1 em `~/.local/state/orq/do/` e roda com `mode = "assisted"` (o plano espera a aprovação).
+fn cmd_do(args: &Args) -> Result<i32> {
+    let demand = match args.value("file") {
+        Some(file) => std::fs::read_to_string(file).with_context(|| format!("não consegui ler {file}"))?,
+        None => args.pos.join(" "),
+    };
+    if demand.trim().is_empty() {
+        bail!("a demanda está vazia");
+    }
+    let repo = match args.value("repo") {
+        Some(repo) => config::resolve(Path::new(repo)),
+        None => config::git_toplevel(&std::env::current_dir()?).ok_or_else(|| anyhow!("esta pasta não é um repositório git: rode de dentro do projeto ou passe --repo DIR"))?,
+    };
+    let name = crate::control::slug(&demand, 4);
+    let activity = crate::store::state_home().join("do").join(format!("{}-{name}", Local::now().format("%Y-%m-%d-%H%M%S")));
+    let queue = activity.join("orq");
+    std::fs::create_dir_all(&queue)?;
+    let task_file = queue.join(format!("01-{name}.md"));
+    std::fs::write(&task_file, format!("{}\n", demand.trim_end()))?;
+    let toml_text = |text: &str| toml::Value::String(text.to_string()).to_string();
+    let mut settings = format!("[run]\nrepo = {}\nmode = \"assisted\"\n", toml_text(&repo.to_string_lossy()));
+    std::fs::write(queue.join("orq.toml"), &settings)?;
+    let cfg = config::load(Some(&queue), &args.flags(), None)?;
+    if !args.on("no-refine") && std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
+        println!("orq: refinando a demanda com {} (sessão interativa). Ao sair dela, a execução começa.\n     tarefa: {}\n", cfg.roles["wizard"].label(), task_file.display());
+        let text = engine::prompt("refine", &[("REPO", repo.display().to_string()), ("TASK_FILE", task_file.display().to_string()), ("DEMAND", demand.trim().to_string())])?;
+        let code = wizard::interactive(&cfg, "wizard", &text, &repo)?;
+        if code != 0 {
+            bail!("a sessão de refinamento saiu com erro ({code}). A demanda ficou em {}: rode orq --file <esse arquivo> --no-refine para seguir sem refinar", task_file.display());
+        }
+    }
+    let text = std::fs::read_to_string(&task_file)?;
+    if text.trim().is_empty() {
+        bail!("a tarefa ficou vazia: {}", task_file.display());
+    }
+    if let Some(command) = verify_of(&text) {
+        settings += &format!("\n[verify]\ncommand = {}\n", toml_text(&command));
+        std::fs::write(queue.join("orq.toml"), &settings)?;
+        println!("orq: verificação automática: `{command}`");
+    }
+    if !text.contains("## Pronto quando") {
+        println!("orq: a tarefa não tem a seção \"## Pronto quando\": o revisor vai julgar sem critérios de aceite escritos.");
+    }
+    println!("orq: {}", task_file.display());
+    run_queue(&queue, args)
+}
+
+fn run_queue(queue: &Path, args: &Args) -> Result<i32> {
+    let queue_dir = config::resolve_queue_dir(queue);
     let cfg = config::load(Some(&queue_dir), &args.flags(), None)?;
     cfg.rules_text()?; // falha aqui, antes de criar o run dir
     for task in cfg.task_ids() {
@@ -501,8 +563,18 @@ fn dispatch(cmd: &str, rest: &[String]) -> Result<i32> {
         "notify" => cmd_notify(&Args::parse(rest, &[], &[])?),
         "selftest" => cmd_selftest(),
         _ => {
-            print!("{USAGE}");
-            Ok(1)
+            // Não é subcomando: uma frase entre aspas (ou --file) é a demanda do `orq "texto"`.
+            let all: Vec<String> = std::iter::once(cmd.to_string()).chain(rest.iter().cloned()).collect();
+            match Args::parse(&all, &["file", "repo", "account", "run-dir"], &["no-refine", "headless"]) {
+                Ok(args) if args.value("file").is_some() || args.pos.iter().any(|p| p.trim().contains(char::is_whitespace)) => cmd_do(&args),
+                _ => {
+                    print!("{USAGE}");
+                    if !cmd.starts_with('-') && cmd != "help" {
+                        eprintln!("\norq: comando desconhecido: {cmd} (para rodar uma demanda, escreva a frase entre aspas)");
+                    }
+                    Ok(1)
+                }
+            }
         }
     }
 }

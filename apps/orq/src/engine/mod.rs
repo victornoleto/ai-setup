@@ -406,7 +406,8 @@ impl Engine {
             };
             let on_session = |new_sid: &str| save_session(Some(new_sid), true, &account);
             let res = {
-                let _active = ActiveGuard::start(&self.s, tid);
+                // o narrador roda ao lado da chamada da tarefa: o tempo ativo é dela, não dele
+                let _active = ActiveGuard::start(&self.s, if role_name == "narrator" { "" } else { tid });
                 h.call(&req, &Sink { on_line: &on_line, on_session: &on_session }).await
             };
             self.s.add_cost(res.cost, tid, role_name);
@@ -420,6 +421,11 @@ impl Engine {
             let Some(error) = res.error.as_deref() else {
                 return finish(res.output, result_sid, tries, total_wait, cost_sum);
             };
+            if role_name == "narrator" {
+                // resumo é acessório: uma tentativa, sem espera de limite nem aviso no journal
+                self.s.log(&format!("{name} falhou ({error}): {}", crate::val::head(&res.message, 200)), tid);
+                return finish(None, result_sid, tries, total_wait, cost_sum);
+            }
             let adopt_session = |resume: &mut bool, sid: &mut Option<String>| {
                 if !*resume && res.session_id.is_some() {
                     *resume = true;

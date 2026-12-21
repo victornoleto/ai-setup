@@ -230,7 +230,8 @@ fn repo_regras_verificacao_e_entrega_por_tarefa() {
     assert_eq!(read(repo.join("a.txt")), "a\n");
     let mut prompts = Vec::new();
     walk(&e.s.dir.join("02-b/calls"), &mut prompts);
-    let prompts: Vec<&PathBuf> = prompts.iter().filter(|p| p.to_string_lossy().ends_with(".prompt.md")).collect();
+    // o narrador só resume o que aconteceu: não recebe as regras
+    let prompts: Vec<&PathBuf> = prompts.iter().filter(|p| p.to_string_lossy().ends_with(".prompt.md") && !p.file_name().unwrap().to_string_lossy().starts_with("narrate-")).collect();
     assert!(!prompts.is_empty() && prompts.iter().all(|p| read(p).contains("SECOND RULES")));
     assert_eq!(e.s.get_str("02-b", "repo").as_deref(), repo.to_str());
     assert_eq!(result(&e, "02-b"), "ok");

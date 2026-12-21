@@ -556,7 +556,9 @@ impl App {
 
     fn summary(&mut self, id: &str, width: usize) -> Vec<Line<'static>> {
         let dir = self.store.dir.join(id);
-        for name in ["narrative.md", "report.md"] {
+        // terminada: o report (entrega e como validar) vale mais que o último resumo do narrador, que é do meio do caminho
+        let done = self.rows.iter().any(|r| r.id == id && matches!(r.glyph.as_str(), "✓" | "✗" | "⊘"));
+        for name in if done { ["report.md", "narrative.md"] } else { ["narrative.md", "report.md"] } {
             if let Some(lines) = self.doc(&dir.join(name), width) {
                 return lines;
             }

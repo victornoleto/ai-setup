@@ -280,7 +280,8 @@ fn retomada_na_fase_de_arrumacao() {
 fn custo_por_tarefa_e_por_papel() {
     let t = tmp();
     let plan_q = json!({"summary": "s", "questions": [question()]});
-    let cfg = make_queue(&t.path, json!({"plan": [plan_q, plan()], "execute": [exec_ok()], "review": [approved()], "voter:vote": [vote("a")]}));
+    let script = json!({"plan": [plan_q, plan()], "execute": [exec_ok()], "review": [approved()], "voter:vote": [vote("a")]});
+    let cfg = make_queue_with(&t.path, script, Queue { extra_toml: "[narrator]\nauto = false\n", ..Default::default() }); // o narrador tem teste próprio
     let e = engine(&t.path, &cfg);
     assert!(run(&e));
     // o fake custa US$ 0,01 por chamada: plano + atualização do plano + revisão; 3 votos unânimes; 1 execução
@@ -290,6 +291,48 @@ fn custo_por_tarefa_e_por_papel() {
     assert_eq!(of(&e, "task_end")[0]["cost"], by);
     let md = read(e.s.dir.join("01-a/report.md"));
     assert!(md.contains("planejador US$ 0.03") && md.contains("conselho US$ 0.03") && md.contains("executor US$ 0.01"), "{md}");
+}
+
+// --- narrador -----------------------------------------------------------------------------------------------------
+fn narrated(e: &orq::engine::Engine, task: &str) -> usize {
+    std::fs::read_dir(e.s.dir.join(task).join("calls")).map_or(0, |d| d.flatten().filter(|f| f.file_name().to_string_lossy().starts_with("narrate-") && f.file_name().to_string_lossy().ends_with(".prompt.md")).count())
+}
+
+#[test]
+fn narrador_resume_a_tarefa_sem_segurar_a_fila() {
+    let t = tmp();
+    // o narrador dorme mais que a tarefa inteira: a fila termina sem esperar por ele
+    let slow = json!({"narrative": "### Feito\nNada.", "_sleep": 30});
+    let cfg = make_queue_with(&t.path, json!({"plan": [plan()], "execute": [exec_ok()], "review": [approved()], "narrate": [slow]}), Queue { extra_toml: "[narrator]\nauto = true\n", ..Default::default() });
+    let e = engine(&t.path, &cfg);
+    let started = std::time::Instant::now();
+    assert!(run(&e));
+    assert!(started.elapsed().as_secs() < 10);
+    assert_eq!(narrated(&e, "01-a"), 1); // um por vez: as fases seguintes não empilham outro
+    assert!(!e.s.dir.join("01-a/narrative.md").exists());
+    assert!(of(&e, "step").iter().all(|s| s["role"] != "narrator")); // não é etapa da tarefa
+}
+
+#[test]
+fn narrate_escreve_o_resumo_e_falha_so_no_log() {
+    let t = tmp();
+    let ok = json!({"narrative": "### Feito\n- a.txt criado\n\n### Precisa de você\nNada."});
+    let cfg = make_queue_with(&t.path, json!({"plan": [with(plan(), json!({"_sleep": 0.6}))], "execute": [exec_ok()], "review": [approved()],
+                                              "narrate": [ok, {"_error": "fatal", "_message": "boom"}]}), Queue { extra_toml: "[narrator]\nauto = true\n", ..Default::default() });
+    let e = engine(&t.path, &cfg);
+    e.s.send("/narrate 01", "teste").unwrap();
+    e.s.send("/narrate 9", "teste").unwrap();
+    assert!(run(&e));
+    let text = read(e.s.dir.join("01-a/narrative.md"));
+    assert!(text.starts_with("### Feito") && text.contains("a.txt criado"), "{text}");
+    let prompt_file = find(e.s.dir.join("01-a/calls"), "narrate-", ".prompt.md");
+    assert!(read(&prompt_file).contains("Tarefa `01-a`"));
+    assert!(notices(&e, "error").is_empty()); // a segunda narração falhou: só o orq.log sabe
+    assert!(read(&e.s.log_path).contains("falhou (fatal)"));
+    let replies: Vec<String> = e.s.top_map("command_results").values().map(|r| r.to_string()).collect();
+    assert!(replies.iter().any(|r| r.contains("resumo pedido ao narrador")) && replies.iter().any(|r| r.contains("tarefa '9' não existe")), "{replies:?}");
+    // custo do narrador entra na conta da tarefa
+    assert!(e.s.cost_by()["01-a"]["narrator"].as_f64().unwrap() > 0.0);
 }
 
 #[test]
