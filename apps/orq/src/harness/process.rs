@@ -161,18 +161,21 @@ pub async fn run_process(
             let mut reader = BufReader::new(stdout);
             let mut buf: Vec<u8> = Vec::new();
             let mut deadline: Option<Instant> = None;
+            let mut keep = |line: &[u8]| {
+                let _ = std::io::Write::write_all(&mut raw, line);
+                if let Ok(ev) = serde_json::from_slice::<Value>(line) {
+                    if ev.is_object() {
+                        on_json(&ev);
+                    }
+                }
+            };
             loop {
                 tokio::select! {
                     read = reader.read_until(b'\n', &mut buf) => {
                         if !matches!(read, Ok(n) if n > 0) {
                             break;
                         }
-                        let _ = std::io::Write::write_all(&mut raw, &buf);
-                        if let Ok(ev) = serde_json::from_slice::<Value>(&buf) {
-                            if ev.is_object() {
-                                on_json(&ev);
-                            }
-                        }
+                        keep(&buf);
                         buf.clear();
                     }
                     exit = child.wait(), if status.is_none() => {
@@ -186,6 +189,9 @@ pub async fn run_process(
                         break;
                     }
                 }
+            }
+            if !buf.is_empty() {
+                keep(&buf); // a última linha pode não ter quebra
             }
             match status {
                 Some(status) => Some(status),

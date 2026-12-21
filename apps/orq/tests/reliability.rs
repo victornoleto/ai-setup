@@ -572,3 +572,20 @@ fn espera_pela_resposta_para_se_a_gravacao_falha() {
     let out = block_on(async { tokio::time::timeout(Duration::from_secs(3), intervene::wait(&e, &mut ask)).await });
     assert!(matches!(out, Ok(Err(Flow::Fatal(_)))), "{out:?}");
 }
+
+// --- o stream do processo --------------------------------------------------------------------------------------------
+fn json_lines(t: &Tmp, script: &str) -> (usize, String, orq::harness::process::Exit) {
+    let (mut seen, raw) = (0, t.path.join("raw"));
+    let exit = block_on(run_process(&argv(script), None, &t.path, &[], 10.0, &raw, None, &mut |_| seen += 1));
+    (seen, read(&raw), exit)
+}
+
+#[test]
+fn ultima_linha_sem_quebra_nao_se_perde() {
+    let t = tmp();
+    // com um neto segurando o stdout, a perda era certa; sem ele, 1 em 20
+    let (seen, raw, _) = json_lines(&t, "sleep 30 & printf '{\"ok\": 1}'; sleep 0.2");
+    assert!(seen == 1 && raw == "{\"ok\": 1}", "vistos {seen}, no disco: {raw:?}");
+    let seen: usize = (0..60).map(|_| json_lines(&t, "printf '{\"ok\": 1}'").0).sum();
+    assert_eq!(seen, 60);
+}
