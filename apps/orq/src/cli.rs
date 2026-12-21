@@ -92,6 +92,7 @@ impl Args {
 }
 
 fn load_run_cfg(store: &RunStore, args: &Args) -> Result<Config> {
+    store.healthy()?;
     let queue = PathBuf::from(store.top("queue").and_then(|v| v.as_str().map(str::to_string)).ok_or_else(|| anyhow!("{} não é um run dir", store.dir.display()))?);
     if let Some(mut raw) = store.top("config").filter(truthy) {
         if let Some(account) = args.value("account") {

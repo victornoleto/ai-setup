@@ -499,3 +499,43 @@ fn fim_do_log_sem_ler_o_arquivo_inteiro() {
     assert_eq!(tail_lines(&log, 2), ["linha 49999", "linha 50000"]);
     assert!(tail_lines(&t.path.join("nao-existe.log"), 5).is_empty());
 }
+
+// --- estado e eventos que não abrem ou não gravam ------------------------------------------------------------------
+fn truncate(path: &std::path::Path) -> String {
+    let text = read(path);
+    let half = text[..text.len() / 2].to_string();
+    std::fs::write(path, &half).unwrap();
+    half
+}
+
+/// O state.json existe e não abre como JSON: ninguém grava por cima, nem o motor nem o painel.
+#[test]
+fn estado_ilegivel_nao_e_sobrescrito() {
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, script()));
+    e.s.set("01-a", "phase", json!("review"));
+    let broken = truncate(&e.s.state_path);
+    let mut app = orq::tui::app::App::new(&e.s.dir, false);
+    app.refresh();
+    e.s.set_top("x", json!(1));
+    let err = e.s.healthy().unwrap_err().to_string();
+    assert!(err.contains("state.json") && err.contains("JSON"), "{err}");
+    assert_eq!(read(&e.s.state_path), broken);
+    // arquivo que não existe continua valendo como estado vazio
+    let s = RunStore::new(&t.path.join("nova"));
+    assert!(s.healthy().is_ok() && s.top("queue").is_none());
+}
+
+#[test]
+fn resume_com_estado_ilegivel_nao_recomeca_a_tarefa() {
+    let t = tmp();
+    let cfg = make_queue(&t.path, script());
+    let e = engine(&t.path, &cfg);
+    assert!(run(&e));
+    let broken = truncate(&e.s.state_path);
+    assert!(block_on(reopen(&e, &cfg).run()).is_err());
+    assert_eq!(read(cfg.repo().join("a.txt")), "a\n"); // a tarefa pronta não rodou de novo
+    let out = orq(&["resume", e.s.dir.to_str().unwrap(), "--headless"], &t.path.join("s"));
+    assert!(!out.status.success() && text(&out.stderr).contains("não abre como JSON"), "{}", text(&out.stderr));
+    assert_eq!(read(&e.s.state_path), broken);
+}

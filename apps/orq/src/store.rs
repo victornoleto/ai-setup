@@ -142,6 +142,8 @@ fn round(x: f64, places: i32) -> f64 {
 struct Inner {
     state: Value,
     state_stamp: Option<Stamp>,
+    /// O state.json existe e não abre como JSON: nada é gravado por cima dele.
+    state_broken: bool,
     events: Arc<Vec<Value>>,
     event_stamp: Option<Stamp>,
     event_pos: u64,
@@ -358,10 +360,9 @@ impl RunStore {
         if now_stamp.is_some() && now_stamp == inner.state_stamp {
             return;
         }
-        inner.state = std::fs::read_to_string(&self.state_path)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_else(|| json!({"tasks": {}}));
+        let state = std::fs::read_to_string(&self.state_path).ok().and_then(|text| serde_json::from_str(&text).ok()).filter(Value::is_object);
+        inner.state_broken = now_stamp.is_some() && state.is_none();
+        inner.state = state.unwrap_or_else(|| json!({"tasks": {}}));
         inner.state_stamp = now_stamp;
     }
 
@@ -376,8 +377,14 @@ impl RunStore {
         self.with_state(Value::clone)
     }
 
-    /// Erro se alguma gravação do estado falhou (disco cheio, permissão): seguir seria perder a retomada.
+    /// Erro se o estado não abre ou se alguma gravação dele falhou (disco cheio, permissão): seguir seria perder a
+    /// retomada.
     pub fn healthy(&self) -> Result<()> {
+        let mut inner = self.inner.lock().unwrap();
+        self.refresh_state(&mut inner);
+        if inner.state_broken {
+            bail!("{} existe e não abre como JSON; nada foi gravado por cima. Restaure o arquivo antes de continuar", self.state_path.display());
+        }
         if self.write_failed.load(Ordering::Relaxed) {
             anyhow::bail!("não foi possível gravar {}; a execução parou para não perder o estado", self.state_path.display());
         }
@@ -388,10 +395,11 @@ impl RunStore {
     fn mutate<T>(&self, f: impl FnOnce(&mut Map<String, Value>) -> T) -> T {
         let mut inner = self.inner.lock().unwrap();
         self.refresh_state(&mut inner);
-        if !inner.state.is_object() {
-            inner.state = json!({});
-        }
         let out = f(inner.state.as_object_mut().unwrap());
+        if inner.state_broken {
+            self.write_failed.store(true, Ordering::Relaxed);
+            return out;
+        }
         let text = serde_json::to_string_pretty(&inner.state).unwrap_or_default();
         if let Err(err) = write_atomic(&self.state_path, &text) {
             eprintln!("orq: {err:#}");

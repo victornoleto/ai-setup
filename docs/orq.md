@@ -347,6 +347,8 @@ Etiquetas do journal e da timeline: **[PRECISA DE VOCÊ]**, **[INTERVENÇÃO]**,
 - Timeout por chamada (`call_timeout`, 4 h) e orçamento por tarefa e por execução (`[loop] max_task_time`,
   `max_run_cost`): estourou, a fila pergunta em vez de seguir gastando. Erro transitório tem nova tentativa. No limite de uso, espera o reset
   (até `limit_max_wait`, 8 h) ou troca de conta.
+- `state.json` que existe e não abre como JSON nunca é gravado por cima: o motor (e o `orq resume`) para com erro até
+  você restaurar o arquivo.
 - `Ctrl-C`/`kill` no motor registram "interrompido"; `orq resume` continua da fase em curso. IDs de sessão são
   persistidos assim que conhecidos (antes da chamada quando o harness permite escolher o ID). A retomada do
   Codex preserva o acesso somente leitura. O encerramento aguarda até 1 s após TERM e usa KILL no grupo restante.
