@@ -154,7 +154,7 @@ pub fn eta(events: &[&Value], rows: &[TaskRow], at: f64, tasks: &Value) -> Optio
     Some(at + avg * pending + current)
 }
 
-fn clock(epoch_secs: f64) -> String {
+pub fn clock(epoch_secs: f64) -> String {
     Local.timestamp_opt(epoch_secs as i64, 0).single().map_or(String::new(), |d| d.format("%H:%M").to_string())
 }
 

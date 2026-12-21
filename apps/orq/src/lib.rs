@@ -11,5 +11,6 @@ pub mod journal;
 pub mod notify;
 pub mod store;
 pub mod val;
+pub mod tui;
 pub mod view;
 pub mod wizard;

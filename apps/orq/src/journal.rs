@@ -196,7 +196,7 @@ fn bullets(items: &[Value]) -> String {
     items.iter().map(|i| format!("- {}", esc(i))).collect::<Vec<_>>().join("\n")
 }
 
-fn section(e: &Value) -> Option<String> {
+pub fn section(e: &Value) -> Option<String> {
     Some(match st(e, "type") {
         "plan" => {
             let kind = if truthy(g(e, "revised")) {

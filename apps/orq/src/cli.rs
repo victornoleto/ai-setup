@@ -219,10 +219,15 @@ fn start(store: Rc<RunStore>, cfg: Config, args: &Args, resumed: bool) -> Result
 }
 
 fn attach(store: &RunStore) -> Result<i32> {
-    // O painel entra na etapa da TUI; até lá, o estado em texto.
-    print_status(store);
+    if !(std::io::stdout().is_terminal() && std::io::stdin().is_terminal()) {
+        print_status(store); // sem terminal não há painel: o estado em texto
+        return Ok(0);
+    }
+    let config = store.top("config").unwrap_or_default();
+    let motion = g(g(&config, "ui"), "motion").as_bool().unwrap_or(true) && std::env::var_os("NO_MOTION").is_none();
+    crate::tui::app::run(&store.dir, motion)?;
     if store.engine_alive() {
-        println!("O motor segue em segundo plano. Acompanhe com: orq status {}", store.dir.display());
+        println!("Painel fechado; o motor segue em segundo plano. Reabra com: orq attach {}", store.dir.display());
     } else {
         println!("Motor parado. journal: {}", store.journal_path.display());
     }
