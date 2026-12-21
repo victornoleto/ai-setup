@@ -281,3 +281,34 @@ fn etapas_e_tempo_por_ferramenta() {
     assert!(text[0].starts_with("fluxo: ") && text.iter().any(|l| l.starts_with("▶ ") && l.contains("em curso")), "{text:#?}");
     assert!(text.iter().any(|l| l.contains("build/test 30 s")), "{text:#?}");
 }
+
+/// A proposta do operador espera a janela aberta fechar: não apaga o texto nem aproveita uma tecla dele.
+#[test]
+fn proposta_do_operador_espera_a_janela_aberta_fechar() {
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, json!({})));
+    let mut app = App::new(&e.s.dir, false);
+    let mut ids = Vec::new();
+    for text in ["pule", "anote"] {
+        press(&mut app, KeyCode::Char('i'));
+        press(&mut app, KeyCode::Tab);
+        type_text(&mut app, text);
+        press(&mut app, KeyCode::Enter);
+        ids.push(serde_json::from_str::<Value>(read(&e.s.inbox_path).lines().last().unwrap()).unwrap()["id"].clone());
+    }
+    press(&mut app, KeyCode::Char('i')); // já escreve a próxima instrução
+    type_text(&mut app, "use a");
+    e.s.event("operator", json!({"id": ids[0], "reply": "primeira", "commands": ["/skip 01"]}));
+    e.s.event("operator", json!({"id": ids[1], "reply": "segunda", "commands": ["/note x"]}));
+    app.refresh();
+    type_text(&mut app, " versao");
+    assert_eq!(inbox(&e.s.dir), ["/ask pule", "/ask anote"]);
+    assert!(screen(&mut app, 100, 24).contains("use a versao"));
+    press(&mut app, KeyCode::Enter);
+    let out = screen(&mut app, 100, 24);
+    assert!(out.contains("primeira") && !out.contains("segunda"), "{out}");
+    press(&mut app, KeyCode::Char('n'));
+    assert!(screen(&mut app, 100, 24).contains("segunda"));
+    press(&mut app, KeyCode::Char('y'));
+    assert_eq!(inbox(&e.s.dir)[2..], ["/note --task 01-a use a versao", "/note x"]);
+}

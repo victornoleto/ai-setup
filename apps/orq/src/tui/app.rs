@@ -1,6 +1,6 @@
 //! A tela: cabeçalho fixo, faixa da pergunta aberta e cinco abas. O que não precisa estar sempre à vista (stream,
 //! linha do tempo, journal) mora na própria aba. Estado sempre com símbolo e palavra, nunca só cor.
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -155,6 +155,8 @@ pub struct App {
     overlay: Option<Overlay>,
     toast: Option<(String, Instant)>,
     pending_ops: HashSet<String>,
+    /// Propostas do operador (resposta, comandos) à espera de a janela aberta fechar, em ordem.
+    proposals: VecDeque<(String, Vec<String>)>,
     diffs: HashMap<String, (f64, bool, Option<Diff>)>,
     docs: HashMap<PathBuf, (Stamp, usize, Vec<Line<'static>>)>,
     splits: SplitCache,
@@ -188,6 +190,7 @@ impl App {
             overlay: None,
             toast: None,
             pending_ops: HashSet::new(),
+            proposals: VecDeque::new(),
             diffs: HashMap::new(),
             docs: HashMap::new(),
             splits: SplitCache::new(),
@@ -208,13 +211,14 @@ impl App {
             let e = &self.events[i];
             if st(e, "type") == "operator" && self.pending_ops.remove(st(e, "id")) {
                 let commands = g(e, "commands").as_array().into_iter().flatten().filter_map(|c| c.as_str().map(str::to_string)).collect();
-                self.overlay = Some(Overlay::Confirm { reply: st(e, "reply").to_string(), commands });
+                self.proposals.push_back((st(e, "reply").to_string(), commands));
             }
             if let Some(line) = view::timeline_line(e) {
                 self.timeline.push((i, line));
             }
         }
         self.seen = self.events.len();
+        self.next_proposal();
         if following {
             self.timeline_at = self.timeline.len().saturating_sub(1);
         }
@@ -414,6 +418,12 @@ impl App {
         }
     }
 
+    fn next_proposal(&mut self) {
+        if self.overlay.is_none() {
+            self.overlay = self.proposals.pop_front().map(|(reply, commands)| Overlay::Confirm { reply, commands });
+        }
+    }
+
     fn overlay_key(&mut self, key: KeyEvent) {
         let Some(overlay) = self.overlay.as_mut() else { return };
         match overlay {
@@ -473,6 +483,7 @@ impl App {
         }
         if self.overlay.is_some() {
             self.overlay_key(key);
+            self.next_proposal();
             return Outcome::Continue;
         }
         let at = TABS.iter().position(|t| t.0 == self.tab).unwrap_or(0);

@@ -173,7 +173,7 @@ Visão mostra só a lista.
 | Ação | Comando | Efeito |
 |---|---|---|
 | nota | `/note <texto> [--task NN]` | instrução para o próximo prompt da tarefa (ou da fila) e das seguintes |
-| operador | `/ask <texto>` | o **operador** (LLM, só leitura) responde e propõe comandos; `y` aplica, `n` descarta |
+| operador | `/ask <texto>` | o **operador** (LLM, só leitura) responde e propõe comandos; `y` aplica, `n` descarta; com outra janela aberta, a proposta espera ela fechar |
 | nova tarefa | `/add <texto> [--after NN]` | cria a tarefa na fila (no fim, ou `NNa-…` logo depois da NN) |
 | refazer plano | `/plan NN <instrução>` | o planejador refaz o rascunho de uma tarefa pendente |
 | pular | `/skip NN` (`/unskip NN` devolve) | pula uma tarefa pendente |
