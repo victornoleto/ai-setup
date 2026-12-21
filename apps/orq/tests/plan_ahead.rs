@@ -271,3 +271,64 @@ fn rascunho_refeito_que_falha_volta_a_pergunta() {
     });
     assert!(of(&e, "exec").is_empty() && notices(&e, "error").iter().any(|n| n["text"].as_str().unwrap().contains("não refez o rascunho")));
 }
+
+fn revalidations(e: &Engine) -> usize {
+    e.fake_calls().iter().filter(|c| c.name == "plan-revalidate").count()
+}
+
+/// Aprovado, o plano é o que você leu: nenhuma segunda chamada ao planejador o reescreve antes da execução.
+#[test]
+fn plano_aprovado_no_assistido_nao_e_revalidado() {
+    let t = tmp();
+    let e = engine(&t.path, &assisted(&t, script()));
+    assert!(run_with(&e, async {
+        let first = answer(&e, "", "troque a abordagem").await;
+        e.s.event("plan_edit", json!({"task": "01-a", "manual": true})); // a edição à mão já está no arquivo aprovado
+        answer(&e, &first, "1").await;
+    }));
+    assert!(result(&e, "01-a") == "ok" && revalidations(&e) == 0);
+}
+
+#[test]
+fn instrucao_nao_aplicada_ao_plano_aprovado_ainda_revalida() {
+    // /plan que falhou, /plan que levantou dúvida e texto da tarefa editado depois do rascunho
+    for (redraft, cmd) in [(json!({"_error": "fatal"}), "/plan 01 use sqlite"), (json!({"summary": "s", "questions": [question()]}), "/plan 01 use sqlite"), (plan(), "")] {
+        let t = tmp();
+        let e = engine(&t.path, &assisted(&t, with(script(), json!({"plan": [plan(), redraft, plan()]}))));
+        assert!(run_with(&e, async {
+            let id = asked(&e, "").await;
+            if cmd.is_empty() {
+                e.s.notice("control", "Texto da tarefa editado pelo painel.", "01-a");
+            } else {
+                e.s.send(cmd, "").unwrap(); // ainda em curso quando a aprovação chega: a execução espera por ele
+            }
+            e.s.send(&format!("/answer {id} 1"), "").unwrap();
+        }));
+        assert_eq!(revalidations(&e), 1, "{cmd}");
+    }
+}
+
+#[test]
+fn plan_em_curso_na_aprovacao_e_aplicado_sem_revalidar() {
+    let t = tmp();
+    let e = engine(&t.path, &assisted(&t, with(script(), json!({"plan": [plan(), with(plan(), json!({"_sleep": 0.3}))]}))));
+    assert!(run_with(&e, async {
+        let id = asked(&e, "").await;
+        e.s.send("/plan 01 use sqlite", "").unwrap();
+        e.s.send(&format!("/answer {id} 1"), "").unwrap();
+    }));
+    assert!(revalidations(&e) == 0);
+    let ty = types(&e);
+    assert!(ty.iter().rposition(|x| x == "plan") < ty.iter().position(|x| x == "exec"));
+}
+
+#[test]
+fn tarefa_que_terminou_depois_da_aprovacao_revalida_a_seguinte() {
+    let t = tmp();
+    let cfg = assisted(&t, script());
+    std::fs::write(cfg.queue_dir.join("02-b.md"), "Tarefa 02-b").unwrap();
+    let e = engine(&t.path, &cfg);
+    assert!(run_with(&e, async { answer(&e, "", "1").await; }));
+    let revalidated: Vec<bool> = ["01-a", "02-b"].iter().map(|t| calls(&e, t).contains(&"plan-revalidate".to_string())).collect();
+    assert_eq!(revalidated, [false, true]);
+}

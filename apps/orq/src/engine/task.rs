@@ -209,6 +209,11 @@ impl Engine {
                 if let Some(redraft) = pending {
                     let _ = redraft.await; // /plan ainda rodando na mesma sessão: espera terminar
                 }
+                // só o rascunho recém-aprovado: um "voltar ao plano" depois dele passa pelo planejador
+                if self.assisted() && s.get_str(&t.id, "draft").as_deref() == Some("draft") && self.approved_plan_holds(t) {
+                    s.set(&t.id, "draft", json!("approved"));
+                    return Ok(Phase::Exec); // as dúvidas do rascunho já foram resolvidas (finish_draft)
+                }
                 let before = self.repo_mark(t);
                 let (mut out, mut sid, mut revalidated) = (None, None, false);
                 if s.get(&t.id, "draft").is_some() && psid.is_some() {

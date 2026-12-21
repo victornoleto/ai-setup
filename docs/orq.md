@@ -298,7 +298,8 @@ Com `[plan] ahead = true`, você lê e ajusta o plano de cada tarefa antes de a 
    resposta, começa sozinha. "Parar a fila" encerra o motor; `orq resume` começa a executar sem perguntar de novo.
 3. **Seus ajustes**: no painel, `e` na seção Plano abre o `plan.md` no `$EDITOR` (evento `plan_edit`); a ação
    "refazer plano" (`/plan NN <instrução>`) pede outro rascunho ao planejador. Os dois viram restrição da revalidação.
-4. **Revalidação**: quando a tarefa começa, a mesma sessão do planejador confere as premissas contra o que as
+4. **Revalidação** (no `orq "texto"`, só se algo mudou desde a aprovação: uma tarefa terminou, o texto da tarefa foi
+   editado ou uma instrução sua não entrou no plano): quando a tarefa começa, a mesma sessão do planejador confere as premissas contra o que as
    anteriores entregaram de fato e confirma ou atualiza o plano. Se falhar, a tarefa planeja do zero.
 
 Na linha do tempo, o plano aparece como `rascunho`, `rascunho refeito` ou `revalidado`. Rascunho, refação e

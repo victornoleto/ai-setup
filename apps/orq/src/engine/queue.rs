@@ -8,7 +8,7 @@ use super::{CallOpts, Engine, Flow, OK_RESULTS, R, hms, prompt};
 use crate::config::{parse_duration, stem};
 use crate::intervene;
 use crate::store::now;
-use crate::val::{g, num, slice, st};
+use crate::val::{arr, g, num, slice, st};
 
 impl Engine {
     /// `[run] mode = "assisted"` (o `orq "texto"`): o dono aprova o plano, sem prazo.
@@ -111,11 +111,31 @@ impl Engine {
         }
         let before = self.repo_mark(t);
         let sid = self.s.get_str(&t.id, "planner_sid");
-        let text = self.revalidate_prompt(t)?;
+        let (text, edits) = (self.revalidate_prompt(t)?, self.plan_edits(t).len());
+        self.s.set(&t.id, "partial_answers", Value::Null); // as dúvidas são as do rascunho novo
         let (out, sid) = self.call(Some(t), "planner", &format!("plan-redraft-{}", hms()), "plan", &text, CallOpts::resume(sid)).await?;
         let Some(out) = out else { return Ok(false) };
         self.warn_if_wrote(t, "O planejador", &before);
-        self.finish_draft(t, sid, out, true).await
+        let ok = self.finish_draft(t, sid, out, true).await?;
+        if ok {
+            self.s.set(&t.id, "edits_applied", json!(edits));
+        }
+        Ok(ok)
+    }
+
+    /// O plano que o dono aprovou ainda vale como está? Não, se uma tarefa terminou desde então, se há instrução que
+    /// não entrou no plano (um `/plan` que falhou ou levantou dúvida) ou se o texto da tarefa mudou depois dele.
+    pub(crate) fn approved_plan_holds(&self, t: &Task) -> bool {
+        let events = self.s.events();
+        let is = |e: &Value, kind: &str| st(e, "type") == kind && st(e, "task") == t.id;
+        let Some(approved) = events.iter().rposition(|e| st(e, "type") == "ask_answer" && st(e, "kind") == "plans" && st(e, "action") == "start") else {
+            return false;
+        };
+        let planned = events.iter().rposition(|e| is(e, "plan")).unwrap_or(0);
+        let applied = self.s.get_i64(&t.id, "edits_applied", 0) as usize;
+        !(events[approved..].iter().any(|e| st(e, "type") == "task_end")
+            || self.plan_edits(t).iter().skip(applied).any(|e| !st(e, "instruction").is_empty())
+            || events[planned..].iter().any(|e| is(e, "notice") && st(e, "kind") == "control"))
     }
 
     /// Resolve as dúvidas de um rascunho e o registra. → false se o conselho ou o planejador falhou.
@@ -202,12 +222,14 @@ impl Engine {
         Ok(true)
     }
 
-    fn plan_edits(&self, t: &Task) -> String {
+    fn plan_edits(&self, t: &Task) -> Vec<Value> {
+        self.s.events().iter().filter(|e| st(e, "type") == "plan_edit" && st(e, "task") == t.id).cloned().collect()
+    }
+
+    fn plan_edits_text(&self, t: &Task) -> String {
         let lines: Vec<String> = self
-            .s
-            .events()
+            .plan_edits(t)
             .iter()
-            .filter(|e| st(e, "type") == "plan_edit" && st(e, "task") == t.id)
             .map(|e| {
                 let what = match st(e, "instruction") {
                     "" => "O dono editou o plano à mão: o texto que está no arquivo é dele.".to_string(),
@@ -224,7 +246,7 @@ impl Engine {
             ("PLAN_FILE", t.plan_file.display().to_string()),
             ("TASK", t.text.trim_end_matches('\n').to_string()),
             ("PROGRESS", self.progress(t)),
-            ("EDITS", self.plan_edits(t)),
+            ("EDITS", self.plan_edits_text(t)),
         ])
     }
 
@@ -243,6 +265,7 @@ impl Engine {
             }
             let Ok(t) = me.make_task(&file) else { return };
             let Ok(text) = me.revalidate_prompt(&t) else { return };
+            let edits = me.plan_edits(&t).len();
             let opts = CallOpts { sid: me.s.get_str(&id, "planner_sid"), resume: true, ungated: true, ..Default::default() };
             let out = me.call(Some(&t), "planner", &format!("plan-redraft-{}", hms()), "plan", &text, opts).await;
             let Ok((Some(out), _)) = out else {
@@ -250,6 +273,9 @@ impl Engine {
                 return;
             };
             // dúvida nova aqui não vai ao conselho: a revalidação, quando a tarefa começar, a levanta de novo
+            if arr(&out, "questions").is_empty() {
+                me.s.set(&id, "edits_applied", json!(edits));
+            }
             me.s.event("plan", json!({"task": id, "summary": g(&out, "summary"), "plan_rel": format!("{id}/plan.md"), "draft": true, "revised": true}));
         });
         self.redrafts.borrow_mut().insert(tid.to_string(), job);
