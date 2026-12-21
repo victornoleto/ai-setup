@@ -52,8 +52,8 @@ impl Engine {
         }
         self.s.set_top("plan_ahead", json!({"phase": "approve"}));
         let approved = self.approve_plans().await;
-        // parar na aprovação também conta como visto: o resume começa a executar
-        if matches!(approved, Ok(()) | Err(Flow::Stop)) {
+        // parar na aprovação também conta como visto: o resume começa a executar. No assistido, só a resposta aprova
+        if approved.is_ok() || (matches!(approved, Err(Flow::Stop)) && !self.assisted()) {
             self.s.set_top("plan_ahead", json!({"phase": "done"}));
         }
         approved

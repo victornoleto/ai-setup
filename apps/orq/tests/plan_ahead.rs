@@ -228,3 +228,17 @@ fn rascunho_que_falha_no_assistido_pergunta_em_vez_de_executar() {
     let drafts: Vec<String> = e2.fake_calls().iter().filter(|c| c.name == "plan-draft").map(|c| c.prompt.clone()).collect();
     assert!(drafts.len() == 2 && drafts[1].contains("leia o README antes"));
 }
+
+#[test]
+fn parar_na_aprovacao_do_assistido_pergunta_de_novo_no_resume() {
+    let t = tmp();
+    let cfg = assisted(&t, script());
+    let e = engine(&t.path, &cfg);
+    let mut first = String::new();
+    assert!(run_with(&e, async { first = answer(&e, "", "2").await; }));
+    e.s.set_top("control", json!({"paused": false, "stop": false}));
+    let e2 = reopen(&e, &cfg);
+    run_while(&e2, async { asked(&e2, &first).await; });
+    assert!(of(&e2, "exec").is_empty() && e2.s.open_ask().unwrap()["kind"] == "plans");
+    assert!(e2.fake_calls().is_empty()); // o rascunho é o mesmo
+}
