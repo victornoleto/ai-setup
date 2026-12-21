@@ -54,7 +54,7 @@ echo '. "$HOME/.ai-setup/adapters/shell/aliases.sh"' >> ~/.bashrc   # ou ~/.zshr
 ```
 
 Abra um terminal novo. A linha traz os aliases (`claude2`, `xclaude`, `xcodex`…) e põe o `bin/` no PATH
-(`orq`, `memory-ui`). Detalhes e o teto de RAM opcional em [claude-code.md](claude-code.md).
+(`orq`, `ai-usage`). Detalhes e o teto de RAM opcional em [claude-code.md](claude-code.md).
 
 ## 6. Subir o ai-memory
 
@@ -86,6 +86,6 @@ recebe.**
 ## Depois
 
 - Quer rodar uma fila de tarefas sem supervisão? [orq.md](orq.md).
-- Quer ver o que o ai-memory guardou? [memory-ui.md](memory-ui.md).
+- Quer ver o que o ai-memory guardou? A tela do próprio servidor: `http://127.0.0.1:49374/web`.
 - Quer revisar a entrega de um agente em capítulos, ao lado do diff? [plannotator.md](plannotator.md).
 - Mudou algo aqui ou rodou um `ai-memory install-*`? `sh doctor.sh` de novo.
