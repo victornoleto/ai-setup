@@ -601,3 +601,142 @@ fn stream_que_nao_grava_encerra_a_chamada_com_erro() {
     }
     assert!(started.elapsed() < Duration::from_secs(10)); // o grupo foi encerrado
 }
+
+/// Motor morto no meio de um append: o evento seguinte não cola na linha cortada.
+#[test]
+fn linha_cortada_nao_engole_o_evento_seguinte() {
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, script()));
+    std::fs::OpenOptions::new().append(true).open(&e.s.events_path).unwrap().write_all(b"{\"type\": \"no").unwrap();
+    let s = RunStore::new(&e.s.dir);
+    s.event("run_resume", json!({}));
+    s.event("note", json!({"text": "n"}));
+    assert_eq!(types(&e), ["run_start", "run_resume", "note"]);
+    assert_eq!(read(&s.events_path).lines().count(), 4); // sem linha em branco a mais
+}
+
+#[test]
+fn orfao_que_ignora_term_recebe_kill() {
+    use std::os::unix::process::CommandExt;
+    let t = tmp();
+    let dir = t.path.join("children");
+    std::fs::create_dir(&dir).unwrap();
+    let mut child = Command::new("sh").args(["-c", "trap '' TERM; touch pronto; while :; do sleep 0.1; done"]).current_dir(&t.path).process_group(0).spawn().unwrap();
+    block_on(wait_for("o órfão subir", || t.path.join("pronto").exists()));
+    std::fs::write(dir.join(child.id().to_string()), "").unwrap();
+    assert_eq!(kill_orphans(&dir), 1);
+    orq::harness::process::settle(); // o que o motor faz antes de sair
+    std::thread::sleep(Duration::from_millis(100));
+    let alive = child.try_wait().unwrap().is_none();
+    let _ = child.kill();
+    let _ = child.wait();
+    assert!(!alive);
+}
+
+#[test]
+fn custo_que_nao_grava_para_o_motor() {
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, script()));
+    let lock = e.s.dir.join("events.lock");
+    std::fs::remove_file(&lock).unwrap();
+    std::fs::create_dir(&lock).unwrap(); // a trava não abre
+    e.s.add_cost(Some(1.0), "01-a", "planner");
+    assert!(e.s.healthy().is_err());
+}
+
+/// A narração morta com o motor não deixa sessão para trás: a primeira depois do `resume` é nova.
+#[test]
+fn narracao_abortada_nao_e_retomada() {
+    let t = tmp();
+    let cfg = make_queue(&t.path, json!({"narrate": [{"narrative": "n", "_sleep": 30}, {"narrative": "n"}]}));
+    let narrate = |e: &std::rc::Rc<orq::engine::Engine>, until: &str| {
+        block_on(async {
+            assert!(e.launch_narration("01-a"));
+            match until {
+                "começar" => wait_for(until, || !e.fake_calls().is_empty()).await,
+                _ => wait_for(until, || e.s.dir.join("01-a/narrative.md").exists()).await,
+            }
+        });
+        e.fake_calls().remove(0)
+    };
+    let e = engine(&t.path, &cfg);
+    // o que uma versão anterior deixou no state.json também não conta
+    e.s.set_top("active_calls", json!({"01-a:narrator:narrate": {"sid": "velha", "resume": true, "account": "1"}}));
+    let first = narrate(&e, "começar");
+    let second = narrate(&reopen(&e, &cfg), "terminar");
+    assert!(!first.resume && !second.resume && first.session_id != second.session_id, "{:?} {:?}", first.session_id, second.session_id);
+}
+
+// --- cobertura: linha de comando, sinal e ntfy ------------------------------------------------------------------------
+#[test]
+fn run_dir_tem_segundos_no_nome() {
+    let t = tmp();
+    let cfg = make_queue(&t.path, script());
+    let queue = cfg.queue_dir.to_str().unwrap();
+    for _ in 0..2 {
+        assert!(orq(&["run", queue, "--headless"], &t.path.join("s")).status.success());
+        std::thread::sleep(Duration::from_millis(1100));
+    }
+    let names: Vec<String> = std::fs::read_dir(cfg.queue_dir.join("runs")).unwrap().flatten().map(|d| d.file_name().to_string_lossy().into_owned()).collect();
+    assert!(names.len() == 2 && names.iter().all(|n| n.len() == "2026-01-01-000000".len()), "{names:?}");
+}
+
+#[test]
+fn resposta_pelo_ntfy() {
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, script()));
+    let mut ask = intervene::new_ask("01-a", "failed", "exec", "E agora?", "d", vec![json!({"id": "a", "label": "A", "action": "retry", "note": ""})], "a", None);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let server = format!("http://{}", listener.local_addr().unwrap());
+    let body = format!("{}\n", json!({"id": "m9", "event": "message", "message": format!("{} 1", ask["id"].as_str().unwrap())}));
+    std::thread::spawn(move || {
+        for sock in listener.incoming() {
+            let mut sock = sock.unwrap();
+            let _ = sock.read(&mut [0; 4096]);
+            let _ = write!(sock, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+        }
+    });
+    *e.notifier.borrow_mut() = Some(notify::Ntfy { server, topic: "t".into() });
+    let answer = block_on(async { tokio::time::timeout(Duration::from_secs(5), intervene::wait(&e, &mut ask)).await }).unwrap().unwrap();
+    assert!(answer.as_deref() == Some("1") && ask["since"] == "m9");
+    assert!(of(&e, "control_ack").iter().any(|a| a["source"] == "ntfy"));
+}
+
+#[test]
+fn motor_que_nao_sobe_nao_abre_o_painel() {
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, script()));
+    // `script` dá um terminal ao orq: sem um, ele rodaria em primeiro plano
+    let command = format!("{} resume {} --retry nao-existe", env!("CARGO_BIN_EXE_orq"), e.s.dir.display());
+    let out = Command::new("script").args(["-qec", &command, "/dev/null"]).stdin(std::process::Stdio::null())
+        .env("XDG_STATE_HOME", t.path.join("s")).env("ORQ_NOTIFY_CONFIG", t.path.join("n")).output().unwrap();
+    let shown = text(&out.stdout);
+    assert!(!out.status.success() && shown.contains("o motor não subiu") && shown.contains("--retry exige"), "{shown}");
+}
+
+#[test]
+fn notify_test_sem_configuracao_diz_o_que_rodar() {
+    let t = tmp();
+    let out = orq(&["notify", "test"], &t.path);
+    assert!(!out.status.success() && text(&out.stderr).contains("orq notify setup"));
+}
+
+#[test]
+fn sinal_no_meio_da_verificacao_encerra_o_filho_e_guarda_a_fase() {
+    let t = tmp();
+    let cfg = make_queue_with(&t.path, script(), Queue { extra_toml: "[verify]\ncommand = \"trap '' TERM; echo $$ > ../pid; sleep 20\"\n", ..Default::default() });
+    let run_dir = t.path.join("r");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_orq"))
+        .args(["run", cfg.queue_dir.to_str().unwrap(), "--run-dir", run_dir.to_str().unwrap(), "--headless"])
+        .env("XDG_STATE_HOME", t.path.join("s")).env("ORQ_NOTIFY_CONFIG", t.path.join("n")).env_remove("DBUS_SESSION_BUS_ADDRESS").env("DISPLAY", "")
+        .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+    let pid_file = t.path.join("pid");
+    block_on(wait_for("a verificação subir", || std::fs::read_to_string(&pid_file).is_ok_and(|p| p.ends_with('\n'))));
+    assert!(Command::new("kill").args(["-TERM", &child.id().to_string()]).status().unwrap().success());
+    assert_eq!(child.wait().unwrap().code(), Some(130));
+    assert!(!alive(read(&pid_file).trim().parse().unwrap()));
+    let s = RunStore::new(&run_dir);
+    assert_eq!(s.get_str("01-a", "phase").as_deref(), Some("verify"));
+    assert!(s.events().iter().any(|x| x["kind"] == "interrupted") && !s.pid_path.exists());
+    assert_eq!(std::fs::read_dir(run_dir.join("children")).unwrap().count(), 0);
+}

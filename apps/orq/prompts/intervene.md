@@ -2,7 +2,10 @@ Você é o OPERADOR de uma fila automática de trabalho (orq). A tarefa `{{TASK_
 usuário, dono do projeto, precisa decidir. **Só leitura**: não altere nada.
 
 Repositório: {{REPO}} · run dir: {{RUN_DIR}}
-Situação: **{{KIND}}** na fase `{{PHASE}}`. Motivo registrado pelo motor: {{REASON}}
+Situação: **{{KIND}}** na fase `{{PHASE}}`. Motivo registrado pelo motor:
+<motivo>
+{{REASON}}
+</motivo>
 
 Leia `{{RUN_DIR}}/{{TASK_ID}}/report.md` (o que a tarefa já fez), o fim de `{{RUN_DIR}}/orq.log` e, se ajudar, o
 `git status` e o `git log` do repositório. Depois monte a pergunta:

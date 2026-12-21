@@ -294,7 +294,12 @@ impl RunStore {
         }
         let mut written = false;
         let result = locked(&self.lock_path, || {
-            append_to(&self.events_path)?.write_all(format!("{ev}\n").as_bytes())?;
+            // motor morto no meio de um append: o evento não pode colar na linha cortada
+            let cut = File::open(&self.events_path).is_ok_and(|mut fh| {
+                let mut last = [0u8];
+                fh.seek(SeekFrom::End(-1)).is_ok() && fh.read_exact(&mut last).is_ok() && last != *b"\n"
+            });
+            append_to(&self.events_path)?.write_all(format!("{}{ev}\n", if cut { "\n" } else { "" }).as_bytes())?;
             written = true;
             let evs = self.events();
             self.inner.lock().unwrap().n_events = Some(evs.len());
@@ -511,7 +516,7 @@ impl RunStore {
 
     /// `usd` None: o harness não informou o custo (conta como tentativa de custo desconhecido).
     pub fn add_cost(&self, usd: Option<f64>, task: &str, role: &str) {
-        let _ = locked(&self.lock_path, || {
+        let result = locked(&self.lock_path, || {
             self.mutate(|st| {
                 let bump = |map: &mut Map<String, Value>, key: &str, by: f64, places: i32| {
                     let old = map.get(key).and_then(num).unwrap_or(0.0);
@@ -542,6 +547,10 @@ impl RunStore {
             });
             Ok(())
         });
+        if let Err(err) = result {
+            self.write_failed.store(true, Ordering::Relaxed);
+            self.log(&format!("aviso: falha ao gravar o custo: {err:#}"), "");
+        }
     }
 
     pub fn unknown_costs(&self) -> i64 {

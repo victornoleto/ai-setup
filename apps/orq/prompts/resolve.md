@@ -3,10 +3,18 @@ resposta basta para a fila seguir sozinha. **Só leitura.**
 
 Repositório: {{REPO}} · run dir: {{RUN_DIR}} · tarefa `{{TASK_ID}}` · tipo: {{KIND}}
 
-Pergunta: {{QUESTION}}
-Diagnóstico: {{DIAGNOSIS}}
+Pergunta:
+<pergunta>
+{{QUESTION}}
+</pergunta>
+Diagnóstico:
+<diagnostico>
+{{DIAGNOSIS}}
+</diagnostico>
 Opções:
+<opcoes>
 {{OPTIONS}}
+</opcoes>
 
 Resposta do usuário:
 <resposta>

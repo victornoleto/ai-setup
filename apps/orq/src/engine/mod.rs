@@ -350,7 +350,9 @@ impl Engine {
         let tid = t.map_or("", |t| t.id.as_str());
         let key = format!("{tid}:{role_name}:{}", call_base(name));
         let (mut sid, mut resume) = (opts.sid.clone(), opts.resume);
-        if let Some(active) = self.s.top_map("active_calls").get(&key) {
+        // o resumo é sempre sessão nova: a de uma narração abortada não se retoma
+        let resumable = role_name != "narrator";
+        if let Some(active) = self.s.top_map("active_calls").get(&key).filter(|_| resumable) {
             sid = g(active, "sid").as_str().map(str::to_string);
             resume = truthy(g(active, "resume"));
             if let Some(saved) = g(active, "account").as_str() {
@@ -361,6 +363,9 @@ impl Engine {
             sid = Some(new_uuid());
         }
         let save_session = |new_sid: Option<&str>, can_resume: bool, account: &str| {
+            if !resumable {
+                return;
+            }
             let record = json!({"sid": new_sid, "resume": can_resume, "account": account});
             let mut calls = self.s.top_map("active_calls");
             if calls.get(&key) != Some(&record) {

@@ -34,6 +34,15 @@ fn killpg(pgid: i32, signal: i32) {
     }
 }
 
+/// TERM e, um segundo depois, KILL, para quem ignora o TERM (ver settle).
+fn terminate(pgid: i32) {
+    killpg(pgid, libc::SIGTERM);
+    PENDING_KILLS.lock().unwrap().push(std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(1));
+        killpg(pgid, libc::SIGKILL);
+    }));
+}
+
 /// Grupos de processos que um motor anterior deixou vivos (kill -9, OOM): encerra e apaga o marcador.
 /// O nome do marcador é o pgid, que o sistema não reaproveita enquanto o grupo tiver algum processo. → quantos.
 pub fn kill_orphans(dir: &Path) -> usize {
@@ -41,7 +50,8 @@ pub fn kill_orphans(dir: &Path) -> usize {
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         if let Ok(pgid) = entry.file_name().to_string_lossy().parse::<i32>() {
             // SAFETY: como em killpg(); aqui o retorno diz se o grupo existia.
-            if pgid > 1 && unsafe { libc::killpg(pgid, libc::SIGTERM) } == 0 {
+            if pgid > 1 && unsafe { libc::killpg(pgid, 0) } == 0 {
+                terminate(pgid);
                 n += 1;
             }
         }
@@ -79,12 +89,7 @@ impl Group {
 impl Drop for Group {
     fn drop(&mut self) {
         if !self.finished {
-            let pgid = self.pgid;
-            killpg(pgid, libc::SIGTERM);
-            PENDING_KILLS.lock().unwrap().push(std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_secs(1));
-                killpg(pgid, libc::SIGKILL);
-            }));
+            terminate(self.pgid);
         }
         if let Some(set) = ACTIVE.lock().unwrap().as_mut() {
             set.remove(&self.pgid);

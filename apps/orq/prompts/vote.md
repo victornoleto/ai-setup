@@ -18,12 +18,19 @@ Tarefa em curso: `{{TASK_ID}}`. Plano (se já existe): `{{PLAN_FILE}}`. Quem per
 
 ## A dúvida
 
+<pergunta>
 {{QUESTION}}
+</pergunta>
 
-Contexto de quem perguntou: {{QCONTEXT}}
+Contexto de quem perguntou:
+<contexto>
+{{QCONTEXT}}
+</contexto>
 
 Opções:
+<opcoes>
 {{OPTIONS}}
+</opcoes>
 
 Investigue o que precisar no repositório (só leitura) e escolha **uma** opção. `option_id` tem de ser um dos ids
 acima. `rationale`: 2 a 4 frases com a evidência que decidiu.

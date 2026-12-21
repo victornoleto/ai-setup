@@ -460,6 +460,7 @@ fn cmd_decide(args: &Args) -> Result<i32> {
     let cwd = std::env::current_dir()?;
     let cfg = config::load(Some(&cwd), &args.flags(), None)?;
     let run_dir = std::env::temp_dir().join(format!("orq-decide-{}", &engine::new_uuid()[..8]));
+    std::fs::create_dir(&run_dir)?; // em /tmp: falha se alguém já criou a pasta
     let store = Rc::new(RunStore::new(&run_dir));
     store.create(&cwd, &cfg.get(&["accounts", "claude", "default"]).map(crate::val::py).unwrap_or_default(), false)?;
     let options: Vec<Value> = options

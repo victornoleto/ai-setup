@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use super::{CallOpts, Engine, Flow, OK_RESULTS, Problem, R, git, hms, problem, prompt, read_or, tail_lines, write};
 use crate::config::{Config, stem};
 use crate::harness::process::run_process;
-use crate::journal::OK_USER;
+use crate::journal::{OK_USER, current_events};
 use crate::store::{active_seconds, now, now_iso};
 use crate::val::{arr, g, py, st, truthy};
 use crate::{council, intervene};
@@ -590,6 +590,19 @@ impl Engine {
         self.s.events().iter().rev().find(|e| st(e, "type") == "decision" && st(e, "qid") == qid).cloned()
     }
 
+    /// A decisão desta mesma pergunta, gravada depois da última saída da tarefa: o motor caiu antes de registrar a
+    /// resposta, e o conselho não precisa votar de novo.
+    fn recorded_decision(&self, t: &Task, q: &Value) -> Option<Value> {
+        let events = self.s.events();
+        current_events(&events)
+            .into_iter()
+            .rev()
+            .filter(|e| st(e, "task") == t.id)
+            .take_while(|e| !matches!(st(e, "type"), "plan" | "exec" | "review"))
+            .find(|e| st(e, "type") == "decision" && st(e, "qid") == st(q, "id") && st(e, "question") == st(q, "question"))
+            .cloned()
+    }
+
     pub(crate) async fn resolve_questions(&self, t: &Task, source: &str, out: &Value) -> R<Asked> {
         let questions = arr(out, "questions");
         if questions.is_empty() {
@@ -619,8 +632,13 @@ impl Engine {
                 // resume: sem novo conselho
                 intervene::council(self, t, &self.last_decision(qid).ok_or_else(missing)?, Some(open)).await?
             } else {
-                let Some(mut answer) = council::decide(self, t, source, q).await? else { return Ok(Asked::Failed) };
-                let dec = self.last_decision(qid).ok_or_else(missing)?;
+                let (mut answer, dec) = match self.recorded_decision(t, q) {
+                    Some(dec) => (council::answer(t, &dec)?, dec),
+                    None => {
+                        let Some(answer) = council::decide(self, t, source, q).await? else { return Ok(Asked::Failed) };
+                        (answer, self.last_decision(qid).ok_or_else(missing)?)
+                    }
+                };
                 if self.cfg.intervene() && crate::val::num(g(&dec, "points")).is_some_and(|p| p < 3.0) {
                     answer = intervene::council(self, t, &dec, None).await?;
                 }

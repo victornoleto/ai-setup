@@ -8,9 +8,9 @@ use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::engine::{CallOpts, Engine, R, Task, hms, prompt};
-use crate::journal::USER;
+use crate::journal::{USER, from_user};
 use crate::store::{RunStore, now, now_iso};
-use crate::val::{arr, g, st};
+use crate::val::{arr, g, num, st};
 
 static UNSAFE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^A-Za-z0-9_-]").unwrap());
 
@@ -136,15 +136,30 @@ pub async fn decide(eng: &Engine, t: &Task, source: &str, q: &Value) -> R<Option
     } else {
         tb_rationale.clone()
     };
-    let pts = points_label(points);
     let points_json = if points == 2.5 { json!(2.5) } else { json!(points as i64) };
-    eng.s.event("decision", json!({
+    let decision = eng.s.event("decision", json!({
         "task": t.id, "source": source, "qid": g(q, "id"), "question": g(q, "question"), "context": g(q, "context"),
         "options": g(q, "options"), "votes": votes, "choice": choice, "label": label, "points": points_json,
         "tiebreak": tb_rationale, "why": why}));
-    let question = st(q, "question");
-    append(&t.decisions_file, &format!("## {question} ({pts} pontos)\n\nPerguntado por: {source}. Escolha: `{choice}` — {label}.\n\nPor quê: {why}\n\n"))?;
-    Ok(Some(format!("- **{question}** → `{choice}` — {label} (conselho, {pts} pontos). Por quê: {why}")))
+    Ok(Some(answer(t, &decision)?))
+}
+
+/// A linha de resposta de uma decisão gravada nos eventos; a do conselho entra no decisions.md, se ainda não estiver.
+pub fn answer(t: &Task, dec: &Value) -> anyhow::Result<String> {
+    let (question, choice, label, why) = (st(dec, "question"), st(dec, "choice"), st(dec, "label"), st(dec, "why"));
+    if from_user(dec) {
+        return Ok(user_line(question, choice, label, why));
+    }
+    let pts = points_label(num(g(dec, "points")).unwrap_or(0.0));
+    let entry = format!("## {question} ({pts} pontos)\n\nPerguntado por: {}. Escolha: `{choice}` — {label}.\n\nPor quê: {why}\n\n", st(dec, "source"));
+    if !std::fs::read_to_string(&t.decisions_file).is_ok_and(|text| text.contains(&entry)) {
+        append(&t.decisions_file, &entry)?;
+    }
+    Ok(format!("- **{question}** → `{choice}` — {label} (conselho, {pts} pontos). Por quê: {why}"))
+}
+
+fn user_line(question: &str, choice: &str, label: &str, why: &str) -> String {
+    format!("- **{question}** → `{choice}` — {label} (decisão do usuário). {why}")
 }
 
 /// Decisão do usuário sobre uma pergunta do conselho: evento + decisions.md. → a linha para o prompt.
@@ -160,5 +175,5 @@ pub fn record_user(store: &RunStore, task: &str, orig: &Value, choice: &str, lab
             "command_id": command_id}));
         append(&store.dir.join(task).join("decisions.md"), &format!("## {question} (decisão do usuário)\n\nEscolha: `{choice}` — {label}. {why}\n\n"))?;
     }
-    Ok(format!("- **{question}** → `{choice}` — {label} (decisão do usuário). {why}"))
+    Ok(user_line(question, choice, label, why))
 }
