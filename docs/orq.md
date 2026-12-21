@@ -345,7 +345,8 @@ Etiquetas do journal e da timeline: **[PRECISA DE VOCÊ]**, **[INTERVENÇÃO]**,
   mas sem enxergar as credenciais do HOME (`~/.ssh`, `~/.config/gh`, `~/.aws`, `.netrc`, agente SSH, keyring).
   Sem chave, não há push nem leitura de segredo. Custo: `git fetch` de repositório privado e instalação de
   pacote privado deixam de funcionar dentro da sessão. Desligado por padrão.
-- Conselho e operador rodam só leitura. Planejador, executor e revisor rodam com as permissões liberadas; o que
+- Conselho, operador e narrador rodam só leitura, com `GIT_OPTIONAL_LOCKS=0` e `diff.autoRefreshIndex=false` (como o
+  diff do painel): o git deles não disputa o `index.lock` com um commit do executor. Planejador, executor e revisor rodam com as permissões liberadas; o que
   eles podem fazer é o que a tarefa e as regras dizem. Plano ou revisão que mexa no repositório vira
   **[ESCRITA FORA DE HORA]** no journal.
 - O run dir é `0700`: streams e logs guardam saída de ferramenta.

@@ -393,3 +393,52 @@ fn orq_status_mostra_a_pergunta_aberta() {
     assert!(out.contains("Refazer ou pular?") && out.contains("1. Refazer (recomendada)") && out.contains("2. Pular"));
     assert!(out.contains(&format!("orq send {} \"/answer ab12cd34 1\"", e.s.dir.display())));
 }
+
+// --- quem só lê não disputa o index.lock com o executor ------------------------------------------------------------
+/// Um repositório em que qualquer `git status` ou `git diff` aproveita para regravar o index. → (repo, commit)
+fn stale_index(t: &Tmp) -> (PathBuf, String) {
+    let repo = t.path.join("velho");
+    git_init(&repo);
+    std::fs::write(repo.join("a.txt"), "a\n").unwrap();
+    git(&repo, &["add", "-A"]);
+    git(&repo, &["commit", "-qm", "i"]);
+    // mesmo conteúdo, outra data
+    std::fs::File::options().append(true).open(repo.join("a.txt")).unwrap().set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000)).unwrap();
+    let head = git(&repo, &["rev-parse", "HEAD"]);
+    (repo, head)
+}
+
+#[test]
+fn chamadas_de_leitura_nao_pegam_o_index_lock() {
+    let t = tmp();
+    let cfg = make_queue_with(&t.path, json!({"plan": [{"summary": "s", "questions": [question()]}, plan()], "execute": [with(exec_ok(), json!({"_sleep": 0.2}))],
+                                              "review": [approved()], "voter:vote": [vote("a")], "operator": [{"reply": "ok", "commands": []}]}), Queue::default());
+    let e = engine(&t.path, &cfg);
+    e.s.send("/narrate 01", "").unwrap();
+    e.s.send("/ask como está?", "").unwrap();
+    assert!(run(&e));
+    for (role, reads) in [("narrator", true), ("operator", true), ("voter", true), ("planner", false), ("executor", false)] {
+        let calls: Vec<_> = e.fake_calls().into_iter().filter(|c| c.role.name == role).collect();
+        assert!(!calls.is_empty(), "sem chamada de {role}");
+        assert!(calls.iter().all(|c| c.env.contains(&("GIT_OPTIONAL_LOCKS".into(), "0".into())) == reads), "{role}");
+    }
+    // de verdade, com o ambiente do narrador: o `git diff` ignora o GIT_OPTIONAL_LOCKS, e o push segue bloqueado
+    let env = e.fake_calls().into_iter().find(|c| c.role.name == "narrator").unwrap().env;
+    let (repo, _) = stale_index(&t);
+    let before = std::fs::read(repo.join(".git/index")).unwrap();
+    assert!(git_ok(&repo, &["status"], env.clone()) && git_ok(&repo, &["diff"], env.clone()));
+    assert!(std::fs::read(repo.join(".git/index")).unwrap() == before, "a leitura gravou o index");
+    let other = t.path.join("destino.git");
+    git(&t.path, &["init", "-q", "--bare", other.to_str().unwrap()]);
+    assert!(!git_ok(&repo, &["push", other.to_str().unwrap(), "HEAD:refs/heads/x"], env));
+}
+
+#[test]
+fn diff_do_painel_nao_grava_o_index() {
+    let t = tmp();
+    let (repo, base) = stale_index(&t);
+    let before = std::fs::read(repo.join(".git/index")).unwrap();
+    let events = vec![json!({"type": "task_start", "task": "01-a", "repo": repo, "base": base})];
+    assert_eq!(orq::view::task_diff(&json!({}), &events, "01-a").unwrap().nfiles, 0);
+    assert!(std::fs::read(repo.join(".git/index")).unwrap() == before, "o diff gravou o index");
+}

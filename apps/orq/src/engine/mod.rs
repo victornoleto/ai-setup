@@ -114,6 +114,17 @@ pub fn block_push_env(repos: &[PathBuf]) -> Result<Vec<(String, String)>> {
     Ok(env)
 }
 
+/// Quem só lê roda ao lado do executor: um `git status` ou `git diff` dele não pode segurar o index.lock e derrubar
+/// um commit. O `git diff` ignora o GIT_OPTIONAL_LOCKS (git 2.43): vai mais uma entrada no GIT_CONFIG_* do bloqueio de push.
+fn no_index_lock(env: &mut Vec<(String, String)>) {
+    if let Some((_, count)) = env.iter_mut().find(|(k, _)| k == "GIT_CONFIG_COUNT") {
+        let i: usize = count.parse().unwrap_or(0);
+        *count = (i + 1).to_string();
+        env.extend([(format!("GIT_CONFIG_KEY_{i}"), "diff.autoRefreshIndex".into()), (format!("GIT_CONFIG_VALUE_{i}"), "false".into())]);
+    }
+    env.push(("GIT_OPTIONAL_LOCKS".into(), "0".into()));
+}
+
 static RESET_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)resets? (?:at )?(\d{1,2})(?::(\d{2}))? ?(am|pm)?").unwrap());
 
@@ -394,10 +405,14 @@ impl Engine {
                 tid,
             );
             let repo = self.task_cfg(t).repo();
+            let mut env = self.task_env(t);
+            if READ_ONLY_ROLES.contains(&role_name) {
+                no_index_lock(&mut env);
+            }
             let req = CallRequest {
                 role: role.clone(), name: name.to_string(), prompt: full_prompt, schema: schema.clone(), cwd: repo.clone(),
                 calls_dir: calls_dir.clone(), read_only: opts.read_only || READ_ONLY_ROLES.contains(&role_name),
-                session_id: sid.clone(), resume, timeout: self.cfg.seconds("call_timeout") as f64, env: self.task_env(t),
+                session_id: sid.clone(), resume, timeout: self.cfg.seconds("call_timeout") as f64, env,
                 account_dir: if is_claude { self.cfg.claude_config_env(&account)? } else { None },
                 thinking: self.thinking, sandbox: role.sandbox == "home", children_dir: self.children_dir.borrow().clone(),
             };

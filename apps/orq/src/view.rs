@@ -288,7 +288,8 @@ pub fn task_diff(state: &Value, events: &[Value], tid: &str) -> Option<Diff> {
     // multi-repo: o da tarefa
     let repo = Some(st(start, "repo")).filter(|r| !r.is_empty()).or_else(|| state.pointer("/config/run/repo")?.as_str())?;
     let base = Some(st(start, "base")).filter(|b| !b.is_empty() && *b != "none")?;
-    let out = Command::new("git").args(["-C", repo, "diff", "--numstat", base]).output().ok()?;
+    // o diff não pode pegar o index.lock e derrubar um commit do executor; ele ignora o GIT_OPTIONAL_LOCKS (git 2.43)
+    let out = Command::new("git").args(["-C", repo, "-c", "diff.autoRefreshIndex=false", "diff", "--numstat", base]).env("GIT_OPTIONAL_LOCKS", "0").output().ok()?;
     out.status.success().then(|| Diff::from_numstat(&String::from_utf8_lossy(&out.stdout)))
 }
 
