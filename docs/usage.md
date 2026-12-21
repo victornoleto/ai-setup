@@ -18,10 +18,10 @@ O `install.sh` não liga nada: o monitor só existe em quem roda o comando acima
 
 ## nginx
 
-Opcional, para abrir em `http://ai-usage.local/` em vez da porta. O vhost é [`usage/nginx.conf`](../usage/nginx.conf):
+Opcional, para abrir em `http://ai-usage.local/` em vez da porta. O vhost é [`apps/usage/nginx.conf`](../apps/usage/nginx.conf):
 
 ```sh
-sudo ln -s ~/.ai-setup/usage/nginx.conf /etc/nginx/sites-available/ai-usage.local
+sudo ln -s ~/.ai-setup/apps/usage/nginx.conf /etc/nginx/sites-available/ai-usage.local
 sudo ln -s /etc/nginx/sites-available/ai-usage.local /etc/nginx/sites-enabled/
 echo '127.0.0.1 ai-usage.local' | sudo tee -a /etc/hosts
 sudo nginx -t && sudo systemctl reload nginx
@@ -32,7 +32,7 @@ Se mudar `port` no config, mude também no vhost.
 
 ## Config
 
-`~/.config/ai-usage/config.toml` (modelo comentado: [`usage/config.example.toml`](../usage/config.example.toml)):
+`~/.config/ai-usage/config.toml` (modelo comentado: [`apps/usage/config.example.toml`](../apps/usage/config.example.toml)):
 
 | Chave | O que faz |
 |---|---|
@@ -61,11 +61,11 @@ só por cor; acima de 80% o valor ganha "!".
 
 ## Novo harness
 
-Uma função de coleta em `usage/collectors.py` que devolve `{"plan", "rows": [{"label", "used", "resets_at"}], "notes"}`
+Uma função de coleta em `apps/usage/collectors.py` que devolve `{"plan", "rows": [{"label", "used", "resets_at"}], "notes"}`
 e uma entrada no dicionário `TYPES`. O Kiro ainda não tem: falta achar de onde ler a quota dele.
 
 ## Testes
 
 ```sh
-python3 -m unittest discover -s usage/tests -t usage   # da raiz do ai-setup
+python3 -m unittest discover -s apps/usage/tests -t apps/usage   # da raiz do ai-setup
 ```

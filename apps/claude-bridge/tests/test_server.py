@@ -1,4 +1,4 @@
-"""python3 -m unittest discover -s claude-bridge/tests — usa um `claude` falso, não gasta cota."""
+"""python3 -m unittest discover -s apps/claude-bridge/tests — usa um `claude` falso, não gasta cota."""
 
 import json
 import os

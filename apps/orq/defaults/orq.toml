@@ -1,4 +1,4 @@
-# orq — configuração desta fila. Só o que difere do global (~/.ai-setup/orq/orq.toml); o resto vem de lá.
+# orq — configuração desta fila. Só o que difere do global (~/.ai-setup/apps/orq/orq.toml); o resto vem de lá.
 # Precedência: global → este arquivo → variáveis ORQ_* → flags (--account, --repo).
 
 [run]

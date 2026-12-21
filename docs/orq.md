@@ -9,7 +9,7 @@ dúvidas decididas por mais de um modelo, e você chamado só quando a decisão 
 A atividade vira uma **fila de tarefas pequenas**, uma por arquivo. Cada tarefa roda em **sessões novas**,
 com papéis separados:
 
-| Papel | O que faz | Padrão (`orq/orq.toml`) |
+| Papel | O que faz | Padrão (`apps/orq/orq.toml`) |
 |---|---|---|
 | planejador | lê a tarefa e o repositório, escreve o plano, revisa cada entrega e assume no último ciclo | Claude Opus 5.5, effort high |
 | executor | executa o plano e commita | Claude Sonnet 5, effort high |
@@ -177,8 +177,8 @@ e o fim da fila.
 
 ## Configuração
 
-O global fica em [`orq/orq.toml`](../orq/orq.toml). A fila repete só o que muda, em `<pasta>/orq/orq.toml` (modelo em
-[`orq/defaults/`](../orq/defaults/)). Precedência: global → fila → variáveis `ORQ_*` → flags.
+O global fica em [`apps/orq/orq.toml`](../apps/orq/orq.toml). A fila repete só o que muda, em `<pasta>/orq/orq.toml` (modelo em
+[`apps/orq/defaults/`](../apps/orq/defaults/)). Precedência: global → fila → variáveis `ORQ_*` → flags.
 
 ```toml
 [roles.executor]                 # planner, executor, reviewer, voter (count), tiebreak, operator, wizard
@@ -275,7 +275,7 @@ como validar, Histórico, Ao vivo), a pergunta que espera você e a atividade, c
 visita. No topo, o trilho das cinco etapas da tarefa em curso, com harness e modelo. Tema claro e escuro.
 Estado nunca depende só de cor: cada item da fila traz a palavra do estado.
 
-Ela lê os mesmos arquivos do run dir que o painel (`orq/src/orq/web/view.py`) e age como o `orq send`: cada
+Ela lê os mesmos arquivos do run dir que o painel (`apps/orq/src/orq/web/view.py`) e age como o `orq send`: cada
 ação vira um comando na caixa de entrada do motor, e a resposta dele aparece na barra de instrução.
 
 | Na tela | Comando |
@@ -291,9 +291,9 @@ ação vira um comando na caixa de entrada do motor, e a resposta dele aparece n
 Com o motor parado, o comando fica guardado e vale no próximo `orq resume`. O servidor só aceita ação com
 `Origin` local e um token que a página recebe ao ser servida: outra aba do navegador não comanda os agentes.
 
-A fonte fica em `orq/web/` (Svelte 5 + Vite) e o resultado
-compilado em `orq/web/dist/` vai no repositório: quem só usa não precisa de Node. Para alterar a tela:
-`cd orq/web && npm install && npm run build`. O `doctor.sh` acusa `dist/` mais velho que a fonte.
+A fonte fica em `apps/orq/web/` (Svelte 5 + Vite) e o resultado
+compilado em `apps/orq/web/dist/` vai no repositório: quem só usa não precisa de Node. Para alterar a tela:
+`cd apps/orq/web && npm install && npm run build`. O `doctor.sh` acusa `dist/` mais velho que a fonte.
 
 ## Proteções
 
@@ -322,12 +322,12 @@ do agente e seu registro ainda exige conferir o estado do repositório. Nenhuma 
 
 ## Desenvolvimento
 
-Projeto uv em Python ([`orq/src/orq/`](../orq/src/orq/)); o painel usa Textual. `orq selftest` (ou
-`uv run --project ~/.ai-setup/orq pytest`) roda a suíte com o harness **fake**
-([`harness/fake.py`](../orq/src/orq/harness/fake.py)): respostas de um JSON por schema, sem gastar quota. O mesmo fake
+Projeto uv em Python ([`apps/orq/src/orq/`](../apps/orq/src/orq/)); o painel usa Textual. `orq selftest` (ou
+`uv run --project ~/.ai-setup/apps/orq pytest`) roda a suíte com o harness **fake**
+([`harness/fake.py`](../apps/orq/src/orq/harness/fake.py)): respostas de um JSON por schema, sem gastar quota. O mesmo fake
 serve para ver o painel com uma fila de mentira (`harness = "fake"`, `model = "script.json"`).
 
-Para rodar a suíte local isolada, sem rede nem acesso às credenciais (de dentro de `orq/`):
+Para rodar a suíte local isolada, sem rede nem acesso às credenciais (de dentro de `apps/orq/`):
 
 ```sh
 bash tests/run-isolated.sh -q

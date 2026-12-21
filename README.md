@@ -56,9 +56,10 @@ Passo a passo, com o ai-memory e a segunda conta do Claude: [docs/instalacao.md]
 │   └── shell/aliases.sh   claude2, xclaude, xclaude2, xcodex, xagy, xkiro
 ├── skills/                skills nossas e copiadas (UPSTREAM.md: origem e versão)
 ├── bin/                   orq, claude-bridge, reviewnotator, ai-usage, ai-usage-monitor, roteiro-verifica, handoff-copia, verbosidade
-├── orq/                   o motor do orq, a interface web (orq/web) e os testes
-├── claude-bridge/         API estilo OpenAI sobre o claude -p, para o ai-memory
-├── usage/                 coletores do ai-usage, o ai-usage-monitor e a página dele
+├── apps/                  os programas que construímos; cada um com seu lançador em bin/
+│   ├── orq/               o motor do orq, a interface web (web/) e os testes
+│   ├── claude-bridge/     API estilo OpenAI sobre o claude -p, para o ai-memory
+│   └── usage/             coletores do ai-usage, o ai-usage-monitor e a página dele
 ├── docs/                  um doc por funcionalidade
 ├── tests/                 test_install.sh (install.sh com HOME falso)
 ├── sync/                  seu repositório privado, ignorado por este

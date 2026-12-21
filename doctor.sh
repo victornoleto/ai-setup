@@ -261,8 +261,8 @@ g=$(wc -c < "$SETUP/sync/memory/GLOBAL.md")
 v=$("$SETUP/bin/verbosidade" 2>/dev/null) && note "verbosidade: $v"
 
 # A tela do orq vai compilada no repositório: fonte alterada sem novo build deixa o dist/ velho.
-if [ "$(sh "$SETUP/orq/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/orq/web/dist/src.hash" 2>/dev/null)" ]; then ok "orq web: dist/ bate com a fonte"
-else bad "orq web: dist/ mais velho que a fonte — cd orq/web && npm install && npm run build"; fi
+if [ "$(sh "$SETUP/apps/orq/web/stamp.sh" 2>/dev/null)" = "$(cat "$SETUP/apps/orq/web/dist/src.hash" 2>/dev/null)" ]; then ok "orq web: dist/ bate com a fonte"
+else bad "orq web: dist/ mais velho que a fonte — cd apps/orq/web && npm install && npm run build"; fi
 
 # reviewnotator (docs/reviewnotator.md): Bun e a página compilada no repositório do fork.
 RN=/var/www/victor/produtos/reviewnotator
