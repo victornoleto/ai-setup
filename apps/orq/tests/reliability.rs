@@ -539,3 +539,36 @@ fn resume_com_estado_ilegivel_nao_recomeca_a_tarefa() {
     assert!(!out.status.success() && text(&out.stderr).contains("não abre como JSON"), "{}", text(&out.stderr));
     assert_eq!(read(&e.s.state_path), broken);
 }
+
+#[test]
+fn evento_que_nao_grava_para_o_motor() {
+    use std::os::unix::fs::PermissionsExt;
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, script()));
+    std::fs::set_permissions(&e.s.events_path, std::fs::Permissions::from_mode(0o444)).unwrap();
+    let done = block_on(e.run());
+    assert!(done.is_err(), "terminou {done:?} com {} evento(s) gravado(s)", e.s.events().len());
+}
+
+/// O journal é derivado do events.jsonl: falha ao refazê-lo é só aviso.
+#[test]
+fn journal_que_nao_grava_e_so_aviso() {
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, script()));
+    std::fs::remove_file(&e.s.journal_path).unwrap();
+    std::fs::create_dir_all(e.s.journal_path.join("ocupado")).unwrap(); // o rename por cima falha
+    assert!(run(&e));
+    assert!(read(&e.s.log_path).contains("aviso: falha ao"));
+}
+
+/// Esperando o dono também é ponto seguro: a pergunta que não foi gravada nunca seria respondida.
+#[test]
+fn espera_pela_resposta_para_se_a_gravacao_falha() {
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, script()));
+    std::fs::remove_file(&e.s.events_path).unwrap();
+    std::fs::create_dir(&e.s.events_path).unwrap();
+    let mut ask = intervene::new_ask("01-a", "failed", "exec", "E agora?", "d", vec![], "", None);
+    let out = block_on(async { tokio::time::timeout(Duration::from_secs(3), intervene::wait(&e, &mut ask)).await });
+    assert!(matches!(out, Ok(Err(Flow::Fatal(_)))), "{out:?}");
+}

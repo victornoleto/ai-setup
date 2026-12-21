@@ -553,7 +553,9 @@ impl Engine {
         };
         drop(_cleanup);
         tokio::task::yield_now().await; // os trabalhos abortados soltam o que seguravam (processos, tempo ativo)
-        result
+        let ok = result?;
+        self.s.healthy()?; // a última gravação também conta
+        Ok(ok)
     }
 
     /// Trabalho em segundo plano (operador, /plan, narrador): nunca segura a fila e morre com a execução.

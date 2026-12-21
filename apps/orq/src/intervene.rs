@@ -63,6 +63,7 @@ pub async fn wait(eng: &Engine, ask: &mut Value) -> R<Option<String>> {
     let (mut next_poll, mut last_remind) = (0.0, now());
     loop {
         eng.drain();
+        eng.s.healthy().map_err(Flow::Fatal)?; // pergunta que não foi gravada nunca seria respondida
         if eng.stop.get() {
             return Err(Flow::Stop);
         }

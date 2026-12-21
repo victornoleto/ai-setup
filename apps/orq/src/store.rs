@@ -166,7 +166,7 @@ pub struct RunStore {
     pub pid_path: PathBuf,
     pub journal_path: PathBuf,
     lock_path: PathBuf,
-    /// O state.json não pôde ser gravado: o motor para no próximo ponto seguro (ver healthy).
+    /// O estado ou um evento não pôde ser gravado: o motor para no próximo ponto seguro (ver healthy).
     write_failed: AtomicBool,
     inner: Mutex<Inner>,
 }
@@ -292,8 +292,10 @@ impl RunStore {
         if let Some(line) = journal::event_line(&ev) {
             self.log(&line, "");
         }
+        let mut written = false;
         let result = locked(&self.lock_path, || {
             append_to(&self.events_path)?.write_all(format!("{ev}\n").as_bytes())?;
+            written = true;
             let evs = self.events();
             self.inner.lock().unwrap().n_events = Some(evs.len());
             // o jsonl continua intacto; o journal é derivado
@@ -305,7 +307,10 @@ impl RunStore {
             Ok(())
         });
         if let Err(err) = result {
-            self.log(&format!("aviso: falha ao gravar o evento ou o journal: {err:#}"), "");
+            if !written {
+                self.write_failed.store(true, Ordering::Relaxed);
+            }
+            self.log(&format!("aviso: falha ao gravar o {}: {err:#}", if written { "journal" } else { "evento" }), "");
         }
         ev
     }
@@ -377,8 +382,8 @@ impl RunStore {
         self.with_state(Value::clone)
     }
 
-    /// Erro se o estado não abre ou se alguma gravação dele falhou (disco cheio, permissão): seguir seria perder a
-    /// retomada.
+    /// Erro se o estado não abre ou se a gravação dele ou de um evento falhou (disco cheio, permissão): seguir seria
+    /// perder a retomada e o histórico.
     pub fn healthy(&self) -> Result<()> {
         let mut inner = self.inner.lock().unwrap();
         self.refresh_state(&mut inner);
@@ -386,7 +391,7 @@ impl RunStore {
             bail!("{} existe e não abre como JSON; nada foi gravado por cima. Restaure o arquivo antes de continuar", self.state_path.display());
         }
         if self.write_failed.load(Ordering::Relaxed) {
-            anyhow::bail!("não foi possível gravar {}; a execução parou para não perder o estado", self.state_path.display());
+            bail!("não foi possível gravar o estado ou os eventos em {}; a execução parou para não perder dados", self.dir.display());
         }
         Ok(())
     }
