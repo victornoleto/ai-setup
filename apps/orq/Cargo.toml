@@ -1,0 +1,27 @@
+[package]
+name = "orq"
+version = "3.0.0"
+edition = "2024"
+description = "Fila de tarefas para agentes de código: planejador, executor, revisor e conselho, com painel no terminal"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "orq"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+chrono = "0.4"
+regex = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = "0.8"
+ureq = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+strip = true

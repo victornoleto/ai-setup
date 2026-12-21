@@ -36,10 +36,15 @@ harness = "claude"
 model = "claude-sonnet-5"
 effort = "medium"
 
-[roles.wizard]       # orq new: monta a fila com você, em sessão interativa
+[roles.wizard]       # orq new e o refinamento do `orq "texto"`: sessão interativa com você
 harness = "claude"
 model = "claude-opus-5-5"
 effort = "high"
+
+[roles.narrator]     # resumo da tarefa para o painel (feito, fazendo, falta): só leitura, modelo barato
+harness = "claude"
+model = "claude-haiku-5-5"
+effort = "low"
 
 # Conta do claude por papel: `account = 1` no papel; vazio = default. Os aliases xclaude/xclaude2 não valem
 # em script: o orq faz o que eles fazem (CLAUDE_CONFIG_DIR + permissões).
