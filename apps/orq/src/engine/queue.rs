@@ -7,6 +7,7 @@ use super::task::{Asked, Task};
 use super::{CallOpts, Engine, Flow, OK_RESULTS, R, hms, prompt};
 use crate::config::{parse_duration, stem};
 use crate::intervene;
+use crate::journal::current_events;
 use crate::store::now;
 use crate::val::{arr, g, num, slice, st};
 
@@ -169,7 +170,8 @@ impl Engine {
         let assisted = self.assisted();
         let configured = self.cfg.get(&["plan", "approve_timeout"]).map(crate::val::py).unwrap_or_else(|| "30m".into());
         let timeout = parse_duration(&configured)?;
-        let drafted = self.drafted();
+        let mut drafted = self.drafted();
+        drafted.retain(|f| self.s.get_str(&stem(f), "draft").as_deref() == Some("draft")); // --retry: as que já rodaram não voltam
         if drafted.is_empty() || (timeout == 0 && !assisted) {
             return Ok(true);
         }
@@ -223,7 +225,8 @@ impl Engine {
     }
 
     fn plan_edits(&self, t: &Task) -> Vec<Value> {
-        self.s.events().iter().filter(|e| st(e, "type") == "plan_edit" && st(e, "task") == t.id).cloned().collect()
+        // só as da tentativa atual (--retry)
+        current_events(&self.s.events()).into_iter().filter(|e| st(e, "type") == "plan_edit" && st(e, "task") == t.id).cloned().collect()
     }
 
     fn plan_edits_text(&self, t: &Task) -> String {

@@ -128,7 +128,8 @@ Cada execução nova salva a configuração efetiva (incluindo o `--repo`) em `s
 snapshot, mesmo que o TOML ou o ambiente tenham mudado; `--account` continua sendo uma substituição explícita.
 Execuções antigas recuperam o repositório do evento inicial e carregam as demais opções da configuração atual.
 O motor mantém locks exclusivos da execução e da árvore de trabalho: duas filas não executam simultaneamente
-no mesmo worktree. `--retry` exige o nome exato da tarefa e arquiva seus relatórios antes de recomeçar.
+no mesmo worktree. `--retry` exige o nome exato da tarefa e arquiva seus relatórios antes de recomeçar;
+no `orq "texto"`, o plano novo também espera a sua aprovação.
 
 ## Painel
 

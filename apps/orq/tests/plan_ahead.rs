@@ -332,3 +332,51 @@ fn tarefa_que_terminou_depois_da_aprovacao_revalida_a_seguinte() {
     let revalidated: Vec<bool> = ["01-a", "02-b"].iter().map(|t| calls(&e, t).contains(&"plan-revalidate".to_string())).collect();
     assert_eq!(revalidated, [false, true]);
 }
+
+/// `orq resume --retry` recomeça a tarefa do zero: o plano novo também espera a aprovação. O que já terminou não entra
+/// na pergunta, e a instrução da tentativa anterior não reescreve o plano recém-aprovado.
+#[test]
+fn retry_no_assistido_pede_aprovacao_de_novo() {
+    let t = tmp();
+    let cfg = assisted(&t, script());
+    std::fs::write(cfg.queue_dir.join("02-b.md"), "Tarefa 02-b").unwrap();
+    let e = engine(&t.path, &cfg);
+    assert!(run_with(&e, async {
+        let first = answer(&e, "", "instrução antiga").await;
+        answer(&e, &first, "1").await;
+    }));
+    let execs = |tid: &str| of(&e, "exec").iter().filter(|x| x["task"] == tid).count();
+    assert_eq!((execs("01-a"), execs("02-b")), (1, 1));
+    let finished = calls(&e, "01-a");
+
+    struct Reap(std::process::Child);
+    impl Drop for Reap {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+        }
+    }
+    let state = t.path.join("state");
+    // com outra instrução antes de aprovar, e aprovando direto
+    for (done, texts) in [(1, vec!["outra abordagem", "1"]), (2, vec!["1"])] {
+        let mut resume = Reap(std::process::Command::new(env!("CARGO_BIN_EXE_orq"))
+            .args(["resume", e.s.dir.to_str().unwrap(), "--retry", "02-b", "--headless"])
+            .env("XDG_STATE_HOME", &state).env("ORQ_NOTIFY_CONFIG", state.join("sem-notify.toml"))
+            .env_remove("DBUS_SESSION_BUS_ADDRESS").env("DISPLAY", "")
+            .stdout(std::process::Stdio::null()).spawn().unwrap());
+        block_on(async {
+            let mut previous = String::new();
+            for text in texts {
+                let id = asked(&e, &previous).await;
+                assert_eq!(execs("02-b"), done); // nada executou sem a aprovação
+                previous = answer(&e, &previous, text).await;
+                assert_eq!(previous, id);
+            }
+            wait_for("fim da tarefa", || execs("02-b") > done && e.s.get("02-b", "result").is_some()).await;
+        });
+        assert!(resume.0.wait().unwrap().success() && result(&e, "02-b") == "ok");
+    }
+    assert_eq!((execs("01-a"), execs("02-b")), (1, 3));
+    assert_eq!(calls(&e, "01-a"), finished);
+    // a única revalidação é a da primeira tentativa, depois que a 01-a terminou
+    assert_eq!(calls(&e, "02-b").iter().filter(|c| *c == "plan-revalidate").count(), 1);
+}

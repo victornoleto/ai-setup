@@ -114,6 +114,9 @@ pub fn run_engine(cfg: Config, store: Rc<RunStore>, retries: &[String], resumed:
     if retries.iter().any(|tid| !known.contains(tid)) {
         bail!("--retry exige o nome exato de uma tarefa existente");
     }
+    if !retries.is_empty() && cfg.get(&["run", "mode"]).and_then(Value::as_str) == Some("assisted") {
+        store.set_top("plan_ahead", Value::Null); // o plano novo também espera a aprovação do dono
+    }
     let mut seen: Vec<&String> = Vec::new();
     for tid in retries {
         if seen.contains(&tid) {
