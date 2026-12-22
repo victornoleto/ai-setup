@@ -320,6 +320,29 @@ fn new_abre_o_wizard() {
     assert!(q.join("regras.md").exists());
 }
 
+/// A conta sai da config da fila. Chamado de dentro de uma sessão da conta 2, o orq herda o CLAUDE_CONFIG_DIR dela.
+#[test]
+fn conta_do_papel_vence_a_de_quem_chamou() {
+    let t = tmp();
+    let (_, act) = repo_with_activity(&t.path, true);
+    let (q, home, bin) = (act.join("orq"), t.path.join("home"), t.path.join("bin"));
+    for dir in [&q, &bin, &home.join(".claude"), &home.join(".claude2")] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    std::fs::write(bin.join("claude"), "#!/bin/sh\nprintf '%s' \"${CLAUDE_CONFIG_DIR-nenhuma}\" > \"$HOME/conta\"\n").unwrap();
+    std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    for (account, expected) in [("1", "nenhuma".to_string()), ("2", home.join(".claude2").to_string_lossy().into_owned())] {
+        let wizard = format!("[roles.wizard]\nharness = \"claude\"\nmodel = \"m\"\naccount = \"{account}\"\n");
+        let others = roles_fake().replace("[roles.wizard]\nharness = \"fake\"\nmodel = \"script.json\"\n", &wizard);
+        std::fs::write(q.join("orq.toml"), format!("{others}\n[accounts.claude.dirs]\n1 = \"~/.claude\"\n2 = \"~/.claude2\"\n")).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_orq")).args(["new", act.to_str().unwrap()]).env("HOME", &home)
+            .env("PATH", format!("{}:{}", bin.display(), std::env::var("PATH").unwrap())).env("XDG_STATE_HOME", t.path.join("state"))
+            .env("CLAUDE_CONFIG_DIR", "/conta/de/quem/chamou").output().unwrap();
+        assert!(home.join("conta").exists(), "o claude não foi chamado: {}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(read(home.join("conta")), expected, "conta {account}");
+    }
+}
+
 // --- orq "texto": uma demanda pelo processo inteiro, assistida --------------------------------------------------------
 #[test]
 fn secao_verificar_vira_o_comando_de_verificacao() {
