@@ -25,9 +25,9 @@ Uso:
                                  plano → execução → verificação → revisão (a fila é N vezes esse mesmo processo)
   orq new <pasta> [--repo DIR]   cria <pasta>/orq/ e abre o wizard (sessão interativa com a skill orq-setup)
   orq check <pasta>              confere a fila antes de rodar
-  orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--headless]
+  orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--new] [--headless]
   orq runs [-n 10]               as últimas execuções: estado, tarefas feitas/total, fila e run dir
-  orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--headless]
+  orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--next N] [--headless]
   orq attach [run-dir]           reabre o painel (q desanexa; a execução continua)
   orq status [run-dir]           tarefas, custo e a pergunta aberta, com o comando que a responde
   orq review [run-dir]           o que conferir em cada tarefa: commits, como validar, pendências, diff
@@ -37,6 +37,8 @@ Uso:
   orq selftest
 
 Sem --headless (e num terminal), o motor roda em segundo plano e o painel abre no terminal.
+--next N executa só as próximas N tarefas e para; orq resume continua (com ou sem --next).
+orq run de uma fila cuja última execução não terminou continua essa execução; --new (ou --run-dir) começa do zero.
 Sem run dir, attach/status/send usam a execução mais recente que está rodando (ou a última); resume e review, a última.
 <pasta>: a pasta da atividade (com orq/ dentro) ou a própria fila (NN-nome.md + orq.toml ou queue.conf).
 ";
@@ -86,6 +88,11 @@ impl Args {
         self.switches.iter().any(|s| s == name)
     }
 
+    /// `--next N`, a partir de 1.
+    fn next(&self) -> Result<Option<usize>> {
+        self.value("next").map(|v| v.parse().ok().filter(|n| *n >= 1).ok_or_else(|| anyhow!("--next exige um número a partir de 1"))).transpose()
+    }
+
     fn flags(&self) -> Flags {
         Flags { account: self.value("account").map(str::to_string), repo: self.value("repo").map(str::to_string) }
     }
@@ -108,7 +115,7 @@ fn load_run_cfg(store: &RunStore, args: &Args) -> Result<Config> {
 }
 
 /// O motor em primeiro plano: roda a fila até o fim ou até um sinal.
-pub fn run_engine(cfg: Config, store: Rc<RunStore>, retries: &[String], resumed: bool) -> Result<i32> {
+pub fn run_engine(cfg: Config, store: Rc<RunStore>, retries: &[String], resumed: bool, next: Option<usize>) -> Result<i32> {
     let _lock = store.engine_lock(&cfg.repos())?;
     let known: Vec<String> = task_files(&cfg.queue_dir).iter().map(|p| stem(p)).collect();
     if retries.iter().any(|tid| !known.contains(tid)) {
@@ -156,6 +163,7 @@ pub fn run_engine(cfg: Config, store: Rc<RunStore>, retries: &[String], resumed:
         use tokio::signal::unix::{SignalKind, signal};
         let eng = Engine::new(cfg, store.clone())?;
         *eng.children_dir.borrow_mut() = Some(children);
+        eng.budget.set(next);
         // SIGHUP: terminal fechado com o motor em primeiro plano
         let mut signals = [SignalKind::interrupt(), SignalKind::terminate(), SignalKind::hangup()].map(signal);
         let interrupted = async {
@@ -180,13 +188,13 @@ pub fn run_engine(cfg: Config, store: Rc<RunStore>, retries: &[String], resumed:
 fn start(store: Rc<RunStore>, cfg: Config, args: &Args, resumed: bool) -> Result<i32> {
     if args.on("headless") || !std::io::stdout().is_terminal() {
         store.echo.store(true, std::sync::atomic::Ordering::Relaxed);
-        return run_engine(cfg, store, &args.all("retry"), resumed);
+        return run_engine(cfg, store, &args.all("retry"), resumed, args.next()?);
     }
     let out_path = store.dir.join("engine.out");
     let out = std::fs::OpenOptions::new().create(true).append(true).open(&out_path)?;
     let mut cmd = Command::new(std::env::current_exe()?);
     cmd.arg("_engine").arg(&store.dir);
-    for key in ["account", "repo"] {
+    for key in ["account", "repo", "next"] {
         if let Some(value) = args.value(key) {
             cmd.args([format!("--{key}"), value.to_string()]);
         }
@@ -269,6 +277,15 @@ pub fn run_state(store: &RunStore) -> &'static str {
     "parada" // interrompida ou /stop: orq resume continua
 }
 
+/// A fila de uma execução do registro.
+fn queue_of(store: &RunStore, record: &Value) -> PathBuf {
+    PathBuf::from(store.top("queue").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| st(record, "queue").to_string()))
+}
+
+fn done_count(store: &RunStore) -> usize {
+    g(&store.state(), "tasks").as_object().map_or(0, |tasks| tasks.values().filter(|t| truthy(g(t, "result"))).count())
+}
+
 fn cmd_runs(args: &Args) -> Result<i32> {
     let limit = args.value("n").or(args.value("limit")).map_or(Ok(10), str::parse::<usize>).map_err(|_| anyhow!("-n pede um número"))?;
     let runs = registered_runs(limit);
@@ -279,8 +296,7 @@ fn cmd_runs(args: &Args) -> Result<i32> {
     println!("{:<15} {:>6}  {:<28} run dir", "estado", "feitas", "fila");
     for r in &runs {
         let store = RunStore::new(Path::new(st(r, "run")));
-        let queue = PathBuf::from(store.top("queue").and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| st(r, "queue").to_string()));
-        let done = g(&store.state(), "tasks").as_object().map_or(0, |tasks| tasks.values().filter(|t| truthy(g(t, "result"))).count());
+        let (queue, done) = (queue_of(&store, r), done_count(&store));
         let label: String = queue_label(&queue).chars().take(28).collect();
         println!("{:<15} {:>6}  {label:<28} {}", run_state(&store), format!("{done}/{}", task_files(&queue).len()), st(r, "run"));
     }
@@ -289,6 +305,7 @@ fn cmd_runs(args: &Args) -> Result<i32> {
 
 fn cmd_run(args: &Args) -> Result<i32> {
     let Some(queue) = args.pos.first().map(PathBuf::from).filter(|q| q.is_dir()) else { bail!("informe a pasta da fila") };
+    args.next()?; // recusa antes de criar o run dir
     run_queue(&queue, args)
 }
 
@@ -367,6 +384,16 @@ fn run_queue(queue: &Path, args: &Args) -> Result<i32> {
     for task in cfg.task_ids() {
         cfg.task_config(&task).rules_text()?;
     }
+    if !args.on("new") && args.value("run-dir").is_none() {
+        if let Some(prev) = last_run_of(&queue_dir).filter(|prev| run_state(prev) != "terminou") {
+            if prev.engine_alive() {
+                bail!("esta fila já está rodando; use orq attach {}", prev.dir.display());
+            }
+            eprintln!("orq: continuando {} ({} tarefa(s) feita(s)); --new começa do zero", prev.dir.display(), done_count(&prev));
+            let cfg = load_run_cfg(&prev, args)?;
+            return start(prev, cfg, args, true);
+        }
+    }
     // segundos no nome: duas execuções no mesmo minuto não disputam a pasta
     let run_dir = args.value("run-dir").map_or_else(|| queue_dir.join("runs").join(Local::now().format("%Y-%m-%d-%H%M%S").to_string()), PathBuf::from);
     let store = Rc::new(RunStore::new(&run_dir));
@@ -376,7 +403,17 @@ fn run_queue(queue: &Path, args: &Args) -> Result<i32> {
     start(store, cfg, args, false)
 }
 
+/// A execução mais recente (criada ou retomada) desta fila, pelo registro.
+fn last_run_of(queue_dir: &Path) -> Option<Rc<RunStore>> {
+    let queue_dir = config::resolve(queue_dir);
+    registered_runs(usize::MAX).iter().find_map(|r| {
+        let store = RunStore::new(Path::new(st(r, "run")));
+        (config::resolve(&queue_of(&store, r)) == queue_dir).then(|| Rc::new(store))
+    })
+}
+
 fn cmd_resume(args: &Args) -> Result<i32> {
+    args.next()?;
     let store = pick_run(args.pos.first().map(String::as_str), false)?;
     if store.engine_alive() {
         bail!("o motor desta execução ainda está rodando; use orq attach {}", store.dir.display());
@@ -542,16 +579,16 @@ fn cmd_selftest() -> Result<i32> {
 
 fn dispatch(cmd: &str, rest: &[String]) -> Result<i32> {
     match cmd {
-        "run" => cmd_run(&Args::parse(rest, &["repo", "account", "run-dir"], &["headless"])?),
+        "run" => cmd_run(&Args::parse(rest, &["repo", "account", "run-dir", "next"], &["headless", "new"])?),
         "runs" => cmd_runs(&Args::parse(rest, &["n", "limit"], &[])?),
-        "resume" => cmd_resume(&Args::parse(rest, &["account", "retry"], &["headless"])?),
+        "resume" => cmd_resume(&Args::parse(rest, &["account", "retry", "next"], &["headless"])?),
         "attach" => attach(&*pick_run(Args::parse(rest, &[], &[])?.pos.first().map(String::as_str), true)?),
         "_engine" => {
             // Interno: o motor desanexado que o `orq run` sobe.
-            let args = Args::parse(rest, &["account", "repo", "retry"], &["resumed"])?;
+            let args = Args::parse(rest, &["account", "repo", "retry", "next"], &["resumed"])?;
             let store = Rc::new(RunStore::new(Path::new(args.pos.first().ok_or_else(|| anyhow!("_engine pede o run dir"))?)));
             let cfg = load_run_cfg(&store, &args)?;
-            run_engine(cfg, store, &args.all("retry"), args.on("resumed"))
+            run_engine(cfg, store, &args.all("retry"), args.on("resumed"), args.next()?)
         }
         "_hook" if rest.first().map(String::as_str) == Some("no-background-agent") => Ok(hook_no_background_agent()),
         "status" => {

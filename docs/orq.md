@@ -104,10 +104,10 @@ pronta, quando a branch das regras não é a atual do repositório e quando não
 orq "<demanda>" [--file demanda.md] [--no-refine] [--repo DIR] [--account N] [--headless]
 orq new <pasta> [--repo DIR]
 orq check <pasta>
-orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--headless]
+orq run <pasta> [--repo DIR] [--account N] [--run-dir DIR] [--next N] [--new] [--headless]
 orq runs [-n 10]
 orq attach [run-dir]            # reabre o painel
-orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--headless]
+orq resume [run-dir] [--account N] [--retry NN-tarefa]... [--next N] [--headless]
 orq send [run-dir] "/comando …"
 orq status [run-dir]            # tarefas, custo e a pergunta aberta, com o comando que a responde
 orq review [run-dir]            # o que conferir em cada tarefa: commits, como validar, pendências, diff
@@ -123,6 +123,16 @@ Toda execução entra num registro fora do repositório (`~/.local/state/orq/run
 `orq run` aceita a pasta da atividade (com `orq/` dentro) ou a própria fila. A árvore precisa estar limpa no
 começo de cada tarefa; se não estiver, a tarefa fica **bloqueada**. Com `on_fail = "stop"` (padrão), a fila para
 na primeira tarefa que falha.
+
+`orq run` de uma fila cuja execução mais recente não terminou (parada, interrompida ou com `--next`) **continua
+essa execução**, como o `orq resume`, e avisa qual é; se ela ainda está rodando, recusa e indica o `orq attach`.
+Começa do zero só quando a última terminou, com `--new` ou com `--run-dir`. Ao continuar, vale a configuração salva
+da execução (o `--repo` é ignorado; `--account` e `--next` valem).
+
+`--next N` (em `run` e `resume`) executa só as próximas N tarefas pendentes e para como o `/stop`: a execução fica
+**parada**, sem resumo final, e `orq resume` continua da seguinte, com ou sem `--next`. Conta toda tarefa que o motor
+começou ou retomou nesta subida, inclusive a que falhou; se a N-ésima é a última da fila, a execução termina normal.
+Com `[plan] ahead`, os rascunhos continuam sendo de todas as pendentes.
 
 Cada execução nova salva a configuração efetiva (incluindo o `--repo`) em `state.json`. O `resume` usa esse
 snapshot, mesmo que o TOML ou o ambiente tenham mudado; `--account` continua sendo uma substituição explícita.

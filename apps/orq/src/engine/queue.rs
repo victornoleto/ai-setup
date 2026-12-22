@@ -295,8 +295,13 @@ impl Engine {
             let id = stem(&file);
             self.handled.borrow_mut().insert(id.clone());
             if s.get_str(&id, "phase").as_deref() != Some("done") {
+                if self.budget.get() == Some(0) {
+                    return Err(Flow::Stop); // --next atingido com tarefa pendente: para como o /stop, sem run_end
+                }
                 s.log(&format!("=== tarefa: {}", file.file_name().unwrap_or_default().to_string_lossy()), "");
                 self.run_task(&file).await?;
+                self.ran.set(self.ran.get() + 1);
+                self.budget.set(self.budget.get().map(|n| n - 1));
             }
             if !s.get_str(&id, "result").is_some_and(|r| OK_RESULTS.contains(&r.as_str())) {
                 failed += 1;

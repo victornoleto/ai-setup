@@ -206,6 +206,10 @@ pub struct Engine {
     thinking: bool,
     /// Tarefas por que o laço já passou nesta execução.
     pub handled: RefCell<HashSet<String>>,
+    /// `--next N`: tarefas que esta subida do motor ainda executa; None = todas.
+    pub budget: Cell<Option<usize>>,
+    /// Tarefas executadas nesta subida.
+    pub(crate) ran: Cell<usize>,
     /// /plan em curso, por tarefa: a revalidação espera.
     pub(crate) redrafts: RefCell<HashMap<String, JoinHandle<()>>>,
     /// Narrações em curso, por tarefa.
@@ -247,6 +251,8 @@ impl Engine {
             stream_mode,
             thinking,
             handled: RefCell::new(HashSet::new()),
+            budget: Cell::new(None),
+            ran: Cell::new(0),
             redrafts: RefCell::new(HashMap::new()),
             narrations: RefCell::new(HashMap::new()),
             narrate_again: RefCell::new(HashSet::new()),
@@ -568,7 +574,12 @@ impl Engine {
         let result = match self.run_queue().await {
             Ok(ok) => Ok(ok),
             Err(Flow::Stop) => {
-                self.s.notice("stopped", &format!("Execução parada pelo painel. Continue com: orq resume {}", self.s.dir.display()), "");
+                let why = if self.budget.get() == Some(0) {
+                    format!("Execução parcial (--next): {} tarefa(s) executada(s).", self.ran.get())
+                } else {
+                    "Execução parada pelo painel.".to_string()
+                };
+                self.s.notice("stopped", &format!("{why} Continue com: orq resume {}", self.s.dir.display()), "");
                 Ok(true)
             }
             Err(Flow::Fatal(err)) => Err(err),
