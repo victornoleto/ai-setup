@@ -29,14 +29,14 @@ a chamada ao plugin principal no Claude Code 2.1.326 ou mais novo.
 
 ## O que este repositório governa
 
-A ferramenta do Inbox e o lembrete dela ficam desligados: o lembrete entrava em todo turno, e a entrega passou
-para o `review`. Aberto à mão, o Inbox ainda conectaria os agentes que encontra e escreveria uma nota nas
+A ferramenta do Inbox fica ligada só no Claude Code; nos outros harness, ela e o lembrete ficam desligados.
+Sem bloqueio, o Inbox ainda conectaria os agentes que encontra e escreveria uma nota nas
 instruções de cada um. Esses arquivos são links para `adapters/` e para o `GLOBAL.md`, então as duas coisas
 ficam bloqueadas por variável.
 
 | O quê | Onde | Efeito |
 |---|---|---|
-| `"inboxTool": false` | `adapters/plannotator/config.json` → `~/.plannotator/config.json` | nenhum harness carrega a ferramenta `plannotator_inbox`, e o lembrete some com ela |
+| `"inboxTool"`, com `true` só em `claude-code` | `adapters/plannotator/config.json` → `~/.plannotator/config.json` | só o Claude Code carrega a ferramenta `plannotator_inbox` e recebe o lembrete dela |
 | `PLANNOTATOR_INBOX_NOTES=0` | `env` do `settings.json` do Claude e `adapters/shell/aliases.sh` | o Inbox não escreve nota nas instruções dos agentes |
 | `PLANNOTATOR_INBOX_CONNECT=0` | idem | o Inbox não registra MCP nos agentes por conta própria |
 | `PLANNOTATOR_SHARE=disabled` e `"share": "disabled"` | idem, e `~/.plannotator/config.json` | sem link de compartilhamento: nada sobe para fora da máquina |
@@ -45,8 +45,8 @@ O `config.json` é `copy` no `MANIFEST`, porque a tela do plannotator o reescrev
 `share` e `inboxTool`; quando diferem, o comando que ele imprime mescla essas duas chaves e mantém o resto do
 arquivo. Ele também acusa variável faltando e nota do Inbox em arquivo de instrução.
 
-Para religar o Inbox: `"inboxTool": true` em `adapters/plannotator/config.json`, o comando de aplicar que o
-`doctor.sh` imprime, `plannotator inbox --open` e reiniciar o Claude Code.
+Para desligar o Inbox em todos: `"inboxTool": false` em `adapters/plannotator/config.json`, o comando de aplicar
+que o `doctor.sh` imprime e reiniciar o Claude Code.
 
 Duas coisas o plannotator faz sozinho, fora dessas chaves. Ele instala o companheiro no Claude
 (`claude plugin install plannotator-run@plannotator`), o que muda `enabledPlugins` no `settings.json` vivo; a

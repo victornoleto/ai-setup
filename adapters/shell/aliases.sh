@@ -8,7 +8,7 @@ case ":$PATH:" in
 	*) PATH="$HOME/.ai-setup/bin:$PATH"; export PATH ;;
 esac
 
-# plannotator: o Inbox está desligado (docs/plannotator.md). Aberto à mão, ele conectaria os agentes que acha e
+# plannotator: o Inbox fica ligado só no Claude Code (docs/plannotator.md). Sem bloqueio, ele conectaria os agentes que acha e
 # escreveria uma nota nas instruções de cada um, arquivos que este repositório governa por link. As duas coisas
 # ficam desligadas, e o compartilhamento também.
 # As mesmas três variáveis estão no env do settings.json do Claude (docs/plannotator.md).

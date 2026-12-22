@@ -1,4 +1,12 @@
 {
   "share": "disabled",
-  "inboxTool": false
+  "inboxTool": {
+    "claude-code": true,
+    "pi": false,
+    "opencode": false,
+    "dsh": false,
+    "cline": false,
+    "hermes": false,
+    "openclaw": false
+  }
 }
