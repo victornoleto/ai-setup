@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Mede o tamanho das respostas finais do Claude Code (última mensagem de texto de cada turno).
+"""Mede o tamanho das respostas finais do Claude Code (última mensagem de texto de cada turno), só em sessão com
+gente do outro lado: as do orq (`claude -p`) terminam em JSON e puxariam a mediana para baixo.
 
 Uso: verbosidade [dias]   (padrão 14). Lê ~/.claude/projects/*/*.jsonl; só leitura.
 Meta: mediana <= 80 palavras, menos de 5% acima de 300.
@@ -15,6 +16,9 @@ for f in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
     ultima = None
     with open(f, errors="ignore") as fh:
         for linha in fh:
+            if '"entrypoint":"sdk' in linha:
+                ultima = None
+                break
             try:
                 o = json.loads(linha)
             except ValueError:
