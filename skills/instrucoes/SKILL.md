@@ -92,7 +92,8 @@ Pronto quando nenhuma regra sumiu sem destino e as travas de doc do projeto pass
 - `claude -p "/context"` de novo, em cada conta, contra o "antes": saiu só o que devia? Desligar uma origem de skill, plugin
   ou conector leva junto o que veio dela, até o que a empresa entrega. Desligue pelo nome.
 - Tarefa real, com `${CLAUDE_SKILL_DIR}/prova.sh`: o mesmo pedido com as instruções de antes e de depois. Duas tarefas por
-  projeto, que dependam das regras mexidas, a cerca de US$ 1 por lado. Leia os dois diffs regra a regra.
+  projeto, que dependam das regras mexidas, a cerca de US$ 1 por lado. Leia os dois diffs regra a regra. As sessões da
+  prova viram páginas na memória de longo prazo: liste-as e pergunte ao dono se apaga.
 
 Pronto quando toda regra que o "antes" seguiu o "depois" também seguiu. A que se perdeu volta ao texto, e a prova roda de
 novo.
@@ -101,6 +102,9 @@ novo.
 
 Em `sync/instrucoes/<projeto>.md`: a linha de medidas, as decisões que não se reabrem (com motivo e data) e as pendências
 (com quem destrava). Marque a releitura das medidas para 7 dias depois.
+
+Cada número sai de um comando rodado no estado final, no checkout principal, com o período que o medidor imprime. Total
+contado por regex só entra depois de lidas as ocorrências.
 
 Nesta skill entra só a lição que muda a próxima rodada de qualquer projeto. A de um projeto fica no registro dele.
 

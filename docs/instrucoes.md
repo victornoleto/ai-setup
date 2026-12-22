@@ -62,7 +62,7 @@ Instrução envelhece: o modelo novo já faz sem pedir o que o antigo precisava 
 `/instrucoes <projeto>` (ou `global`, para este repositório) faz a rodada inteira, em oito passos. As duas ferramentas dela
 também rodam sozinhas, em `skills/instrucoes/`:
 
-- **`medir.py <projeto>`** lê os transcripts dos últimos 45 dias: o que pesa na abertura, que skill e que MCP ninguém usa,
+- **`medir.py <projeto>`** lê os transcripts dos últimos 30 dias: o que pesa na abertura, que skill e que MCP ninguém usa,
   que instrução de pasta não chegou e que caminho citado não existe.
 - **`prova.sh`** roda a mesma tarefa com as instruções de antes e de depois, em worktrees descartáveis, e guarda os diffs.
 

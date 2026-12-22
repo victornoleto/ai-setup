@@ -5,6 +5,7 @@
 #
 # Cada tarefa é um arquivo com o pedido, escrito como o dono escreveria. O agente só lê e edita arquivo da worktree:
 # teste, build, banco e commit não estão liberados. Custa ~US$ 1 por tarefa e por lado (teto de US$ 3).
+# As sessões entram no ai-memory como qualquer outra: vão marcadas como automação e a lista sai no fim.
 set -eu
 [ $# -ge 5 ] || { sed -n '2,7p' "$0"; exit 2; }
 repo=$(realpath "$1") antes=$2 depois=$3
@@ -18,7 +19,7 @@ lado() { # <rótulo> <commit>
 	git -C "$repo" worktree add -q --detach "$dir" "$2" >&2
 	for t in "${tarefas[@]}"; do
 		local nome; nome="$saida/$(basename "$t" .txt)-$1"
-		(cd "$dir" && timeout 1200 claude -p "$(cat "$t")
+		(cd "$dir" && AI_MEMORY_SESSION_ORIGIN=automation timeout 1200 claude -p "$(cat "$t")
 Só escreva os arquivos: não rode teste, build, lint, migration nem servidor, e não faça commit." \
 			--output-format json --max-budget-usd 3 --permission-mode acceptEdits \
 			--allowedTools Read Edit Write Skill "Bash(cd:*)" "Bash(ls:*)" "Bash(cat:*)" "Bash(head:*)" "Bash(tail:*)" \

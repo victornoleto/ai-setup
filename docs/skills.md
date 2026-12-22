@@ -27,7 +27,7 @@ projeto seu não vai para este repositório público.
 O que foi feito aqui, e dá para repetir:
 
 1. **Meça o uso antes de decidir.** `skills/instrucoes/medir.py global` mostra, por skill, quantos bytes a
-   descrição ocupa em toda sessão e quantas vezes foi usada em 45 dias.
+   descrição ocupa em toda sessão e quantas vezes foi usada nos últimos 30 dias.
 
 2. **Copie as skills que você realmente usa** (respeitando a licença) para `skills/` e desinstale o plugin.
 3. **Compense o que a injeção do plugin fazia** com linhas de roteamento no `GLOBAL.md`: ~300 B em vez de
@@ -41,7 +41,8 @@ O que foi feito aqui, e dá para repetir:
 A descrição de cada skill ligada entra em toda sessão. No `settings.json` do Claude:
 
 - `skillOverrides`: `"off"` tira a skill da lista; `"name-only"` deixa só o nome.
-- `syncClaudeAiSkills: false`: não traz as skills da sua conta do claude.ai.
+- Skill da sua conta do claude.ai: `"anthropic-skills:<nome>": "off"` em `skillOverrides`. `syncClaudeAiSkills: false`
+  desliga todas de uma vez, e com elas os plugins que a organização entrega pela conta.
 - `deniedMcpServers` com `{"serverName": "claude.ai <Nome>"}`: tira um conector e a instrução que ele injeta.
 
 Seu recorte vai no `sync/claude/settings.json`, não na referência pública.

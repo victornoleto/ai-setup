@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Mede as instruções de um projeto nos transcripts do Claude Code. Só leitura.
 
-    medir.py <nome|pasta|global> [--dias 45] [--mensagens ARQUIVO]
-    medir.py <nome|pasta|global> [--dias 45] --conta REGEX [--conta REGEX]
+    medir.py <nome|pasta|global> [--dias 30] [--mensagens ARQUIVO]
+    medir.py <nome|pasta|global> [--dias 30] --conta REGEX [--conta REGEX]
     medir.py --autoteste
 
 O nome é achado pelas pastas das sessões; worktrees irmãs (`nome-*`) e subpastas entram junto. `orq` são as sessões
 sem interface (`claude -p`). `--conta` diz só em quantas sessões e comandos Bash a regex aparece, para medir uma regra
 mecânica; com duas, também as sessões que têm a primeira sem a segunda (`git commit` sem `make check`). `--mensagens`
 grava o que o usuário escreveu, para achar correção repetida.
+
+O Claude Code apaga transcript com mais de `cleanupPeriodDays` (30 por padrão): um `--dias` maior não acha mais nada, e o
+cabeçalho mostra o período que as sessões cobrem de fato.
 """
 import argparse, collections, concurrent.futures as cf, glob, importlib.util, json, os, re, statistics, subprocess, sys, time
 
@@ -39,7 +42,7 @@ def eventos(arquivo):
 def ler(arquivo, conta):
     s = {"arquivo": arquivo, "tipo": "você", "cwd": None, "tokens": None, "peso": {}, "instrucoes": [], "lista": "",
          "mcp_texto": {}, "mcp": collections.Counter(), "skills": collections.Counter(), "carregou": set(), "tocou": {},
-         "conta": [0] * len(conta), "mensagens": [], "modelo": None, "versao": None, "visto": set(), "mtime": os.path.getmtime(arquivo)}
+         "conta": [0] * len(conta), "mensagens": [], "modelo": None, "versao": None, "visto": set(), "inicio": ""}
     cache = {}
     for o in eventos(arquivo):
         s["visto"] |= {k for k in ("entrypoint", "cwd", "version") if o.get(k)}
@@ -47,6 +50,7 @@ def ler(arquivo, conta):
             s["tipo"] = "orq"
         s["cwd"] = s["cwd"] or o.get("cwd")
         s["versao"] = o.get("version") or s["versao"]
+        s["inicio"] = s["inicio"] or (o.get("timestamp") or "")[:10]
         m = o.get("message") or {}
         a = o.get("attachment")
         if a:
@@ -104,8 +108,9 @@ def ler(arquivo, conta):
 def usos_globais(arquivo):
     with open(arquivo, "rb") as f:
         dado = f.read()
-    return (collections.Counter(re.findall(rb'"name":"Skill","input":\{"skill":"([^"]+)"', dado)),
-            collections.Counter(re.findall(rb'"type":"tool_use","id":"[^"]+","name":"mcp__(.+?)__', dado)))
+    # Pelo id: o arquivo repete a mesma chamada em registros que não são do turno.
+    return (dict(re.findall(rb'"type":"tool_use","id":"([^"]+)","name":"Skill","input":\{"skill":"([^"]+)"', dado)),
+            dict(re.findall(rb'"type":"tool_use","id":"([^"]+)","name":"mcp__(.+?)__', dado)))
 
 
 def recentes(filtro, dias):
@@ -149,7 +154,7 @@ def arquivos(raiz):
 
 
 def autoteste():
-    vistos, fs = set(), recentes(lambda d: True, 45)[:400]
+    vistos, fs = set(), recentes(lambda d: True, 30)[:400]
     with cf.ProcessPoolExecutor() as ex:
         for s in ex.map(ler, fs, [[]] * len(fs), chunksize=8):
             vistos |= s["visto"]
@@ -161,7 +166,7 @@ def autoteste():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("projeto", nargs="?")
-    ap.add_argument("--dias", type=int, default=45)
+    ap.add_argument("--dias", type=int, default=30)
     ap.add_argument("--conta", type=re.compile, action="append", default=[])
     ap.add_argument("--mensagens")
     ap.add_argument("--autoteste", action="store_true")
@@ -189,7 +194,7 @@ def main():
     if not ss:
         sys.exit("nenhuma sessão com resposta do modelo")
     versao = max((s["versao"] for s in ss if s["versao"]), key=lambda v: [int(x) for x in v.split(".")])
-    print(f"# {a.projeto} — {raiz or 'todos os projetos'}\n{a.dias} dias: {len(tipos['você'])} sessões suas, {len(tipos['orq'])} do orq. "
+    print(f"# {a.projeto} — {raiz or 'todos os projetos'}\nDesde {min(s['inicio'] for s in ss if s['inicio'])}: {len(tipos['você'])} sessões suas, {len(tipos['orq'])} do orq. "
           f"Claude Code {versao}, modelos: {', '.join(sorted({s['modelo'] for s in ss if s['modelo']}))}")
 
     print("\n## Abertura da sessão (a completa mais recente de cada tipo)")
@@ -204,10 +209,7 @@ def main():
     for p, n in sorted(s["instrucoes"], key=lambda x: -x[1]):
         print(f"  {n:6} {p.replace(os.path.expanduser('~'), '~')}")
 
-    usos, chamadas = collections.Counter(), collections.Counter()
-    for u, c in todas:
-        usos.update({k.decode(): v for k, v in u.items()})
-        chamadas.update({k.decode(): v for k, v in c.items()})
+    usos, chamadas = (collections.Counter(nome.decode() for nome in {i: n for t in todas for i, n in t[k].items()}.values()) for k in (0, 1))
     aqui = sum((s["skills"] for s in ss), collections.Counter())
     lista = next((s["lista"] for s in ss if s["lista"]), "")
     itens = [(re.match(r"- (.+?): ", i + " "), len(i.encode())) for i in re.split(r"\n(?=- )", lista)]
