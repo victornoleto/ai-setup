@@ -107,6 +107,7 @@ fn claude_nega_subagent_em_background() {
     let t = tmp();
     let a = claude::argv(&req(&t.path, "claude"));
     let settings: Value = serde_json::from_str(&a[a.iter().position(|x| x == "--settings").unwrap() + 1]).unwrap();
+    assert_eq!(settings["disableClaudeAiConnectors"], true, "a fila não usa conector do claude.ai");
     let hook = &settings["hooks"]["PreToolUse"][0];
     assert_eq!(hook["matcher"], "Agent|Task");
     assert!(hook["hooks"][0]["command"].as_str().unwrap().ends_with("_hook no-background-agent"));

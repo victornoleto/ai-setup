@@ -5,10 +5,11 @@ use super::process::run_process;
 use super::{CallRequest, CallResult, Sink, classify, clip, lines_of, sandboxed, tool_line};
 use crate::val::{arr, g, st, truthy};
 
-/// Nega subagent em background: ver `orq _hook no-background-agent` (cli.rs).
-fn hooks() -> String {
+/// Settings só da fila: nega subagent em background (`orq _hook no-background-agent`, em cli.rs) e não conecta os
+/// conectores do claude.ai, que nenhuma tarefa usa e cuja instrução ocupa o contexto de toda chamada.
+fn settings() -> String {
     let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| "orq".into());
-    json!({"hooks": {"PreToolUse": [{"matcher": "Agent|Task", "hooks": [
+    json!({"disableClaudeAiConnectors": true, "hooks": {"PreToolUse": [{"matcher": "Agent|Task", "hooks": [
         {"type": "command", "command": format!("\"{exe}\" _hook no-background-agent")}]}]}})
     .to_string()
 }
@@ -25,7 +26,7 @@ pub fn argv(req: &CallRequest) -> Vec<String> {
     }
     out.extend(
         ["--model", &req.role.model, "--effort", &req.role.effort, "-n", &format!("orq:{}", req.name), "--output-format",
-         "stream-json", "--verbose", "--settings", &hooks(), "--json-schema", &req.schema.to_string()]
+         "stream-json", "--verbose", "--settings", &settings(), "--json-schema", &req.schema.to_string()]
         .map(String::from),
     );
     out
