@@ -131,8 +131,8 @@ else say "FALHA ao compilar o orq: cargo build --release --manifest-path $ORQ/Ca
 # CLAUDE_CONFIG_DIR=~/.claude2 isola credencial e .claude.json; o resto é symlink para ~/.claude,
 # então instrução, settings, skills, plugins e histórico são os mesmos nas duas contas.
 if [ -d "$HOME/.claude2" ]; then
-	mkdir -p "$HOME/.claude/commands" "$HOME/.claude/agents"
-	for e in CLAUDE.md settings.json plugins skills projects commands agents; do
+	mkdir -p "$HOME/.claude/commands" "$HOME/.claude/agents" "$HOME/.claude/rules"
+	for e in CLAUDE.md settings.json plugins skills projects commands agents rules; do
 		to="$HOME/.claude2/$e"
 		[ -L "$to" ] && [ "$(readlink "$to")" = "$HOME/.claude/$e" ] && continue
 		if [ -e "$to" ] && [ ! -L "$to" ]; then

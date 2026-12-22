@@ -117,7 +117,7 @@ jq -e '.mcpServers["ai-memory"]' "$HOME/.claude.json" >/dev/null 2>&1 && ok "cla
 # Conta 2 (~/.claude2, opcional): compartilha tudo por symlink, menos .claude.json, onde mora o MCP.
 if [ -d "$HOME/.claude2" ]; then
 	quebra=""
-	for e in CLAUDE.md settings.json plugins skills projects commands agents; do
+	for e in CLAUDE.md settings.json plugins skills projects commands agents rules; do
 		[ "$(readlink "$HOME/.claude2/$e")" = "$HOME/.claude/$e" ] && [ -e "$HOME/.claude2/$e" ] || quebra="$quebra $e"
 	done
 	[ -z "$quebra" ] && ok "claude2: compartilha config com ~/.claude" || bad "claude2: link ausente ou quebrado:$quebra — rode install.sh"

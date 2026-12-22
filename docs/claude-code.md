@@ -34,7 +34,7 @@ O Claude Code guarda tudo (credenciais, `.claude.json`, sessões) no diretório 
 
 | Compartilhado (symlink para `~/.claude`) | Separado (arquivo real em cada conta) |
 |---|---|
-| `CLAUDE.md`, `settings.json`, `plugins/`, `skills/`, `commands/`, `agents/`, `projects/` (histórico das sessões) | `.credentials.json` (o token), `.claude.json` (conta, MCPs, pastas confiáveis, onboarding), `sessions/`, `session-env/` |
+| `CLAUDE.md`, `settings.json`, `plugins/`, `skills/`, `commands/`, `agents/`, `rules/`, `projects/` (histórico das sessões) | `.credentials.json` (o token), `.claude.json` (conta, MCPs, pastas confiáveis, onboarding), `sessions/`, `session-env/` |
 
 Montar:
 

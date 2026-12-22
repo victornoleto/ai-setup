@@ -38,6 +38,16 @@ instala "$t" && ok "com sync/MANIFEST: sai 0" || bad "com sync/MANIFEST: saiu co
 	&& ok "com sync/MANIFEST: o pessoal vence" || bad "com sync/MANIFEST: o público venceu"
 rm -rf "$t"
 
+# 2b. Conta 2: as regras por caminho são as mesmas da conta 1.
+t=$(novo)
+mkdir -p "$t/repo/sync/claude/rules" "$t/home/.claude2"
+echo '# ui' > "$t/repo/sync/claude/rules/ui.md"
+printf 'link\tclaude/rules/ui.md\t.claude/rules/ui.md\n' > "$t/repo/sync/MANIFEST"
+instala "$t"
+[ "$(cat "$t/home/.claude2/rules/ui.md" 2>/dev/null)" = '# ui' ] \
+	&& ok "conta 2: enxerga as regras da conta 1" || bad "conta 2: sem .claude2/rules"
+rm -rf "$t"
+
 # 3. copy com @HOME@: destino que era symlink vira arquivo renderizado; a origem não muda.
 t=$(novo)
 mkdir -p "$t/repo/sync/cfg" "$t/home/.cfg"
@@ -107,7 +117,7 @@ printf '{"share":"enabled","displayOptions":{"x":1}}\n' > "$c"
 dica() { HOME="$t/home" sh "$t/repo/doctor.sh" 2>/dev/null | grep -A1 "$1" | tail -1 | sed 's/^nota *//'; }
 aplicar=$(dica 'Para aplicar sem perder')
 [ -n "$aplicar" ] && HOME="$t/home" sh -c "$aplicar"
-[ "$(jq -c '[.share, .displayOptions.x, .inboxTool]' "$c" 2>/dev/null)" = '["disabled",1,false]' ] \
+[ "$(jq -c '[.share, .displayOptions.x, .inboxTool]' "$c" 2>/dev/null)" = "$(jq -c '[.share, 1, .inboxTool]' "$r")" ] \
 	&& ok "doctor: aplicar mescla as chaves governadas e mantém o resto" || bad "doctor: aplicar não mesclou ($(cat "$c"))"
 HOME="$t/home" sh "$t/repo/doctor.sh" 2>/dev/null | grep -q '^ok    copy  .plannotator/config.json' \
 	&& ok "doctor: depois de aplicar, config.json confere" || bad "doctor: config.json ainda difere depois de aplicar"
