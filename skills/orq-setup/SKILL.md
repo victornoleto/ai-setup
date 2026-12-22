@@ -32,7 +32,8 @@ numeradas e a sua recomendação primeiro. Nesta ordem, e só o que faltar:
 3. **Proibições** além do `git push` (já bloqueado): banco compartilhado, comando destrutivo, serviço externo.
 4. **Verificação**: quais testes, lint e build valem, e se suítes longas estão liberadas. Proponha o comando curto
    que vale para toda tarefa como `[verify] command` no `orq.toml`: o motor o roda antes de cada revisão e, se
-   falhar, devolve ao executor sem gastar a revisão (que é a parte cara).
+   falhar, devolve ao executor sem gastar a revisão (que é a parte cara). Suíte longa vai só no fim, na última tarefa:
+   `[tasks."<última>".verify] command`.
 5. **Registro**: onde cada tarefa anota o que fez (TODO, journal, doc).
 6. **Harness e modelos**: pergunte só se o usuário quer mudar o padrão (mostre o padrão do `orq.toml` global).
 
