@@ -8,7 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 use serde_json::{Value, json};
 
-use super::app::{App, MEASURE, SPINNER, Tab, bold, clip, dim, glyph_style, weight_style, weighted};
+use super::app::{App, Hit, MEASURE, SPINNER, Tab, bold, clip, dim, glyph_style, weight_style, weighted};
 use super::markdown::{self, wrap_plain};
 use super::model::{self, Weight};
 use super::live;
@@ -157,7 +157,12 @@ impl App {
         let room = (area.width as usize).saturating_sub(note.chars().count() + 2);
         let head = clip(&head, room);
         let line = Line::from(vec![Span::styled(head, if on { bold() } else { Style::new() }), Span::styled(format!("  {note}"), dim())]);
+        let head = line.spans[0].width() as u16;
         f.render_widget(line, Rect { height: 1, ..area });
+        self.hit(area, Hit::Pane(pane));
+        if note.contains("f segue") && pane != Pane::Tasks {
+            self.hit(Rect { x: area.x + head, height: 1, width: area.width.saturating_sub(head), ..area }, Hit::Follow(pane));
+        }
     }
 
     fn tasks_and_steps(&mut self, f: &mut Frame, area: Rect) {

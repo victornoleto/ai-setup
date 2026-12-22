@@ -10,7 +10,7 @@ use orq::tui::overview::Pane;
 use orq::tui::{live, markdown, model};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use serde_json::{Value, json};
 
 fn screen(app: &mut App, width: u16, height: u16) -> String {
@@ -514,4 +514,87 @@ fn etapas_na_coluna_estreita_mostram_as_mais_recentes() {
     assert_eq!(text.len(), 6, "{text:#?}");
     assert!(text[0].starts_with("ativo 10 min") && text[1] == "  +5 anteriores" && text[5].starts_with("▶ executando c9") && text[5].contains("00:02:00"), "{text:#?}");
     assert!(text.iter().all(|l| l.chars().count() <= 50), "{text:#?}");
+}
+
+// --- mouse -----------------------------------------------------------------------------------------------------------
+/// Aponta para o texto `what` na tela e manda o evento ali.
+fn mouse(app: &mut App, size: (u16, u16), what: &str, kind: MouseEventKind) {
+    let out = screen(app, size.0, size.1);
+    let (row, line) = out.lines().enumerate().find(|(_, l)| l.contains(what)).unwrap_or_else(|| panic!("'{what}' não está na tela:\n{out}"));
+    let column = line[..line.find(what).unwrap()].chars().count() as u16;
+    app.on_mouse(MouseEvent { kind, column, row: row as u16, modifiers: KeyModifiers::NONE });
+}
+
+const CLICK: MouseEventKind = MouseEventKind::Down(MouseButton::Left);
+const WIDE: (u16, u16) = (209, 30);
+
+#[test]
+fn clique_escolhe_aba_secao_tarefa_e_evento() {
+    let t = tmp();
+    let e = finished(&t);
+    let mut app = App::new(&e.s.dir, false);
+    mouse(&mut app, WIDE, "01-a  ok", CLICK);
+    assert!(app.task_id().as_deref() == Some("01-a") && app.tab == Tab::Overview);
+    mouse(&mut app, WIDE, "01-a  ok", CLICK); // de novo na mesma: abre
+    assert_eq!(app.tab, Tab::Task);
+    mouse(&mut app, WIDE, "Etapas", CLICK);
+    assert!(app.section == 3 && screen(&mut app, 209, 30).contains("fluxo: plano"));
+    mouse(&mut app, WIDE, "Linha do tempo", CLICK);
+    assert_eq!(app.tab, Tab::Timeline);
+    mouse(&mut app, WIDE, "01-a começou", CLICK);
+    assert!(!screen(&mut app, 209, 30).contains("Detalhe"));
+    mouse(&mut app, WIDE, "01-a começou", CLICK);
+    assert!(screen(&mut app, 209, 30).contains("Detalhe"));
+    mouse(&mut app, WIDE, "Stream", CLICK); // com janela aberta, o clique não atravessa
+    assert_eq!(app.tab, Tab::Timeline);
+    press(&mut app, KeyCode::Esc);
+    mouse(&mut app, WIDE, "Visão", CLICK);
+    mouse(&mut app, WIDE, "Ao vivo", CLICK);
+    assert!(app.tab == Tab::Overview && app.pane == Pane::Live);
+    assert!(app.mouse && matches!(press(&mut app, KeyCode::Char('m')), Outcome::Continue) && !app.mouse);
+}
+
+#[test]
+fn roda_rola_o_painel_sob_o_cursor() {
+    let t = tmp();
+    let (e, _lock) = watching(&t, 20);
+    let mut app = App::new(&e.s.dir, false);
+    for _ in 0..4 {
+        mouse(&mut app, WIDE, "Etapa ", MouseEventKind::ScrollUp);
+    }
+    let out = screen(&mut app, 209, 30);
+    assert!(app.pane == Pane::Tasks && !out.contains("Etapa 19") && out.contains("⏸ parado · f segue"), "{out}"); // sem mudar o foco
+    message(&e, "nova", "Etapa nova", "done", "- chegou");
+    app.refresh();
+    mouse(&mut app, WIDE, "↓ 1 nova", CLICK);
+    assert!(screen(&mut app, 209, 30).contains("Etapa nova"));
+    mouse(&mut app, WIDE, "› ▶ 01-a", MouseEventKind::ScrollDown);
+    assert_eq!(app.task_id().as_deref(), Some("02-b"));
+    mouse(&mut app, WIDE, "Etapas de", MouseEventKind::Moved); // movimento não faz nada
+    assert_eq!(app.task_id().as_deref(), Some("02-b"));
+}
+
+/// Um clique à toa não responde à fila: marca a opção, e só o enter envia.
+#[test]
+fn clique_na_opcao_so_responde_com_enter() {
+    let t = tmp();
+    let e = engine(&t.path, &make_queue(&t.path, json!({})));
+    let ask = |id: &str| e.s.set_top("open_ask", json!({"id": id, "task": "01-a", "kind": "failed", "question": "Refazer ou pular?", "diagnosis": "Falhou.",
+        "recommended": "retry", "opened": orq::store::now(), "options": [{"id": "retry", "label": "Refazer"}, {"id": "skip", "label": "Pular"}]}));
+    ask("ab12cd34");
+    let mut app = App::new(&e.s.dir, false);
+    mouse(&mut app, WIDE, "Pular", CLICK);
+    let out = screen(&mut app, 209, 30);
+    assert!(out.contains("› 2  Pular") && out.contains("enter confirma a opção 2 · esc desiste"), "{out}");
+    press(&mut app, KeyCode::Esc);
+    press(&mut app, KeyCode::Enter); // sem opção marcada, o enter volta a ser o da aba
+    assert!(!e.s.inbox_path.exists() && app.tab == Tab::Task);
+    mouse(&mut app, WIDE, "Pular", CLICK);
+    ask("outra"); // a pergunta mudou depois do clique
+    app.refresh();
+    press(&mut app, KeyCode::Enter);
+    assert!(!e.s.inbox_path.exists());
+    mouse(&mut app, WIDE, "Pular", CLICK);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(inbox(&e.s.dir), ["/answer outra 2"]);
 }

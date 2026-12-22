@@ -180,7 +180,13 @@ Estado sempre por símbolo e palavra, sem depender de cor: `✓` ok, `▶` rodan
 | `n` | pede ao narrador uma mensagem agora |
 | `e` | abre no `$EDITOR` a tarefa pendente; na seção Plano, o rascunho do plano |
 | `p` · `f` | pausa ou continua · volta a seguir a tarefa atual e o fim do texto |
+| `m` | liga ou desliga o mouse |
 | `?` · `q` | as teclas · fecha o painel |
+
+**Mouse**: a roda rola o que está sob o cursor. O clique escolhe aba, seção, painel, tarefa ou evento; clicar de novo na
+mesma tarefa ou evento abre, e clicar em `f segue` volta ao fim do texto. Numa pergunta aberta, o clique só marca a opção: `enter`
+responde e `esc` desiste. Com o mouse ligado, o terminal seleciona texto com `shift` + arrastar (na maioria deles); `m` desliga na hora, e
+`[ui] mouse = false`, sempre. Dentro do tmux, precisa de `set -g mouse on`.
 
 `[ui] motion = false` (ou `NO_MOTION` no ambiente) tira a animação do indicador "rodando". De 100 a
 149 colunas, a Visão empilha o chat e o Ao vivo; abaixo de 100, mostra só tarefas e etapas.

@@ -93,6 +93,7 @@ rules_file = ""            # regras anexadas a todo prompt (relativo à fila)
 stream = "main"            # main (sem os votantes) | all | none
 thinking = false
 motion = true              # false (ou NO_MOTION no ambiente) deixa o painel sem animação
+mouse = true               # roda e clique no painel; false: só teclado (a tecla `m` alterna na hora)
 
 [test]
 force_changes = false      # força a revisão do planejador a reprovar (exercita o takeover)

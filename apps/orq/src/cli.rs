@@ -240,7 +240,8 @@ fn attach(store: &RunStore) -> Result<i32> {
     }
     let config = store.top("config").unwrap_or_default();
     let motion = g(g(&config, "ui"), "motion").as_bool().unwrap_or(true) && std::env::var_os("NO_MOTION").is_none();
-    crate::tui::app::run(&store.dir, motion)?;
+    let mouse = g(g(&config, "ui"), "mouse").as_bool().unwrap_or(true);
+    crate::tui::app::run(&store.dir, motion, mouse)?;
     if store.engine_alive() {
         println!("Painel fechado; o motor segue em segundo plano. Reabra com: orq attach {}", store.dir.display());
     } else {

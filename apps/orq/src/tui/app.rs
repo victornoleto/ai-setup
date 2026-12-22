@@ -1,5 +1,6 @@
 //! A tela: cabeçalho fixo, faixa da pergunta aberta e cinco abas. O que não precisa estar sempre à vista (stream,
 //! linha do tempo, journal) mora na própria aba. Estado sempre com símbolo e palavra, nunca só cor.
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -7,8 +8,11 @@ use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::Result;
 use ratatui::Frame;
-use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use ratatui::layout::{Alignment, Constraint, Layout, Rect};
+use ratatui::crossterm::event::{
+    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::crossterm::execute;
+use ratatui::layout::{Alignment, Constraint, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState};
@@ -52,6 +56,8 @@ const KEYS: &[(&str, &str)] = &[
     ("p", "pausa ou continua a execução"),
     ("f", "volta a seguir: a tarefa atual e o fim do texto"),
     ("a", "stream: tudo ou só a tarefa escolhida"),
+    ("mouse", "roda rola o que está sob o cursor; clique escolhe, e de novo no mesmo item abre"),
+    ("m", "liga ou desliga o mouse; ligado, shift + arrastar seleciona texto"),
     ("q · ctrl+c", "fecha o painel; a execução segue em segundo plano"),
 ];
 
@@ -73,6 +79,23 @@ pub enum Outcome {
     Quit,
     Edit(EditJob),
 }
+
+/// O que o clique encontra em cada área da tela. Refeito a cada desenho; vence a última que contém o ponto.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Hit {
+    Tab(Tab),
+    Section(usize),
+    Task(usize),
+    Event(usize),
+    Pane(Pane),
+    /// O aviso de que o painel parou de seguir o fim.
+    Follow(Pane),
+    /// (pergunta, número da opção)
+    Option(String, usize),
+}
+
+/// Linhas por passo da roda.
+const WHEEL: isize = 3;
 
 type Stamp = Option<(SystemTime, u64)>;
 
@@ -170,6 +193,11 @@ pub struct App {
     docs: HashMap<PathBuf, (Stamp, usize, Vec<Line<'static>>)>,
     pub(super) splits: SplitCache,
     pub(super) motion: bool,
+    /// Captura do mouse, ligada e desligada com `m`.
+    pub mouse: bool,
+    pub(super) hits: RefCell<Vec<(Rect, Hit)>>,
+    /// Opção da pergunta aberta escolhida por clique: só vale com enter, para um clique à toa não responder à fila.
+    armed: Option<(String, usize)>,
     pub(super) started: Instant,
 }
 
@@ -206,6 +234,9 @@ impl App {
             docs: HashMap::new(),
             splits: SplitCache::new(),
             motion,
+            mouse: true,
+            hits: RefCell::new(Vec::new()),
+            armed: None,
             started: Instant::now(),
         };
         app.refresh();
@@ -443,9 +474,65 @@ impl App {
         }
     }
 
+    pub(super) fn hit(&self, area: Rect, hit: Hit) {
+        self.hits.borrow_mut().push((area, hit));
+    }
+
     fn open_event(&mut self) {
         if let Some((ev, _)) = self.timeline.get(self.timeline_at) {
             self.overlay = Some(Overlay::Detail { ev: *ev, scroll: 0 });
+        }
+    }
+
+    pub fn on_mouse(&mut self, mouse: MouseEvent) {
+        let wheel = match mouse.kind {
+            MouseEventKind::ScrollUp => -1,
+            MouseEventKind::ScrollDown => 1,
+            MouseEventKind::Down(MouseButton::Left) => 0,
+            _ => return,
+        };
+        match self.overlay.as_mut() {
+            Some(Overlay::Detail { scroll, .. }) => {
+                *scroll = scroll.saturating_add_signed(wheel * WHEEL);
+                return;
+            }
+            Some(Overlay::Help) if wheel == 0 => {
+                self.overlay = None;
+                self.next_proposal();
+                return;
+            }
+            Some(_) => return, // texto por enviar ou comando por confirmar: só pelo teclado
+            None => {}
+        }
+        let at = Position::new(mouse.column, mouse.row);
+        let over: Vec<Hit> = self.hits.borrow().iter().rev().filter(|(area, _)| area.contains(at)).map(|(_, hit)| hit.clone()).collect();
+        if wheel != 0 {
+            match over.iter().find_map(|h| if let Hit::Pane(pane) = h { Some(*pane) } else { None }) {
+                Some(Pane::Tasks) => self.pick(wheel),
+                Some(pane) => self.scroll_pane(pane, wheel * WHEEL),
+                None if self.tab != Tab::Overview => self.navigate(wheel * WHEEL),
+                None => {}
+            }
+            return;
+        }
+        self.armed = None;
+        if let Some(pane) = over.iter().find_map(|h| if let Hit::Pane(pane) = h { Some(*pane) } else { None }) {
+            self.pane = pane;
+        }
+        match over.into_iter().next() {
+            Some(Hit::Tab(tab)) => self.tab = tab,
+            Some(Hit::Section(section)) => self.section = section,
+            Some(Hit::Task(i)) if i == self.selected => self.tab = Tab::Task,
+            Some(Hit::Task(i)) => self.pick(i as isize - self.selected as isize),
+            Some(Hit::Event(i)) if i == self.timeline_at => self.open_event(),
+            Some(Hit::Event(i)) => self.timeline_at = i,
+            Some(Hit::Follow(pane)) => {
+                if let Some(feed) = self.feed.as_mut() {
+                    *(if pane == Pane::Chat { &mut feed.chat } else { &mut feed.live }) = Default::default();
+                }
+            }
+            Some(Hit::Option(ask, n)) => self.armed = Some((ask, n)),
+            Some(Hit::Pane(_)) | None => {}
         }
     }
 
@@ -517,8 +604,21 @@ impl App {
             self.next_proposal();
             return Outcome::Continue;
         }
+        if let Some((ask, n)) = self.armed.take() {
+            // a pergunta pode ter sido respondida ou trocada depois do clique
+            if matches!(key.code, KeyCode::Enter | KeyCode::Esc) {
+                if key.code == KeyCode::Enter && self.ask().is_some_and(|a| st(a, "id") == ask) {
+                    self.answer(n);
+                }
+                return Outcome::Continue;
+            }
+        }
         let at = TABS.iter().position(|t| t.0 == self.tab).unwrap_or(0);
         match key.code {
+            KeyCode::Char('m') => {
+                self.mouse = !self.mouse;
+                self.say(if self.mouse { "mouse ligado · shift + arrastar seleciona texto" } else { "mouse desligado: arraste para selecionar texto · m liga" });
+            }
             KeyCode::Char('q') => return Outcome::Quit,
             KeyCode::Tab => self.tab = TABS[(at + 1) % TABS.len()].0,
             KeyCode::BackTab => self.tab = TABS[(at + TABS.len() - 1) % TABS.len()].0,
@@ -698,11 +798,15 @@ impl App {
 
     fn tabs(&self, f: &mut Frame, area: Rect) {
         let mut spans = vec![Span::raw(" ")];
+        let mut x = area.x + 1;
         for (tab, label, _) in TABS {
             let label = match (tab, self.task_id()) {
                 (Tab::Task, Some(id)) => format!("{label} {id}"),
                 _ => label.to_string(),
             };
+            let width = label.width() as u16 + 2;
+            self.hit(Rect { x, y: area.y, width, height: 1 }.intersection(area), Hit::Tab(tab));
+            x += width + 1;
             if tab == self.tab {
                 spans.push(Span::styled(format!(" {label} "), bold().add_modifier(Modifier::REVERSED)));
             } else {
@@ -716,6 +820,32 @@ impl App {
         }
         f.render_widget(Line::from(spans), Rect { height: 1, ..area });
         f.render_widget(Line::styled("─".repeat(area.width as usize), dim()), Rect { y: area.y + 1, height: 1, ..area });
+    }
+
+    /// As linhas da pergunta e onde cai cada opção: (número, primeira linha, linhas). A escolhida por clique leva `›`,
+    /// e o rodapé diz que falta o enter.
+    fn ask_rows(&self, ask: &Value, width: usize) -> (Vec<Line<'static>>, Vec<(usize, usize, usize)>) {
+        let armed = self.armed.as_ref().filter(|(id, _)| id == st(ask, "id")).map(|(_, n)| *n);
+        let count = g(ask, "options").as_array().map_or(0, Vec::len);
+        let first = 1 + usize::from(truthy(g(ask, "diagnosis")));
+        let all = model::ask_lines(ask);
+        let last = all.len() - 1;
+        let (mut lines, mut options) = (Vec::new(), Vec::new());
+        for (i, (text, weight)) in all.into_iter().enumerate() {
+            let n = (i + 1).checked_sub(first).filter(|n| (1..=count).contains(n));
+            let rows = match (n, armed) {
+                (Some(n), Some(on)) if n == on => {
+                    weighted(vec![(format!("› {}", text.trim_start()), weight)], width).into_iter().map(|l| l.style(bold().add_modifier(Modifier::REVERSED))).collect()
+                }
+                (None, Some(on)) if i == last => weighted(vec![(format!("enter confirma a opção {on} · esc desiste"), Weight::Strong)], width),
+                _ => weighted(vec![(text, weight)], width),
+            };
+            if let Some(n) = n {
+                options.push((n, lines.len(), rows.len()));
+            }
+            lines.extend(rows);
+        }
+        (lines, options)
     }
 
     fn band(&self, f: &mut Frame, area: Rect, ask: &Value, lines: Vec<Line<'static>>) {
@@ -762,6 +892,8 @@ impl App {
                     Span::styled(format!("{gap}{extra} "), dim()),
                 ]));
             }
+            let y = area.y + ((i - first) * if tall { 2 } else { 1 }) as u16;
+            self.hit(Rect { y, height: if tall { 2 } else { 1 }, ..area }.intersection(area), Hit::Task(i));
             if tall {
                 lines.push(Line::styled(format!("    {}", clip(&row.title, width.saturating_sub(5))), dim()));
             }
@@ -776,7 +908,10 @@ impl App {
         };
         let area = Rect { x: area.x + 1, width: area.width.saturating_sub(1), ..area };
         let mut spans = Vec::new();
+        let mut x = area.x;
         for (i, name) in SECTIONS.iter().enumerate() {
+            self.hit(Rect { x, y: area.y, width: name.width() as u16, height: 1 }.intersection(area), Hit::Section(i));
+            x += name.width() as u16 + 3;
             let style = if i == self.section { bold().add_modifier(Modifier::UNDERLINED) } else { dim() };
             spans.push(Span::styled(*name, style));
             spans.push(Span::raw("   "));
@@ -841,6 +976,7 @@ impl App {
         let visible = area.height as usize;
         let first = (self.timeline_at + 1).saturating_sub(visible);
         let lines: Vec<Line> = self.timeline.iter().enumerate().skip(first).take(visible).map(|(i, (ev, text))| {
+            self.hit(Rect { y: area.y + (i - first) as u16, height: 1, ..area }, Hit::Event(i));
             let kind = st(&self.events[*ev], "type");
             if i == self.timeline_at {
                 let text = clip(&format!("› {text}"), width);
@@ -943,13 +1079,19 @@ impl App {
             return;
         }
         let ask = self.ask().cloned();
-        let ask_lines = ask.as_ref().map(|a| weighted(model::ask_lines(a), screen.width.saturating_sub(4) as usize)).unwrap_or_default();
+        self.hits.borrow_mut().clear();
+        let (ask_lines, options) = ask.as_ref().map(|a| self.ask_rows(a, screen.width.saturating_sub(4) as usize)).unwrap_or_default();
         let band = if ask.is_some() { (ask_lines.len() as u16 + 2).min((screen.height.saturating_sub(5) * 9 / 20).max(4)) } else { 0 };
         let [header, tabs, band, body, footer] =
             Layout::vertical([Constraint::Length(2), Constraint::Length(2), Constraint::Length(band), Constraint::Min(3), Constraint::Length(1)]).areas(screen);
         self.header(f, header);
         self.tabs(f, tabs);
         if let Some(ask) = &ask {
+            for (n, from, rows) in options {
+                let area = Rect { x: band.x + 1, y: band.y + 1 + from as u16, width: band.width.saturating_sub(2), height: rows as u16 };
+                let inside = Rect { y: band.y + 1, height: band.height.saturating_sub(2), ..band };
+                self.hit(area.intersection(inside), Hit::Option(st(ask, "id").to_string(), n));
+            }
             self.band(f, band, ask, ask_lines);
         }
         match self.tab {
@@ -970,12 +1112,29 @@ fn editor(path: &Path) -> std::io::Result<std::process::ExitStatus> {
     std::process::Command::new(words.next().unwrap_or("nano")).args(words).arg(path).status()
 }
 
+/// Terminal sem suporte ao mouse ignora a sequência: o painel segue só com o teclado.
+fn capture_mouse(on: bool) {
+    let _ = if on { execute!(std::io::stdout(), EnableMouseCapture) } else { execute!(std::io::stdout(), DisableMouseCapture) };
+}
+
 /// O painel em primeiro plano, até `q`. Não toca no motor: só lê o run dir e escreve na inbox.
-pub fn run(run_dir: &Path, motion: bool) -> Result<()> {
+pub fn run(run_dir: &Path, motion: bool, mouse: bool) -> Result<()> {
     let mut app = App::new(run_dir, motion);
+    app.mouse = mouse;
     let mut terminal = ratatui::init();
+    // o hook do ratatui devolve o terminal num panic, mas não solta o mouse
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        capture_mouse(false);
+        hook(info);
+    }));
+    let mut captured = false;
     let mut refreshed = Instant::now();
     let result = loop {
+        if captured != app.mouse {
+            captured = app.mouse;
+            capture_mouse(captured);
+        }
         if refreshed.elapsed() >= Duration::from_millis(500) {
             app.refresh();
             refreshed = Instant::now();
@@ -983,14 +1142,30 @@ pub fn run(run_dir: &Path, motion: bool) -> Result<()> {
         if let Err(err) = terminal.draw(|f| app.draw(f)) {
             break Err(err.into());
         }
-        match event::poll(Duration::from_millis(100)) {
-            Ok(false) => continue,
-            Ok(true) => {}
-            Err(err) => break Err(err.into()),
-        }
-        let key = match event::read() {
-            Ok(Event::Key(key)) => key,
-            Ok(_) => continue,
+        let mut wait = Duration::from_millis(100);
+        // o mouse manda rajadas (cada movimento, cada passo da roda): trata as da roda juntas e desenha uma vez
+        let key = loop {
+            match event::poll(wait) {
+                Ok(true) => {}
+                Ok(false) => break Ok(None),
+                Err(err) => break Err(err),
+            }
+            match event::read() {
+                Ok(Event::Key(key)) => break Ok(Some(key)),
+                Ok(Event::Mouse(mouse)) => {
+                    app.on_mouse(mouse);
+                    if matches!(mouse.kind, MouseEventKind::Down(_)) {
+                        break Ok(None); // o próximo clique já é sobre a tela nova
+                    }
+                    wait = Duration::ZERO;
+                }
+                Ok(_) => break Ok(None),
+                Err(err) => break Err(err),
+            }
+        };
+        let key = match key {
+            Ok(Some(key)) => key,
+            Ok(None) => continue,
             Err(err) => break Err(err.into()),
         };
         match app.on_key(key) {
@@ -998,6 +1173,8 @@ pub fn run(run_dir: &Path, motion: bool) -> Result<()> {
             Outcome::Quit => break Ok(()),
             Outcome::Edit(job) => {
                 let before = std::fs::read_to_string(&job.path).unwrap_or_default();
+                capture_mouse(false);
+                captured = false;
                 ratatui::restore();
                 let ran = editor(&job.path);
                 terminal = ratatui::init();
@@ -1008,6 +1185,7 @@ pub fn run(run_dir: &Path, motion: bool) -> Result<()> {
             }
         }
     };
+    capture_mouse(false);
     ratatui::restore();
     result
 }
