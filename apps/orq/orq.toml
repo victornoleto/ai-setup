@@ -2,18 +2,18 @@
 #   este arquivo → <fila>/orq.toml → variáveis ORQ_* (nomes do queue.conf antigo) → flags (--account, --repo).
 # A fila só repete o que muda (ex.: [roles.executor] harness = "codex").
 #
-# harness: claude | codex | opencode (OpenRouter: harness = "opencode", model = "openrouter/<modelo>")
+# harness: claude | codex | opencode (OpenRouter: harness = "opencode", model = "claude-sonnet-5-5")
 # effort: claude → low|medium|high|max · codex → minimal|low|medium|high · opencode → --variant do provedor
 
 [roles.planner]      # planeja, revisa cada ciclo e assume no último
 harness = "claude"
 model = "claude-opus-5-5"
-effort = "high"
+effort = "medium"
 
 [roles.executor]     # executa e commita
 harness = "claude"
-model = "claude-sonnet-5"
-effort = "high"
+model = "claude-sonnet-5-5"
+effort = "medium"
 
 [roles.reviewer]     # revisão independente, em sessão nova, depois do takeover
 harness = "claude"
@@ -23,13 +23,13 @@ effort = "high"
 [roles.voter]        # conselho: votam em paralelo, só leitura
 harness = "claude"
 model = "claude-opus-5-5"
-effort = "high"
+effort = "medium"
 count = 3
 
 [roles.tiebreak]     # desempate quando o conselho não tem maioria
 harness = "claude"
-model = "claude-opus-5-5"
-effort = "max"
+model = "claude-fable-5-2"
+effort = "medium"
 
 [roles.operator]     # chat do painel: traduz texto livre em comandos
 harness = "claude"

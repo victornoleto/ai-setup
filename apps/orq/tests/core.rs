@@ -81,7 +81,7 @@ fn camadas_toml_env_flag() {
     let env = HashMap::from([("ORQ_MAX_CYCLES".to_string(), "7".to_string())]);
     let c = config::load(Some(&q), &Flags { account: Some("1".into()), repo: None }, Some(&env)).unwrap();
     assert_eq!(c.roles["executor"].harness, "codex");
-    assert_eq!(c.roles["executor"].effort, "high");
+    assert_eq!(c.roles["executor"].effort, "medium");
     assert_eq!(c.max_cycles(), 7);
     assert_eq!(c.roles["planner"].account, "1");
     assert_eq!(c.roles["narrator"].harness, "claude");
