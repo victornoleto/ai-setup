@@ -2,8 +2,8 @@
 """Hook do Claude Code: entrega a instrução da pasta que um comando Bash tocou e a sessão ainda não carregou.
 
 Sozinho, o Claude Code só carrega `CLAUDE.md`/`AGENTS.md` aninhado e regra com `paths` quando o arquivo passa por Read,
-Edit, Write ou um `cat` simples. `sed -n`, `rg`, heredoc e `sed -i` não carregam: em 45 dias, chegou em 37 de 138
-sessões que só usaram Bash (docs/instrucoes.md).
+Edit, Write ou um comando só de leitura (`cat`, `sed -n`). `rg`, pipe, heredoc e `sed -i` não carregam: em 45 dias, chegou
+em 37 de 138 sessões que só usaram Bash (docs/instrucoes.md).
 
 Dois eventos, um arquivo de estado por sessão em $XDG_RUNTIME_DIR:
 - InstructionsLoaded anota o que o Claude Code carregou; a compactação esquece o que era de pasta.
@@ -14,7 +14,8 @@ import functools, json, os, re, sys, tempfile
 
 LIMITE = 9000   # a doc corta additionalContext em 10.000 caracteres
 FORA = {"vendor", "node_modules", ".git"}
-LEITURA_SIMPLES = re.compile(r"(cat|head|tail|nl|sed -n)\b[^|;&<>$`\n]*")
+LEITURA = r"\s*(?:cat|head|tail|nl|sed -n)\b[^|;&<>$`\n]*"
+LEITURA_SIMPLES = re.compile(rf"{LEITURA}(?:(?:;|&&|\n){LEITURA})*")   # sequência só de leituras também carrega sozinha
 
 
 def caminhos(comando, cwd):

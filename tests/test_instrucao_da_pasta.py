@@ -53,9 +53,14 @@ class InstrucaoDaPasta(unittest.TestCase):
         self.assertEqual(self.bash("rg -n x api/app/Foo.php"), "")
 
     def test_leitura_simples_fica_com_o_claude_code(self):
-        for leitura in ("cat api/app/Foo.php", "sed -n 1,20p api/app/Foo.php", "head -5 api/app/Foo.php"):
-            self.assertEqual(self.bash(leitura), "")
+        for leitura in ("cat api/app/Foo.php", "sed -n 1,20p api/app/Foo.php", "head -5 api/app/Foo.php",
+                        "sed -n 1,9p api/app/Foo.php; sed -n 20,30p api/app/Foo.php",
+                        "cat web/a.ts && sed -n 1,9p api/app/Foo.php\nhead -3 api/app/Foo.php"):
+            self.assertEqual(self.bash(leitura), "", leitura)
         self.assertIn("REGRA DA API", self.bash("cat api/app/Foo.php | head"))
+
+    def test_leitura_junto_de_outro_comando_e_do_hook(self):
+        self.assertIn("REGRA DA API", self.bash("sed -n 1,9p api/app/Foo.php; git status"))
 
     def test_compactacao_entrega_de_novo(self):
         self.bash("rg -n x api/app/Foo.php")
