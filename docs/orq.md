@@ -9,16 +9,16 @@ dúvidas decididas por mais de um modelo, e você chamado só quando a decisão 
 A atividade vira uma **fila de tarefas pequenas**, uma por arquivo. Cada tarefa roda em **sessões novas**,
 com papéis separados:
 
-| Papel | O que faz | Padrão (`apps/orq/orq.toml`) |
+| Papel | O que faz | Padrão (versão e effort em `apps/orq/orq.toml`) |
 |---|---|---|
-| planejador | lê a tarefa e o repositório, escreve o plano, revisa cada entrega e assume no último ciclo | Claude Opus 5.5, effort high |
-| executor | executa o plano e commita | Claude Sonnet 5, effort high |
-| revisor | confere em sessão nova o que o planejador assumiu | Claude Opus 5.5 |
-| conselho | 3 votantes em paralelo, só leitura: decidem as dúvidas | Claude Opus 5.5 |
-| desempatador | decide quando o conselho não tem maioria | Claude Opus 5.5, effort max |
-| operador | a ação "operador" do painel: lê seu texto livre e propõe comandos | Claude Sonnet 5, effort medium |
-| wizard | o `orq new` e o refinamento do `orq "texto"`: sessão interativa com você | Claude Opus 5.5 |
-| narrador | resume a tarefa para o painel (feito, fazendo agora, falta, precisa de você), só leitura | Claude Haiku 5.5, effort low |
+| planejador | lê a tarefa e o repositório, escreve o plano, revisa cada entrega e assume no último ciclo | Claude Opus |
+| executor | executa o plano e commita | Claude Sonnet |
+| revisor | confere em sessão nova o que o planejador assumiu | Claude Opus |
+| conselho | 3 votantes em paralelo, só leitura: decidem as dúvidas | Claude Opus |
+| desempatador | decide quando o conselho não tem maioria | Claude Fable |
+| operador | a ação "operador" do painel: lê seu texto livre e propõe comandos | Claude Sonnet |
+| wizard | o `orq new` e o refinamento do `orq "texto"`: sessão interativa com você | Claude Opus |
+| narrador | resume a tarefa para o painel (feito, fazendo agora, falta, precisa de você), só leitura | Claude Haiku |
 
 Cada papel escolhe harness e modelo: **claude**, **codex**, **opencode** (e, por ele, OpenRouter) ou **kiro**.
 
