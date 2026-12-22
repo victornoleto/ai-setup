@@ -45,7 +45,7 @@ Passo a passo, com o ai-memory e a segunda conta do Claude: [docs/instalacao.md]
 ├── doctor.sh              confere tudo, não conserta nada
 ├── adapters/
 │   ├── MANIFEST           o que é symlink, o que é cópia, e para onde
-│   ├── claude/            CLAUDE.md, settings.json, ccstatusline/ (status line)
+│   ├── claude/            CLAUDE.md, settings.json, ccstatusline/ (status line), hooks/ (instrução de pasta via Bash)
 │   ├── codex/             AGENTS.md, hook SessionStart, perfil AppArmor
 │   ├── opencode/          opencode.jsonc, AGENTS.md
 │   ├── antigravity/       skills.json, settings.json, apparmor/ (sandbox), plugin/ (regras e hook só do agy)
@@ -61,7 +61,7 @@ Passo a passo, com o ai-memory e a segunda conta do Claude: [docs/instalacao.md]
 │   ├── claude-bridge/     API estilo OpenAI sobre o claude -p, para o ai-memory
 │   └── usage/             coletores do ai-usage, o ai-usage-monitor e a página dele
 ├── docs/                  um doc por funcionalidade
-├── tests/                 test_install.sh (install.sh com HOME falso)
+├── tests/                 test_install.sh (install.sh com HOME falso), test_instrucao_da_pasta.py (o hook)
 ├── sync/                  seu repositório privado, ignorado por este
 │   ├── memory/GLOBAL.md   quem você é, em qualquer máquina
 │   ├── memory/machine/    um <host>.md por máquina

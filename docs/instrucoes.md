@@ -15,7 +15,8 @@ toda sessão de todo projeto. Por isso o `GLOBAL.md` fica curto. Na dúvida:
 
 - Vale todo turno, em qualquer projeto → `GLOBAL.md`.
 - Vale todo turno, só nesta máquina → `machine.md`.
-- Vale só neste projeto → `AGENTS.md`/`CLAUDE.md` do projeto.
+- Vale só para um tipo de arquivo, em qualquer projeto → regra com `paths` em `~/.claude/rules/`.
+- Vale só neste projeto → `AGENTS.md`/`CLAUDE.md` do projeto; só numa pasta dele → `CLAUDE.md` da pasta.
 - Aconteceu e pode ser útil lembrar → ai-memory.
 
 ## As três gavetas
@@ -41,6 +42,15 @@ Nenhuma depende de o modelo lembrar de ler algo: cada uma usa o mecanismo nativo
 | OpenCode | lista `instructions` no `opencode.jsonc` | nativo |
 | agy | `~/.gemini/GEMINI.md` → `GLOBAL.md`, `~/.gemini/AGENTS.md` → `machine.md` | lê exatamente esses dois arquivos globais (medido; `context.fileName` com lista maior não surte efeito). O que vale só no agy vai no plugin local `adapters/antigravity/plugin` (`rules/AGENTS.md`), cujo hook `SessionStart` também injeta o `.ai/README.md` do projeto |
 | Kiro CLI | `~/.kiro/steering/{global,machine,ai-memory}.md` por link | lê todo `.md` do steering global, symlink inclusive, nas engines v2 e v3 (medido em 2026-11-05, 3.0.0) |
+
+### Instrução de pasta e regra por caminho no Claude Code
+
+`CLAUDE.md` de subpasta e regra com `paths` (`.claude/rules/`, `~/.claude/rules/`) só carregam sozinhos quando o
+agente abre o arquivo com Read/Edit/Write ou com um `cat` simples. Com `rg`, `sed -i` ou script, não. O hook
+[`adapters/claude/hooks/instrucao-da-pasta.py`](../adapters/claude/hooks/instrucao-da-pasta.py) cobre esse caso:
+roda depois de cada Bash, acha os caminhos do comando e entrega a instrução que ainda não chegou, uma vez por
+sessão e de novo depois de uma compactação. Aceita também `AGENTS.md` de subpasta. Erro nele nunca bloqueia o
+comando. Teste: `python3 tests/test_instrucao_da_pasta.py`.
 
 A ligação com o ai-memory (hooks, MCP, bloco `<!-- ai-memory:start -->`) é gravada pelo próprio
 `ai-memory install-*`, não por este repositório: ver [ai-memory.md](ai-memory.md#9-quem-é-dono-de-quê).

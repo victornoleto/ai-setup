@@ -122,6 +122,16 @@
             "command": "@HOME@/.local/share/ai-memory/native-runner/ai-memory --data-dir @HOME@/.local/share/ai-memory hook --event post-tool-use --agent claude-code --server-url http://127.0.0.1:49374 --project-strategy repo-root"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.ai-setup/adapters/claude/hooks/instrucao-da-pasta.py\" 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PreCompact": [
@@ -157,6 +167,18 @@
           }
         ]
       }
+    ],
+    "InstructionsLoaded": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.ai-setup/adapters/claude/hooks/instrucao-da-pasta.py\" 2>/dev/null || true",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   },
   "statusLine": {
@@ -177,7 +199,6 @@
       }
     }
   },
-  "outputStyle": "Concise",
   "language": "Brazilian Portuguese (pt-BR)",
   "effortLevel": "medium",
   "modelSettings": {
@@ -210,5 +231,9 @@
   },
   "tui": "fullscreen",
   "autoMemoryEnabled": false,
-  "theme": "dark-ansi"
+  "theme": "dark-ansi",
+  "claudeMdExcludes": [
+    "**/vendor/**",
+    "**/node_modules/**"
+  ]
 }
