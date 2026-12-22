@@ -26,7 +26,7 @@ Skills pessoais ou de empresa ficam no `sync/` de cada um e não aparecem aqui.
 | `systematic-debugging` | superpowers | causa raiz antes de corrigir bug ou teste falhando | roteada |
 | `writing-plans` | superpowers | plano em passos, depois do desenho aprovado | roteada |
 | `test-driven-development` | superpowers | teste falhando antes da implementação | roteada |
-| `verification-before-completion` | superpowers | prova rodada antes de dizer "pronto" ou "passando" | roteada |
+| `verification-before-completion` | superpowers | prova rodada antes de dizer "pronto" ou "passando" | por descrição; os modelos Claude atuais já fazem isso, então vale desligar no Claude (`skillOverrides`) |
 | `receiving-code-review` | superpowers | avaliar o review antes de aplicar, sem concordar por reflexo | roteada |
 | `security-audit` | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) | *guidance mode* por padrão; auditoria completa só quando pedida | roteada |
 | `impeccable`, `impeccable-claude` | [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | desenho, revisão e polimento de frontend; uma variante por harness (`impeccable` nos agents, `impeccable-claude` no Claude) | por descrição |

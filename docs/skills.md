@@ -26,12 +26,8 @@ projeto seu não vai para este repositório público.
 
 O que foi feito aqui, e dá para repetir:
 
-1. **Meça o uso antes de decidir.** No Claude, as skills invocadas nos últimos 45 dias:
-
-   ```sh
-   find ~/.claude/projects -name '*.jsonl' -mtime -45 | xargs grep -ohE '"skill":"[^"]+"' \
-     | sort | uniq -c | sort -rn | head -20
-   ```
+1. **Meça o uso antes de decidir.** `skills/instrucoes/medir.py global` mostra, por skill, quantos bytes a
+   descrição ocupa em toda sessão e quantas vezes foi usada em 45 dias.
 
 2. **Copie as skills que você realmente usa** (respeitando a licença) para `skills/` e desinstale o plugin.
 3. **Compense o que a injeção do plugin fazia** com linhas de roteamento no `GLOBAL.md`: ~300 B em vez de
@@ -40,7 +36,15 @@ O que foi feito aqui, e dá para repetir:
 4. **Anote a dívida.** `skills/UPSTREAM.md` guarda origem, versão, data e as edições locais (referências
    cruzadas a skills que você não copiou viram texto). O `doctor.sh` avisa quando a cópia passa de 90 dias.
 
-Resultado aqui: o contexto fixo por sessão do Claude caiu de ~18 KB para ~9 KB.
+## Desligar o que não se usa
+
+A descrição de cada skill ligada entra em toda sessão. No `settings.json` do Claude:
+
+- `skillOverrides`: `"off"` tira a skill da lista; `"name-only"` deixa só o nome.
+- `syncClaudeAiSkills: false`: não traz as skills da sua conta do claude.ai.
+- `deniedMcpServers` com `{"serverName": "claude.ai <Nome>"}`: tira um conector e a instrução que ele injeta.
+
+Seu recorte vai no `sync/claude/settings.json`, não na referência pública.
 
 **Plugins que ficam no Claude:** `commit-commands`, `plannotator` e o companheiro dele, `plannotator-run`
 ([plannotator.md](plannotator.md)). Os que saíram, e o que ficou no lugar de cada um, estão no

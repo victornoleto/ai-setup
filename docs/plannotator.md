@@ -13,8 +13,8 @@ A revisão da **entrega** foi pilotada nele em 2026-12-03 e saiu no mesmo dia: o
 |---|---|
 | Revisar o plano antes de executar | automático: o agente sai do modo de plano e a tela abre |
 
-Ler uma entrega, anotar um diff e pedir ajuste: `/revisao`, no [reviewnotator](reviewnotator.md). O **Inbox** está desligado
-desde 2026-12-03: decisão que trava o trabalho é perguntada no chat.
+Ler uma entrega, anotar um diff e pedir ajuste: `/revisao`, no [reviewnotator](reviewnotator.md). O **Inbox** fica
+ligado só no Claude Code: recado de trabalho longo e decisão que pode esperar.
 
 ## Instalar
 
@@ -56,7 +56,7 @@ e atualização).
 
 ## Privacidade
 
-- Tudo fica em `~/.plannotator/`; o que o Inbox guardou enquanto esteve ligado está em `inbox/projects/`, em
+- Tudo fica em `~/.plannotator/`; o que o Inbox guarda está em `inbox/projects/`, em
   arquivos JSONL.
 - Ask AI e o Guided Review gerado pela tela rodam pelo `claude` local, na conta em que ele já está logado.
 - Um guia exportado como HTML carrega o visualizador de `guides.show`; o conteúdo do guia não sai da máquina.
@@ -95,5 +95,5 @@ Decisões que o piloto deixou:
 | Aposentar o validator | não: virou o `review` |
 | Abrir um fork | sim, em 2026-12-04: o [reviewnotator](reviewnotator.md) |
 | Ligar os outros harnesses ao Inbox | sem efeito: o `review` é um comando, e qualquer harness o roda |
-| Desligar o Inbox ou mantê-lo só para decisões | desligado em 2026-12-03: resposta do dono na revisão da entrega do `review` |
+| Desligar o Inbox ou mantê-lo só para decisões | desligado em 2026-12-03 na revisão da entrega do `review`; religado só no Claude Code em 2026-12-21 |
 | Gerar a revisão sozinha ao fim de todo trabalho | aberta |

@@ -11,7 +11,7 @@ a data abaixo passa disso.
 | test-driven-development | idem | 6.4.2 (8ca22db) | 2026-10-04 |
 | verification-before-completion | idem | 6.4.2 (8ca22db) | 2026-10-04 |
 | receiving-code-review | idem | 6.4.2 (8ca22db) | 2026-10-04 |
-| impeccable (+ `impeccable-claude`) | github.com/pbakaus/impeccable (Apache-2.0, `LICENSE.impeccable`) | 4.5.0 (e103efe) | 2026-10-04 |
+| impeccable (+ `impeccable-claude`) | github.com/pbakaus/impeccable (Apache-2.0, `LICENSE.impeccable`) | 4.8.2 (3a2a4a3) | 2026-11-12 |
 | security-audit | github.com/cloudflare/security-audit-skill (MIT, `LICENSE.cloudflare-security-audit`) | c1c8a8c | 2026-09-20 |
 | writing-for-agents | github.com/mattpocock/skills (MIT, `LICENSE.mattpocock`) | 49dd158 | 2026-10-09 |
 | wizard | idem | 49dd158 | 2026-10-09 |
