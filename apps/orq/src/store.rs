@@ -4,6 +4,8 @@
 //!   state.json    fase, ciclo e sessões de cada tarefa (o que o `resume` lê)
 //!   stream.log    o stream normalizado dos harnesses, com hora
 //!   <tarefa>/activity.log  o histórico da tarefa (stream e chamadas dela): ts ISO, nº de eventos, linha
+//!   <tarefa>/live.jsonl  o que o agente fala, pensa e faz (coluna "Ao vivo" do painel)
+//!   <tarefa>/narrator.jsonl  as mensagens do narrador; o último registro de cada id vale
 //!   orq.log       o log corrido: linhas de evento + stream
 //!   inbox.jsonl   painel → motor: um comando por linha
 //!   engine.pid    pid do motor enquanto roda
@@ -279,6 +281,18 @@ impl RunStore {
         let _ = std::fs::create_dir_all(&dir);
         if let Ok(mut fh) = append_to(&dir.join("activity.log")) {
             let _ = fh.write_all(format!("{}\t{n}\t{line}\n", now_iso()).as_bytes());
+        }
+    }
+
+    /// Acrescenta um registro com hora a `<tarefa>/<nome>` (live.jsonl, narrator.jsonl): o painel lê daqui, o motor não.
+    pub fn append_jsonl(&self, task: &str, name: &str, mut record: Value) {
+        if record.get("ts").is_none() {
+            record["ts"] = json!(now_iso());
+        }
+        let dir = self.dir.join(task);
+        let _ = std::fs::create_dir_all(&dir);
+        if let Ok(mut fh) = append_to(&dir.join(name)) {
+            let _ = fh.write_all(format!("{record}\n").as_bytes());
         }
     }
 

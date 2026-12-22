@@ -18,6 +18,7 @@ use unicode_width::UnicodeWidthStr;
 use super::compose::{Composer, Done};
 use super::markdown::{self, ACCENT, wrap_plain};
 use super::model::{self, SplitCache, Weight};
+use super::overview::{Feed, Pane};
 use crate::journal::{current_events, epoch, event_line, section};
 use crate::store::{RunStore, now, queue_label, write_atomic};
 use crate::val::{g, num, st, truthy};
@@ -36,20 +37,20 @@ const TABS: [(Tab, &str, char); 5] =
     [(Tab::Overview, "Visão", 'v'), (Tab::Task, "Tarefa", 't'), (Tab::Stream, "Stream", 's'), (Tab::Timeline, "Linha do tempo", 'l'), (Tab::Journal, "Journal", 'j')];
 pub const SECTIONS: [&str; 5] = ["Resumo", "Plano", "Decisões", "Etapas", "Diff"];
 /// Largura máxima do texto corrido: linha mais longa que isso cansa a leitura.
-const MEASURE: usize = 96;
-const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+pub(super) const MEASURE: usize = 96;
+pub(super) const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const KEYS: &[(&str, &str)] = &[
     ("tab · shift+tab", "troca de aba (ou a letra sublinhada: v t s l j)"),
-    ("↑ ↓ · pgup pgdn · home end", "escolhe a tarefa ou o evento; rola o texto"),
+    ("↑ ↓ · pgup pgdn · home end", "escolhe a tarefa ou o evento; rola o texto do painel escolhido"),
     ("enter", "abre a tarefa (Visão) ou o detalhe do evento (Linha do tempo)"),
-    ("← →", "troca a seção da aba Tarefa"),
+    ("← →", "Visão: escolhe o painel (tarefas, narrador, ao vivo); Tarefa: troca a seção"),
     ("[ ]", "tarefa anterior e próxima, em qualquer aba"),
     ("1–9", "responde a pergunta aberta com a opção do número"),
     ("i", "instrução: nota, nova tarefa, plano, pular, pausar, operador"),
-    ("n", "pede ao narrador o resumo da tarefa escolhida"),
+    ("n", "pede ao narrador uma mensagem agora"),
     ("e", "abre no $EDITOR a tarefa pendente (em Plano: o rascunho)"),
     ("p", "pausa ou continua a execução"),
-    ("f", "volta a seguir o fim do stream ou da linha do tempo"),
+    ("f", "volta a seguir: a tarefa atual e o fim do texto"),
     ("a", "stream: tudo ou só a tarefa escolhida"),
     ("q · ctrl+c", "fecha o painel; a execução segue em segundo plano"),
 ];
@@ -80,16 +81,16 @@ fn stamp(path: &Path) -> Stamp {
     Some((meta.modified().ok()?, meta.len()))
 }
 
-fn dim() -> Style {
+pub(super) fn dim() -> Style {
     Style::new().add_modifier(Modifier::DIM)
 }
 
-fn bold() -> Style {
+pub(super) fn bold() -> Style {
     Style::new().add_modifier(Modifier::BOLD)
 }
 
 /// A cor só reforça: o símbolo e a palavra ao lado já dizem o estado.
-fn glyph_style(glyph: &str) -> Style {
+pub(super) fn glyph_style(glyph: &str) -> Style {
     match glyph {
         "✓" => Style::new().fg(Color::Green),
         "✗" => Style::new().fg(Color::Red).add_modifier(Modifier::BOLD),
@@ -99,20 +100,24 @@ fn glyph_style(glyph: &str) -> Style {
     }
 }
 
-fn weighted(lines: Vec<(String, Weight)>, width: usize) -> Vec<Line<'static>> {
+pub(super) fn weight_style(weight: &Weight) -> Style {
+    match weight {
+        Weight::Strong => bold(),
+        Weight::Normal => Style::new(),
+        Weight::Faint => dim(),
+    }
+}
+
+pub(super) fn weighted(lines: Vec<(String, Weight)>, width: usize) -> Vec<Line<'static>> {
     let mut out = Vec::new();
     for (text, weight) in lines {
-        let style = match weight {
-            Weight::Strong => bold(),
-            Weight::Normal => Style::new(),
-            Weight::Faint => dim(),
-        };
+        let style = weight_style(&weight);
         out.extend(wrap_plain(&text, width).into_iter().map(|row| Line::styled(row, style)));
     }
     out
 }
 
-fn clip(text: &str, width: usize) -> String {
+pub(super) fn clip(text: &str, width: usize) -> String {
     if text.width() <= width {
         return text.to_string();
     }
@@ -133,14 +138,18 @@ fn centered(screen: Rect, width: u16, height: u16) -> Rect {
 
 pub struct App {
     pub store: RunStore,
-    events: Arc<Vec<Value>>,
-    state: Value,
+    pub(super) events: Arc<Vec<Value>>,
+    pub(super) state: Value,
     pub rows: Vec<TaskRow>,
-    alive: bool,
+    pub(super) alive: bool,
     pub tab: Tab,
     pub section: usize,
     pub selected: usize,
-    picked: bool,
+    /// A escolha acompanha a tarefa em curso até o dono mexer nela.
+    pub(super) follow_task: bool,
+    /// O painel da Visão que recebe as setas.
+    pub pane: Pane,
+    pub(super) feed: Option<Feed>,
     seen: usize,
     /// (índice do evento, linha) de cada evento que aparece na linha do tempo.
     timeline: Vec<(usize, String)>,
@@ -159,9 +168,9 @@ pub struct App {
     proposals: VecDeque<(String, Vec<String>)>,
     diffs: HashMap<String, (f64, bool, Option<Diff>)>,
     docs: HashMap<PathBuf, (Stamp, usize, Vec<Line<'static>>)>,
-    splits: SplitCache,
-    motion: bool,
-    started: Instant,
+    pub(super) splits: SplitCache,
+    pub(super) motion: bool,
+    pub(super) started: Instant,
 }
 
 impl App {
@@ -177,7 +186,9 @@ impl App {
             tab: Tab::Overview,
             section: 0,
             selected: 0,
-            picked: false,
+            follow_task: true,
+            pane: Pane::Tasks,
+            feed: None,
             seen: 0,
             timeline: Vec::new(),
             timeline_at: 0,
@@ -224,11 +235,11 @@ impl App {
         }
         self.rows = view::task_rows(&self.state, &self.events, None);
         self.add_diffs();
-        if !self.picked && !self.rows.is_empty() {
-            // abre na tarefa em curso; sem nenhuma, na primeira que ainda não terminou
+        // só na Visão: quem lê o plano de uma tarefa em outra aba não é levado para a seguinte
+        if self.follow_task && self.tab == Tab::Overview && !self.rows.is_empty() {
             let running = self.rows.iter().position(|r| r.glyph == "▶" || r.glyph == "⏸");
-            self.selected = running.or_else(|| self.rows.iter().position(|r| r.glyph == "·")).unwrap_or(0);
-            self.picked = true;
+            // sem nenhuma em curso, a primeira que ainda não terminou; tudo terminado, a última
+            self.selected = running.or_else(|| self.rows.iter().position(|r| r.glyph == "·")).unwrap_or(self.rows.len() - 1);
         }
         self.selected = self.selected.min(self.rows.len().saturating_sub(1));
         let fresh = self.stream_tail.read();
@@ -240,6 +251,7 @@ impl App {
             self.stream.drain(..1000);
         }
         self.read_activity();
+        self.read_feed();
     }
 
     /// +/- de código na linha da tarefa. Terminada: calcula uma vez; em curso (git ao vivo): a cada 5 s.
@@ -288,7 +300,7 @@ impl App {
         Some(g(&self.state, "open_ask")).filter(|a| truthy(a) && !ended)
     }
 
-    fn paused(&self) -> bool {
+    pub(super) fn paused(&self) -> bool {
         view::paused(&current_events(&self.events))
     }
 
@@ -390,10 +402,12 @@ impl App {
     fn pick(&mut self, delta: isize) {
         let last = self.rows.len().saturating_sub(1) as isize;
         let next = (self.selected as isize + delta).clamp(0, last.max(0)) as usize;
+        self.follow_task = false;
         if next != self.selected {
             self.selected = next;
             self.scrolls.retain(|(tab, _), _| !matches!(tab, Tab::Overview | Tab::Task));
             self.read_activity();
+            self.read_feed();
         }
     }
 
@@ -405,7 +419,8 @@ impl App {
 
     fn navigate(&mut self, delta: isize) {
         match self.tab {
-            Tab::Overview if delta.abs() == 1 => self.pick(delta),
+            Tab::Overview if self.pane == Pane::Tasks => self.pick(delta),
+            Tab::Overview => self.scroll_pane(self.pane, delta),
             Tab::Timeline => {
                 let last = self.timeline.len().saturating_sub(1) as isize;
                 self.timeline_at = (self.timeline_at as isize).saturating_add(delta).clamp(0, last.max(0)) as usize;
@@ -415,6 +430,22 @@ impl App {
                 self.stream_back = (self.stream_back as isize).saturating_sub(delta).clamp(0, total as isize) as usize;
             }
             _ => self.scroll(delta),
+        }
+    }
+
+    fn scroll_pane(&mut self, pane: Pane, delta: isize) {
+        // sem mensagem, a coluna do chat mostra o resumo, que rola do começo
+        if pane == Pane::Chat && self.feed.as_ref().is_some_and(|f| f.messages.is_empty()) {
+            self.scroll(delta);
+        }
+        if let Some(feed) = self.feed.as_mut() {
+            if pane == Pane::Chat { feed.chat.scroll(delta) } else { feed.live.scroll(delta) }
+        }
+    }
+
+    fn open_event(&mut self) {
+        if let Some((ev, _)) = self.timeline.get(self.timeline_at) {
+            self.overlay = Some(Overlay::Detail { ev: *ev, scroll: 0 });
         }
     }
 
@@ -510,6 +541,8 @@ impl App {
             },
             KeyCode::Char('e') => return self.edit(),
             KeyCode::Char('f') => {
+                self.follow_all();
+                self.refresh();
                 self.stream_back = 0;
                 self.timeline_at = self.timeline.len().saturating_sub(1);
             }
@@ -532,15 +565,13 @@ impl App {
             KeyCode::PageDown => self.navigate(10),
             KeyCode::Home => self.navigate(isize::MIN / 2),
             KeyCode::End => self.navigate(isize::MAX / 2),
+            KeyCode::Left if self.tab == Tab::Overview => self.focus_next(-1),
+            KeyCode::Right if self.tab == Tab::Overview => self.focus_next(1),
             KeyCode::Left if self.tab == Tab::Task => self.section = (self.section + SECTIONS.len() - 1) % SECTIONS.len(),
             KeyCode::Right if self.tab == Tab::Task => self.section = (self.section + 1) % SECTIONS.len(),
             KeyCode::Enter => match self.tab {
                 Tab::Overview => self.tab = Tab::Task,
-                Tab::Timeline => {
-                    if let Some((ev, _)) = self.timeline.get(self.timeline_at) {
-                        self.overlay = Some(Overlay::Detail { ev: *ev, scroll: 0 });
-                    }
-                }
+                Tab::Timeline => self.open_event(),
                 _ => {}
             },
             KeyCode::Esc if self.tab == Tab::Task => self.tab = Tab::Overview,
@@ -551,7 +582,7 @@ impl App {
 
     // --- desenho ----------------------------------------------------------------------------------------------------
     /// Texto já quebrado, com rolagem: `key` guarda a posição; a barra aparece quando o texto não cabe.
-    fn paint(&mut self, f: &mut Frame, area: Rect, lines: Vec<Line<'static>>, key: (Tab, usize)) {
+    pub(super) fn paint(&mut self, f: &mut Frame, area: Rect, lines: Vec<Line<'static>>, key: (Tab, usize)) {
         let height = area.height as usize;
         let max = lines.len().saturating_sub(height);
         let at = self.scrolls.entry(key).or_default();
@@ -565,7 +596,7 @@ impl App {
         }
     }
 
-    fn summary(&mut self, id: &str, width: usize) -> Vec<Line<'static>> {
+    pub(super) fn summary(&mut self, id: &str, width: usize) -> Vec<Line<'static>> {
         let dir = self.store.dir.join(id);
         // terminada: o report (entrega e como validar) vale mais que o último resumo do narrador, que é do meio do caminho
         let done = self.rows.iter().any(|r| r.id == id && matches!(r.glyph.as_str(), "✓" | "✗" | "⊘"));
@@ -695,7 +726,7 @@ impl App {
         f.render_widget(Paragraph::new(lines), Rect { x: inner.x + 1, width: inner.width.saturating_sub(2), ..inner });
     }
 
-    fn task_list(&self, f: &mut Frame, area: Rect) {
+    pub(super) fn task_list(&self, f: &mut Frame, area: Rect) {
         let width = area.width as usize;
         if self.rows.is_empty() {
             let text = format!("Fila vazia: nenhuma tarefa NN-nome.md em {}.", st(&self.state, "queue"));
@@ -736,24 +767,6 @@ impl App {
             }
         }
         f.render_widget(Paragraph::new(lines), area);
-    }
-
-    fn overview(&mut self, f: &mut Frame, area: Rect) {
-        if area.width < 100 {
-            return self.task_list(f, area);
-        }
-        let list = (area.width * 2 / 5).clamp(40, 64);
-        let [left, right] = Layout::horizontal([Constraint::Length(list), Constraint::Min(0)]).areas(area);
-        self.task_list(f, left);
-        let block = Block::new().borders(Borders::LEFT).border_style(dim());
-        let inner = block.inner(right);
-        f.render_widget(block, right);
-        let inner = Rect { x: inner.x + 1, width: inner.width.saturating_sub(1), ..inner };
-        let Some(row) = self.rows.get(self.selected).cloned() else { return };
-        let width = (inner.width.saturating_sub(2) as usize).min(MEASURE);
-        f.render_widget(Line::styled(clip(&format!("{} — {}", row.id, row.title), width), bold()), Rect { height: 1, ..inner });
-        let lines = self.summary(&row.id, width);
-        self.paint(f, Rect { y: inner.y + 2, height: inner.height.saturating_sub(2), ..inner }, lines, (Tab::Overview, 0));
     }
 
     fn task(&mut self, f: &mut Frame, area: Rect) {
@@ -858,7 +871,7 @@ impl App {
             return;
         }
         let keys = match self.tab {
-            Tab::Overview => "↑↓ tarefa · enter abre · i instrução · n resumo · e edita · p pausa · tab abas · ? teclas · q sai",
+            Tab::Overview => "←→ painel · ↑↓ tarefa ou rola · f segue · enter abre · i instrução · n narrador agora · e edita · p pausa · tab abas · ? teclas · q sai",
             Tab::Task => "←→ seção · [ ] tarefa · ↑↓ rola · i instrução · n resumo · e edita · esc volta · ? teclas · q sai",
             Tab::Stream => "↑↓ rola · f segue o fim · a tudo/só a tarefa · [ ] tarefa · i instrução · ? teclas · q sai",
             Tab::Timeline => "↑↓ evento · enter detalhe · f vai ao fim · i instrução · ? teclas · q sai",

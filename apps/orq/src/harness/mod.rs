@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use regex::Regex;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::config::Role;
 
@@ -68,10 +68,87 @@ impl CallResult {
     }
 }
 
-/// O que o harness devolve ao motor enquanto roda: linhas para o painel e o id da sessão assim que aparece.
+/// O que o agente fez, sem forma de log: a coluna "Ao vivo" do painel escreve a frase (tui/live.rs).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Beat {
+    Say(String),
+    Think(String),
+    /// `target`: arquivo, comando ou descrição; `note`: a descrição que o agente deu ao comando.
+    Act { tool: String, target: String, note: String, id: String },
+    /// A ação deste id terminou; vazio (harness sem id): a última.
+    Done(String),
+    Fail(String),
+}
+
+impl Beat {
+    /// Da linha do stream, para os harnesses que só têm ela.
+    pub fn from_line(line: &str) -> Option<Beat> {
+        if let Some(act) = line.strip_prefix("› ") {
+            let (tool, target) = act.split_once(' ').unwrap_or((act, ""));
+            let tool = match tool {
+                "$" => "Bash",
+                "subagente:" => "Agent",
+                "skill" => "Skill",
+                "busca:" => "WebSearch",
+                other => other,
+            };
+            return Some(Beat::Act { tool: tool.into(), target: target.into(), note: String::new(), id: String::new() });
+        }
+        if line.starts_with("✗ ") {
+            return Some(Beat::Fail(String::new()));
+        }
+        if line.starts_with("· ") {
+            return None; // consumo do kiro
+        }
+        Some(line.strip_prefix(THINKING).map_or_else(|| Beat::Say(line.into()), |t| Beat::Think(t.into())))
+    }
+
+    pub fn json(&self) -> Value {
+        match self {
+            Beat::Say(text) => json!({"kind": "say", "text": text}),
+            Beat::Think(text) => json!({"kind": "think", "text": text}),
+            Beat::Act { tool, target, note, id } => json!({"kind": "act", "tool": tool, "target": target, "note": note, "id": id}),
+            Beat::Done(id) => json!({"kind": "done", "id": id}),
+            Beat::Fail(id) => json!({"kind": "fail", "id": id}),
+        }
+    }
+}
+
+const THINKING: &str = "(pensando) ";
+
+/// O que o harness devolve ao motor enquanto roda: linhas para o stream, a atividade para o painel e o id da
+/// sessão assim que aparece.
 pub struct Sink<'a> {
     pub on_line: &'a dyn Fn(&str),
+    pub on_beat: &'a dyn Fn(Beat),
     pub on_session: &'a dyn Fn(&str),
+}
+
+impl Sink<'_> {
+    /// As linhas de um evento, com o raciocínio incluído: ao stream ele só vai com `[ui] thinking`.
+    pub fn lines(&self, lines: &[String], thinking: bool) {
+        let mut said: Vec<&str> = Vec::new();
+        for line in lines {
+            if thinking || !line.starts_with(THINKING) {
+                (self.on_line)(line);
+            }
+            match Beat::from_line(line) {
+                Some(Beat::Say(_)) => said.push(line),
+                Some(beat) => {
+                    self.say(&mut said);
+                    (self.on_beat)(beat);
+                }
+                None => {}
+            }
+        }
+        self.say(&mut said);
+    }
+
+    fn say(&self, said: &mut Vec<&str>) {
+        if !said.is_empty() {
+            (self.on_beat)(Beat::Say(std::mem::take(said).join("\n")));
+        }
+    }
 }
 
 pub enum Harness {

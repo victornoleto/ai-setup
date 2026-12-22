@@ -35,6 +35,21 @@ pub fn phase_label(phase: &str) -> &str {
     }
 }
 
+/// A fase como título, para quem não conhece os nomes internos: "Execução · ciclo 1".
+pub fn phase_title(phase: &str, cycle: i64) -> String {
+    let name = match phase {
+        "plan" => "Planejamento",
+        "exec" | "exec_answers" => "Execução",
+        "verify" => "Verificação",
+        "review" => "Revisão",
+        "takeover" | "takeover_answers" => "Planejador assumiu",
+        "final_verify" => "Verificação final",
+        "final_review" => "Revisão final",
+        other => phase_label(other),
+    };
+    if matches!(phase, "exec" | "exec_answers" | "verify" | "review") { format!("{name} · ciclo {cycle}") } else { name.into() }
+}
+
 fn result_row(result: &str) -> Option<(&'static str, &'static str)> {
     Some(match result {
         "ok" => ("✓", "ok"),

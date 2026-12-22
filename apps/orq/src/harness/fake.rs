@@ -76,8 +76,8 @@ impl FakeHarness {
         };
         let resp = Value::Object(resp);
         match resp.get("_stream") {
-            Some(lines) => lines.as_array().into_iter().flatten().for_each(|l| (sink.on_line)(l.as_str().unwrap_or(""))),
-            None => (sink.on_line)(&format!("(fake) {} {}", req.role.name, req.name)),
+            Some(lines) => lines.as_array().into_iter().flatten().for_each(|l| sink.lines(&[l.as_str().unwrap_or("").to_string()], req.thinking)),
+            None => sink.lines(&[format!("(fake) {} {}", req.role.name, req.name)], req.thinking),
         }
         if let Some(secs) = g(&resp, "_sleep").as_f64().filter(|s| *s > 0.0) {
             tokio::time::sleep(Duration::from_secs_f64(secs)).await;

@@ -9,7 +9,7 @@ use std::process::{Command, Stdio};
 use common::*;
 use orq::config::Role;
 use orq::engine::block_on;
-use orq::harness::{CallRequest, CallResult, Sink, classify, claude, codex, kiro, opencode};
+use orq::harness::{Beat, CallRequest, CallResult, Sink, classify, claude, codex, kiro, opencode};
 use orq::wizard;
 use serde_json::{Value, json};
 
@@ -40,7 +40,7 @@ fn fake_cli(dir: &Path, name: &str, events: &[Value], rc: i32, mut req: CallRequ
 }
 
 fn call(harness: &str, req: &CallRequest, sessions: &RefCell<Vec<String>>) -> CallResult {
-    let sink = Sink { on_line: &|_| {}, on_session: &|sid| sessions.borrow_mut().push(sid.to_string()) };
+    let sink = Sink { on_line: &|_| {}, on_beat: &|_| {}, on_session: &|sid| sessions.borrow_mut().push(sid.to_string()) };
     block_on(async {
         match harness {
             "claude" => claude::call(req, &sink).await,
@@ -168,6 +168,37 @@ fn claude_render_system_em_texto() {
     let shown = claude::render_event(&ev, false);
     assert!(shown.len() == 1 && shown[0].starts_with("✗ permission_denied: Dangerous rm operation detected"), "{shown:?}");
     assert!(claude::render_event(&json!({"type": "system", "subtype": "init", "session_id": "s1"}), false).is_empty());
+}
+
+#[test]
+fn claude_vira_atividade_com_o_texto_inteiro() {
+    let long = "p".repeat(900);
+    let ev = json!({"type": "assistant", "message": {"content": [
+        {"type": "thinking", "thinking": long}, {"type": "thinking", "thinking": ""}, {"type": "text", "text": "Vou testar.\n\nAgora."},
+        {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "make check", "description": "Roda a verificação"}},
+        {"type": "tool_use", "id": "t2", "name": "TodoWrite", "input": {}}]}});
+    assert_eq!(claude::beats(&ev), [Beat::Think(long), Beat::Say("Vou testar.\n\nAgora.".into()),
+        Beat::Act { tool: "Bash".into(), target: "make check".into(), note: "Roda a verificação".into(), id: "t1".into() }]);
+    let results = json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1"}, {"type": "tool_result", "tool_use_id": "t2", "is_error": true}]}});
+    assert_eq!(claude::beats(&results), [Beat::Done("t1".into()), Beat::Fail("t2".into())]);
+    for odd in [json!({"type": "assistant", "message": "texto"}), json!([1])] {
+        assert!(claude::beats(&odd).is_empty());
+    }
+}
+
+/// A opção que traz o raciocínio não está no `--help` da CLI: se uma versão a recusar, a chamada segue sem ela.
+#[test]
+fn claude_sem_a_opcao_de_raciocinio_repete_sem_ela() {
+    let t = tmp();
+    let ok = json!({"type": "result", "session_id": "s1", "is_error": false, "structured_output": {"a": 1}});
+    let mut r = fake_cli(&t.path, "claude", &[ok], 0, req(&t.path, "claude"));
+    r.role.name = "executor".into();
+    let bin = t.path.join("bin/claude");
+    let old = std::fs::read_to_string(&bin).unwrap();
+    let refuse = "#!/bin/sh\necho x >> \"$0.calls\"\ncase \"$*\" in *--thinking-display*) echo \"error: unknown option '--thinking-display'\" >&2; exit 1;; esac\n";
+    std::fs::write(&bin, old.replacen("#!/bin/sh\n", refuse, 1)).unwrap();
+    assert_eq!(simple("claude", &r).output, Some(json!({"a": 1})));
+    assert_eq!(std::fs::read_to_string(t.path.join("bin/claude.calls")).unwrap().lines().count(), 2);
 }
 
 #[test]

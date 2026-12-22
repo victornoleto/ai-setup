@@ -69,9 +69,7 @@ pub async fn call(req: &CallRequest, sink: &Sink<'_>) -> CallResult {
             }
             _ => {}
         }
-        for line in render_event(ev, req.thinking) {
-            (sink.on_line)(&line);
-        }
+        sink.lines(&render_event(ev, true), req.thinking);
     };
     let raw = req.calls_dir.join(format!("{}.stream.jsonl", req.name));
     let exit = run_process(&sandboxed(argv(req, &prompt), req.sandbox), None, &req.cwd, &req.env, req.timeout, &raw,

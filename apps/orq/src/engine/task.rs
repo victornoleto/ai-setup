@@ -159,21 +159,21 @@ impl Engine {
                 let p = Problem { result: st(&open, "kind").into(), reason: st(&open, "reason").into(), phase: asked };
                 phase = self.problem(t, p, Some(open)).await?;
             }
-            let ran = phase;
-            phase = match self.step(t, phase).await {
-                Ok(next) => next,
-                Err(Flow::Problem(p)) => self.problem(t, p, None).await?,
-                Err(other) => return Err(other),
-            };
-            // só depois de fase que trabalhou: as de passagem (limpeza, perguntas) não mudam o resumo
-            let worked = match ran {
-                Phase::Plan | Phase::Exec | Phase::ExecAnswers | Phase::Review | Phase::Takeover | Phase::TakeoverAnswers => true,
+            // só fase que trabalha tem mensagem do narrador: as de passagem (limpeza, perguntas) não mudam nada
+            let works = match phase {
+                Phase::Plan | Phase::Exec | Phase::ExecAnswers | Phase::Review | Phase::Takeover | Phase::TakeoverAnswers | Phase::FinalReview => true,
                 Phase::Verify | Phase::FinalVerify => !t.cfg.verify_command().is_empty(),
                 _ => false,
             };
-            if worked {
-                self.narrate_auto(&t.id);
+            if works {
+                self.message_open(&t.id, phase.as_str());
             }
+            let next = match self.step(t, phase).await {
+                Err(Flow::Problem(p)) => self.problem(t, p, None).await, // a pergunta ao dono fecha a mensagem ao abrir
+                other => other,
+            };
+            self.message_close(&t.id);
+            phase = next?;
         }
     }
 

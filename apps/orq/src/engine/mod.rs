@@ -21,7 +21,7 @@ use tokio::task::JoinHandle;
 
 use crate::assets;
 use crate::config::Config;
-use crate::harness::{CallRequest, Harness, Sink, shorten_paths};
+use crate::harness::{Beat, CallRequest, Harness, Sink, shorten_paths};
 use crate::journal::call_base;
 use crate::notify::{self, Ntfy};
 use crate::store::{RunStore, now, now_iso, queue_label};
@@ -214,8 +214,12 @@ pub struct Engine {
     pub(crate) redrafts: RefCell<HashMap<String, JoinHandle<()>>>,
     /// Narrações em curso, por tarefa.
     pub(crate) narrations: RefCell<HashMap<String, JoinHandle<()>>>,
-    /// Tarefas com um resumo pedido durante outro: sai assim que o atual termina.
-    pub(crate) narrate_again: RefCell<HashSet<String>>,
+    /// Mensagens do narrador (id) que esperam a chamada em curso, por tarefa.
+    pub(crate) narrate_queue: RefCell<HashMap<String, Vec<String>>>,
+    /// As mensagens desta subida do motor, por id, como foram gravadas por último.
+    pub(crate) messages: RefCell<HashMap<String, Value>>,
+    /// A mensagem da fase em curso, por tarefa.
+    pub(crate) open_messages: RefCell<HashMap<String, String>>,
     /// None: sem ~/.config/orq/notify.toml, só o notify-send.
     pub notifier: RefCell<Option<Ntfy>>,
     /// Erro transitório: espera antes de tentar de novo (segundos).
@@ -255,7 +259,9 @@ impl Engine {
             ran: Cell::new(0),
             redrafts: RefCell::new(HashMap::new()),
             narrations: RefCell::new(HashMap::new()),
-            narrate_again: RefCell::new(HashSet::new()),
+            narrate_queue: RefCell::new(HashMap::new()),
+            messages: RefCell::new(HashMap::new()),
+            open_messages: RefCell::new(HashMap::new()),
             notifier: RefCell::new(notify::load(None)),
             retry_delay: Cell::new(120.0),
             children_dir: RefCell::new(None),
@@ -433,11 +439,25 @@ impl Engine {
                     self.s.stream(&format!("  [{name}] {}", shorten_paths(line, &self.cfg.repo(), &self.s.dir)), tid);
                 }
             };
+            // o conselho e o narrador rodam ao lado do trabalho da tarefa: não são a atividade dela
+            let live = !tid.is_empty() && !matches!(role_name, "voter" | "tiebreak" | "narrator");
+            if live {
+                self.s.append_jsonl(tid, "live.jsonl", json!({"kind": "call", "call": name, "model": role.model}));
+            }
+            let on_beat = |beat: Beat| {
+                if live {
+                    let beat = match beat {
+                        Beat::Act { tool, target, note, id } => Beat::Act { tool, target: shorten_paths(&target, &repo, &self.s.dir), note, id },
+                        other => other,
+                    };
+                    self.s.append_jsonl(tid, "live.jsonl", beat.json());
+                }
+            };
             let on_session = |new_sid: &str| save_session(Some(new_sid), true, &account);
             let res = {
                 // o narrador roda ao lado da chamada da tarefa: o tempo ativo é dela, não dele
                 let _active = ActiveGuard::start(&self.s, if role_name == "narrator" { "" } else { tid });
-                h.call(&req, &Sink { on_line: &on_line, on_session: &on_session }).await
+                h.call(&req, &Sink { on_line: &on_line, on_beat: &on_beat, on_session: &on_session }).await
             };
             self.s.add_cost(res.cost, tid, role_name);
             cost_sum += res.cost.unwrap_or(0.0);
@@ -639,6 +659,7 @@ impl Drop for Cleanup<'_> {
         for (_, job) in self.eng.narrations.borrow_mut().drain() {
             job.abort();
         }
+        self.eng.settle_messages();
     }
 }
 

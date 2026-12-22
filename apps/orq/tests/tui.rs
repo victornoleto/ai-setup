@@ -6,7 +6,8 @@ use std::path::Path;
 use common::*;
 use orq::tui::app::{App, Outcome, Tab};
 use orq::tui::compose::{Composer, Kind};
-use orq::tui::{markdown, model};
+use orq::tui::overview::Pane;
+use orq::tui::{live, markdown, model};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -84,9 +85,16 @@ fn visao_lista_as_tarefas_com_simbolo_e_palavra() {
     assert!(out.contains("✓ terminou"), "{out}");
     assert!(out.contains("2/2 tarefas") && out.contains("✓ 01-a  ok") && out.contains("✓ 02-b  ok"));
     assert!(out.contains("Visão") && out.contains("Linha do tempo") && out.contains("Journal"));
-    assert!(out.contains("Como validar") && out.contains("Abra a.txt")); // sem resumo do narrador: o report da tarefa
+    assert!(out.contains("Narrador · 02-b") && out.contains("Ao vivo") && out.contains("Etapas de 02-b"), "{out}");
+    // sem mensagem do narrador nem resumo: o report da tarefa
+    for file in ["narrator.jsonl", "narrative.md"] {
+        let _ = std::fs::remove_file(e.s.dir.join("02-b").join(file));
+    }
+    let mut app = App::new(&e.s.dir, false);
+    let out = screen(&mut app, 120, 50);
+    assert!(out.contains("sem mensagens") && out.contains("Como validar"), "{out}");
     let narrow = screen(&mut app, 70, 20);
-    assert!(narrow.contains("✓ 01-a  ok") && !narrow.contains("Como validar")); // tela estreita: só a lista
+    assert!(narrow.contains("✓ 01-a  ok") && narrow.contains("Etapas") && !narrow.contains("Narrador")); // estreita: lista e etapas
     assert!(screen(&mut app, 30, 6).contains("Janela pequena demais"));
 }
 
@@ -311,4 +319,199 @@ fn proposta_do_operador_espera_a_janela_aberta_fechar() {
     assert!(screen(&mut app, 100, 24).contains("segunda"));
     press(&mut app, KeyCode::Char('y'));
     assert_eq!(inbox(&e.s.dir)[2..], ["/note --task 01-a use a versao", "/note x"]);
+}
+
+// --- Visão: chat do narrador e atividade ao vivo ---------------------------------------------------------------------
+fn act(tool: &str, target: &str, note: &str) -> Value {
+    json!({"kind": "act", "tool": tool, "target": target, "note": note, "id": target, "ts": "2026-12-22T13:20:28-03:00"})
+}
+
+fn done(target: &str) -> Value {
+    json!({"kind": "done", "id": target, "ts": "2026-12-22T13:20:30-03:00"})
+}
+
+#[test]
+fn comandos_viram_frase() {
+    for (cmd, phrase) in [
+        ("cd app && vendor/bin/phpunit tests/Unit 2>&1 | tail -20", "rodou os testes"),
+        ("php artisan test --filter=X", "rodou os testes"),
+        ("CI=1 npx vitest run", "rodou os testes"),
+        ("make check > /tmp/check.log 2>&1; echo \"EXIT:$?\"; tail -40 /tmp/check.log", "rodou a verificação do projeto"),
+        ("vendor/bin/phpstan analyse --no-progress | tail -150", "conferiu estilo e tipos"),
+        ("cat phpunit.xml | head", "consultou arquivos"),
+        ("git status --short", "consultou o git"),
+        ("git add a.php b.php", "preparou os arquivos para o commit"),
+        ("composer require laravel/fortify", "instalou dependências"),
+        ("for f in a/*.php; do php -l \"$f\"; done", "conferiu a sintaxe"),
+        ("php -r ' require \"vendor/autoload.php\"; '", "testou um trecho de código"),
+        ("time php artisan game:simulate --rounds=9", "rodou um comando do projeto"),
+        ("./estranho --senha=abc", "rodou um comando"),
+    ] {
+        assert_eq!(live::action(&act("Bash", cmd, "")).past, phrase, "{cmd}");
+    }
+    let commit = live::action(&act("Bash", "git add a && git commit -m \"Testa o motor\" -q && git log", ""));
+    assert_eq!((commit.past.as_str(), commit.object.as_str()), ("fez um commit", "“Testa o motor”"));
+    let heredoc = live::action(&act("Bash", "git commit -m \"$(cat <<'EOF'\nx\nEOF\n)\"", ""));
+    assert_eq!((heredoc.past.as_str(), heredoc.object.as_str()), ("fez um commit", ""));
+    assert_eq!(live::action(&act("Bash", "xyz", "Roda a suíte completa")).object, "Roda a suíte completa");
+}
+
+#[test]
+fn atividade_agrupa_acoes_e_nunca_mostra_o_comando() {
+    let say = |text: &str| json!({"kind": "say", "text": text, "ts": "2026-12-22T13:20:24-03:00"});
+    let mut beats = vec![json!({"kind": "call", "call": "exec-1-131642", "ts": "2026-12-22T13:16:42-03:00"}), say("Vou **ler** o motor.")];
+    for f in ["app/Engine.php", "app/Rules.php", "app/Bet.php", "app/Outcome.php", "app/Void.php"] {
+        beats.extend([act("Read", f, ""), done(f)]);
+    }
+    beats.extend([act("Bash", "vendor/bin/phpunit --secreto", ""), json!({"kind": "fail", "id": "vendor/bin/phpunit --secreto", "ts": ""})]);
+    for cmd in ["ls", "git log", "cat a", "xyz"] {
+        beats.extend([act("Bash", cmd, ""), done(cmd)]);
+    }
+    beats.push(json!({"kind": "think", "text": "O limite precisa valer.", "ts": "2026-12-22T13:21:10-03:00"}));
+    beats.push(act("Bash", "make check", ""));
+    let text = plain(&live::lines(&beats, 80));
+    let all = text.join("\n");
+    assert!(text[0].starts_with("── Execução · ciclo 1 · 13:16:42 ─"), "{all}");
+    assert!(all.contains("Vou ler o motor.") && all.contains("leu 5 arquivos: Engine.php, Rules.php, Bet.php e mais 2"), "{all}");
+    assert!(all.contains("✗ rodou os testes — falhou") && all.contains("13:21:10  pensando") && all.contains("  O limite precisa valer."), "{all}");
+    assert!(all.contains("  · consultou arquivos (2×), consultou o git, rodou um comando"), "{all}"); // genéricas: uma linha
+    assert!(!all.contains("phpunit") && !all.contains("make check") && !all.contains("verificação"), "{all}"); // a em curso vai na última linha
+    assert_eq!(live::running(&beats).map(|b| live::action(b).doing).unwrap(), "rodando a verificação do projeto");
+    beats.push(done("make check"));
+    assert!(live::running(&beats).is_none());
+    assert!(live::lines(&beats, 24).iter().all(|l| l.width() <= 24));
+}
+
+/// Uma execução com a 01 em curso, o motor vivo e `n` mensagens no chat.
+fn watching(t: &Tmp, n: usize) -> (std::rc::Rc<orq::engine::Engine>, orq::store::EngineLock) {
+    let cfg = make_queue_with(&t.path, json!({}), Queue { tasks: &["01-a", "02-b"], ..Default::default() });
+    let e = engine(&t.path, &cfg);
+    let lock = e.s.engine_lock(&[]).unwrap();
+    e.s.update_task("01-a", json!({"phase": "exec", "cycle": 1, "started": orq::store::now(), "active_since": orq::store::now()}));
+    for i in 0..n {
+        message(&e, &format!("m{i}"), &format!("Etapa {i}"), "done", &format!("- texto {i}"));
+    }
+    (e, lock)
+}
+
+fn message(e: &orq::engine::Engine, id: &str, title: &str, status: &str, text: &str) {
+    let mut m = json!({"id": id, "task": "01-a", "ts": "2026-12-22T13:07:53-03:00", "title": title, "status": status, "text": text});
+    if status == "done" {
+        m["ended"] = json!("2026-12-22T13:12:53-03:00");
+    } else {
+        m["updated"] = json!("2026-12-22T13:12:55-03:00");
+    }
+    e.s.append_jsonl("01-a", "narrator.jsonl", m);
+}
+
+#[test]
+fn visao_em_tres_colunas_no_terminal_largo() {
+    let t = tmp();
+    let (e, _lock) = watching(&t, 1);
+    message(&e, "x", "Execução · ciclo 1", "open", "- Regras prontas.");
+    e.s.append_jsonl("01-a", "live.jsonl", json!({"kind": "call", "call": "exec-1-131642"}));
+    e.s.append_jsonl("01-a", "live.jsonl", json!({"kind": "say", "text": "Começo pelos tipos."}));
+    e.s.append_jsonl("01-a", "live.jsonl", json!({"kind": "act", "tool": "Bash", "target": "vendor/bin/phpunit", "note": "", "id": "1"}));
+    let mut app = App::new(&e.s.dir, false);
+    let out = screen(&mut app, 209, 44);
+    let head = out.lines().find(|l| l.contains("Tarefas")).unwrap();
+    assert!(head.contains("› Tarefas") && head.contains("▶ seguindo a atual") && head.contains("Narrador · 01-a") && head.contains("Ao vivo"), "{out}");
+    assert!(out.contains("✓ Etapa 0 · concluída em 5 min") && out.contains("2026-12-22 13:07:53"), "{out}");
+    assert!(out.contains("▶ Execução · ciclo 1 · em andamento, pode mudar") && out.contains("atualizada 13:12:55") && out.contains("• Regras prontas."), "{out}");
+    assert!(out.contains("Começo pelos tipos.") && out.contains("▶ rodando os testes · há ") && !out.contains("phpunit"), "{out}");
+    assert!(out.contains("Etapas de 01-a") && out.contains("▶ executando c1"), "{out}");
+    let medium = screen(&mut app, 120, 30);
+    assert!(medium.contains("Narrador · 01-a") && medium.contains("Ao vivo") && medium.contains("Etapas de 01-a"), "{medium}");
+    // a mensagem fecha: o mesmo id muda de estado, sem duplicar
+    message(&e, "x", "Execução · ciclo 1", "done", "- Tudo pronto.");
+    app.refresh();
+    let out = screen(&mut app, 209, 44);
+    assert!(out.contains("✓ Execução · ciclo 1 · concluída em 5 min") && !out.contains("Regras prontas") && out.contains("Tudo pronto."), "{out}");
+}
+
+#[test]
+fn chat_segue_o_fim_ate_o_dono_rolar() {
+    let t = tmp();
+    let (e, _lock) = watching(&t, 20);
+    let mut app = App::new(&e.s.dir, false);
+    let out = screen(&mut app, 209, 30);
+    assert!(out.contains("Etapa 19") && !out.contains("Etapa 0 "), "{out}");
+    press(&mut app, KeyCode::Right);
+    assert_eq!(app.pane, Pane::Chat);
+    for _ in 0..3 {
+        press(&mut app, KeyCode::PageUp);
+    }
+    let before = screen(&mut app, 209, 30);
+    assert!(before.contains("› Narrador · 01-a") && before.contains("⏸ parado") && !before.contains("Etapa 19"), "{before}");
+    let first = |out: &str| out.lines().find_map(|l| l.split("Etapa ").nth(1).map(|r| r[..2].to_string()));
+    message(&e, "nova", "Etapa nova", "done", "- chegou");
+    message(&e, "nova2", "Etapa outra", "done", "- chegou");
+    app.refresh();
+    let after = screen(&mut app, 209, 30);
+    assert!(after.contains("↓ 2 novas · f segue") && !after.contains("Etapa nova"), "{after}");
+    assert_eq!(first(&before), first(&after)); // o texto na tela não andou
+    press(&mut app, KeyCode::Char('f'));
+    let end = screen(&mut app, 209, 30);
+    assert!(end.contains("Etapa outra") && end.contains("Narrador · 01-a  ▶ seguindo"), "{end}");
+}
+
+#[test]
+fn selecao_acompanha_a_tarefa_em_curso_ate_o_dono_escolher() {
+    let t = tmp();
+    let (e, _lock) = watching(&t, 0);
+    let mut app = App::new(&e.s.dir, false);
+    let next = |app: &mut App| {
+        e.s.update_task("01-a", json!({"phase": "done", "result": "ok"}));
+        e.s.update_task("02-b", json!({"phase": "plan", "started": 1}));
+        app.refresh();
+    };
+    assert_eq!(app.task_id().as_deref(), Some("01-a"));
+    // em outra aba, quem lê não é levado
+    press(&mut app, KeyCode::Char('t'));
+    next(&mut app);
+    assert_eq!(app.task_id().as_deref(), Some("01-a"));
+    press(&mut app, KeyCode::Char('v'));
+    app.refresh();
+    assert_eq!(app.task_id().as_deref(), Some("02-b"));
+    press(&mut app, KeyCode::Up);
+    app.refresh();
+    assert_eq!(app.task_id().as_deref(), Some("01-a"));
+    assert!(screen(&mut app, 209, 30).contains("⏸ fixa · f segue"));
+    press(&mut app, KeyCode::Char('f'));
+    assert_eq!(app.task_id().as_deref(), Some("02-b"));
+}
+
+/// Mensagem aberta de um motor que caiu, e execução de antes do chat.
+#[test]
+fn chat_de_motor_parado_e_de_execucao_antiga() {
+    let t = tmp();
+    let (e, lock) = watching(&t, 0);
+    message(&e, "x", "Execução · ciclo 1", "open", "- a");
+    message(&e, "y", "Execução · ciclo 1", "open", "- b");
+    let out = screen(&mut App::new(&e.s.dir, false), 209, 30);
+    assert!(out.contains("▶ executando · há") && !out.contains("pensando"), "{out}"); // sem atividade gravada: só a fase
+    assert!(out.matches("⏸ Execução · ciclo 1 · interrompida").count() == 1 && out.contains("em andamento, pode mudar"), "{out}");
+    drop(lock);
+    // um `git` de outro teste, entre o fork e o exec, segura a trava herdada por um instante
+    while e.s.engine_alive() {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let out = screen(&mut App::new(&e.s.dir, false), 209, 30);
+    assert!(out.matches("interrompida").count() == 2 && out.contains("motor parado"), "{out}");
+    std::fs::remove_file(e.s.dir.join("01-a/narrator.jsonl")).unwrap();
+    std::fs::write(e.s.dir.join("01-a/narrative.md"), "### Feito\n- antigo\n").unwrap();
+    let out = screen(&mut App::new(&e.s.dir, false), 209, 30);
+    assert!(out.contains("✓ Resumo · definitiva") && out.contains("• antigo") && out.contains("aba Stream"), "{out}");
+}
+
+#[test]
+fn etapas_na_coluna_estreita_mostram_as_mais_recentes() {
+    let calls = json!({"tasks": {"01-a": {"phase": "exec", "cycle": 9, "active_since": 1000.0}}});
+    let events: Vec<Value> = (1..=8).map(|c| json!({"type": "step", "task": "01-a", "role": "executor", "call": format!("exec-{c}-101010"),
+        "started": "2026-12-22T13:00:00-03:00", "duration_s": 60.0, "ok": true, "ts": "2026-12-22T13:01:00-03:00"})).collect();
+    let rows = model::task_steps(Path::new("/nada"), &calls, &events, "01-a", 1120.0, &mut model::SplitCache::new());
+    let text: Vec<String> = model::steps_compact(&rows, 50, 6).into_iter().map(|l| l.0).collect();
+    assert_eq!(text.len(), 6, "{text:#?}");
+    assert!(text[0].starts_with("ativo 10 min") && text[1] == "  +5 anteriores" && text[5].starts_with("▶ executando c9") && text[5].contains("00:02:00"), "{text:#?}");
+    assert!(text.iter().all(|l| l.chars().count() <= 50), "{text:#?}");
 }

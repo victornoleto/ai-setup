@@ -251,3 +251,36 @@ pub fn steps_lines(rows: &[StepRow]) -> Vec<(String, Weight)> {
     }
     out
 }
+
+/// As etapas na coluna estreita da Visão: nome, tempo, barra e parte do tempo ativo. A divisão por ferramenta fica
+/// em Tarefa → Etapas. Sem altura para todas, valem as mais recentes.
+pub fn steps_compact(rows: &[StepRow], width: usize, height: usize) -> Vec<(String, Weight)> {
+    if rows.is_empty() {
+        return vec![("Nenhuma etapa ainda.".into(), Weight::Faint)];
+    }
+    let dur = |r: &StepRow| r.step.dur.unwrap_or(0.0);
+    let sum = |wait: bool| rows.iter().filter(|r| (r.step.kind == "wait") == wait).map(dur).sum::<f64>();
+    let (total, wait) = (sum(false).max(1.0), sum(true));
+    let mut out = vec![(format!("ativo {}{}", fmt_dur(Some(total)), if wait > 0.0 { format!(" · espera {}", fmt_dur(Some(wait))) } else { String::new() }), Weight::Normal)];
+    let room = height.saturating_sub(1).max(1);
+    let skip = if rows.len() > room { rows.len() + 1 - room } else { 0 };
+    if skip > 0 {
+        out.push((format!("  +{skip} anteriores"), Weight::Faint));
+    }
+    let name = 20.min(width.saturating_sub(16));
+    for r in &rows[skip.min(rows.len() - 1)..] {
+        let s = &r.step;
+        let label = pad(&format!("{}{}{}", if r.running || s.open { "▶ " } else { "  " }, s.label, mark(s)), name);
+        let when = if r.running { fmt_hms(s.dur) } else { fmt_dur(s.dur) };
+        let head = format!("{label} {when:>8}");
+        if s.kind == "wait" {
+            out.push((format!("{head}  fora do ativo"), Weight::Faint));
+            continue;
+        }
+        let frac = dur(r) / total;
+        let cells = width.saturating_sub(name + 9 + 7);
+        let graph = if cells >= 4 { format!("  {}", pad(&bar(frac, cells), cells)) } else { String::new() };
+        out.push((format!("{head}{graph} {:>3}%", (frac * 100.0).round() as i64), if r.running { Weight::Strong } else { Weight::Normal }));
+    }
+    out
+}

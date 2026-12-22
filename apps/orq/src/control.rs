@@ -322,7 +322,7 @@ impl Engine {
                 };
                 let id = stem(&file);
                 if self.launch_narration(&id) {
-                    yes(format!("{id}: resumo pedido ao narrador; aparece na aba Resumo do painel"))
+                    yes(format!("{id}: resumo pedido ao narrador; aparece no chat da Visão"))
                 } else {
                     yes(format!("{id}: o narrador já está escrevendo; o resumo pedido sai em seguida"))
                 }

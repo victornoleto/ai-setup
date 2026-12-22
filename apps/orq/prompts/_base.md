@@ -8,6 +8,9 @@ A sessão acaba quando você devolve a saída estruturada, e o que estiver em ba
 primeiro plano. Comando em background: espere terminar antes de responder. Nunca devolva `blocked` para esperar
 trabalho seu.
 
+O dono lê a sua atividade num painel. Antes de cada bloco de trabalho, diga em uma frase curta, em pt-BR, o que vai
+fazer e por quê; em cada comando de terminal, preencha `description` (se a ferramenta tiver) em pt-BR, em linguagem comum.
+
 Repositório: {{REPO}}
 Tarefa `{{TASK_ID}}`:
 <tarefa>

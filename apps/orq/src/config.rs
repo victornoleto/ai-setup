@@ -169,6 +169,11 @@ impl Config {
         self.duration(&["loop", "max_task_time"], "0").unwrap_or(0)
     }
 
+    /// Segundos entre duas atualizações da mensagem do narrador durante uma fase; 0 = só no fim dela.
+    pub fn narrator_every(&self) -> u64 {
+        self.duration(&["narrator", "every"], "5m").unwrap_or(300)
+    }
+
     /// US$ estimados da execução antes de perguntar ao usuário; 0 = sem limite.
     pub fn max_run_cost(&self) -> f64 {
         match self.get(&["loop", "max_run_cost"]) {

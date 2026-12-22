@@ -151,11 +151,17 @@ término. Com pergunta aberta, uma faixa logo abaixo, com as opções numeradas.
 
 | Aba | O que mostra |
 |---|---|
-| **Visão** | a lista de tarefas e, ao lado, o resumo da tarefa escolhida |
+| **Visão** | a tarefa em curso em três colunas: tarefas e etapas (tempo e barra) · o chat do narrador · **Ao vivo**, o que o agente fala, pensa e faz |
 | **Tarefa** | seções Resumo · Plano · Decisões · Etapas (tempo por etapa e por ferramenta, custo por papel) · Diff |
-| **Stream** | a saída ao vivo dos harnesses; `a` alterna entre todas as tarefas e só a escolhida |
+| **Stream** | a saída técnica dos harnesses, com os comandos; `a` alterna entre todas as tarefas e só a escolhida |
 | **Linha do tempo** | os eventos; `enter` abre o detalhe (numa decisão, `1`–`9` troca a escolha) |
 | **Journal** | o `journal.md` da execução |
+
+Na Visão, as três colunas falam da mesma tarefa. A escolha **acompanha a tarefa em curso** até você mexer nela, e `f` volta
+a acompanhar. O chat e o Ao vivo seguem o fim; quem rola para cima fica onde está, e o título conta o que chegou
+(`↓ 2 novas · f segue`). O **Ao vivo** é em frases ("leu 6 arquivos: …", "rodando os testes · há 42 s") e nunca mostra o
+comando cru: para isso, a aba Stream. O pensamento é o resumo que o Claude devolve (`--thinking-display summarized`, só
+planejador, executor e revisor) e costuma vir em inglês; se a versão da CLI recusar a opção, a chamada segue sem ele.
 
 O **Resumo** é o `narrative.md` do narrador enquanto a tarefa roda e o `report.md` (entrega e como validar) depois
 que ela termina. Plano, decisões, resumo e journal aparecem como markdown renderizado.
@@ -168,16 +174,16 @@ Estado sempre por símbolo e palavra, sem depender de cor: `✓` ok, `▶` rodan
 | `tab` · `shift+tab` · `v` `t` `s` `l` `j` | troca de aba |
 | `↑` `↓` · `pgup` `pgdn` · `home` `end` | escolhe a tarefa ou o evento; rola o texto |
 | `enter` · `esc` | abre a tarefa escolhida ou o detalhe do evento · volta |
-| `←` `→` · `[` `]` | seção da aba Tarefa · tarefa anterior e próxima |
+| `←` `→` · `[` `]` | painel da Visão ou seção da aba Tarefa · tarefa anterior e próxima |
 | `1`–`9` | responde a pergunta aberta |
 | `i` | instrução (abaixo) |
-| `n` | pede ao narrador o resumo da tarefa escolhida |
+| `n` | pede ao narrador uma mensagem agora |
 | `e` | abre no `$EDITOR` a tarefa pendente; na seção Plano, o rascunho do plano |
-| `p` · `f` | pausa ou continua · volta a seguir o fim do stream |
+| `p` · `f` | pausa ou continua · volta a seguir a tarefa atual e o fim do texto |
 | `?` · `q` | as teclas · fecha o painel |
 
-`[ui] motion = false` (ou `NO_MOTION` no ambiente) tira a animação do indicador "rodando". Abaixo de 100 colunas, a
-Visão mostra só a lista.
+`[ui] motion = false` (ou `NO_MOTION` no ambiente) tira a animação do indicador "rodando". De 100 a
+149 colunas, a Visão empilha o chat e o Ao vivo; abaixo de 100, mostra só tarefas e etapas.
 
 ### Instrução: ajustes ao vivo
 
@@ -209,10 +215,12 @@ também interrompe a espera entre tentativas por quota ou erro transitório, ant
 
 ### Narrador
 
-Ao fim de cada fase que trabalhou (plano, execução, verificação, revisão, takeover) e depois de abrir uma pergunta de
-bloqueio, falha ou conselho dividido, o narrador escreve `NN-tarefa/narrative.md`: **Feito**, **Fazendo agora**, **Falta**, **Precisa de
-você**. Roda em segundo plano, só leitura, com um modelo barato: nunca segura a fila, não conta no tempo ativo, e
-uma falha dele fica só no `orq.log`. É um resumo por vez em cada tarefa: o que for pedido durante outro sai em seguida. O custo entra na conta da tarefa (`narrador`). `[narrator] auto = false`
+O narrador manda **uma mensagem por fase** que trabalha (plano, execução, verificação, revisão, takeover), com data e hora.
+Enquanto a fase roda, a mensagem fica `▶ em andamento, pode mudar` e é reescrita a cada `[narrator] every` (5 min), se
+houve atividade nova; quando a fase termina, vira `✓ concluída`. `⏸ interrompida` é a de um motor que caiu. Pergunta de
+bloqueio, falha ou conselho dividido também rende mensagem. A mesma chamada atualiza `NN-tarefa/narrative.md`, o resumo da
+aba Tarefa: **Feito**, **Fazendo agora**, **Falta**, **Precisa de você**. Roda em segundo plano, só leitura, com um modelo barato: nunca segura a fila, não conta no tempo ativo, e
+uma falha dele fica só no `orq.log`. É uma chamada por vez em cada tarefa: as mensagens que esperam saem em seguida, em ordem. O custo entra na conta da tarefa (`narrador`). `[narrator] auto = false`
 deixa só o resumo pedido (`n` ou `/narrate NN`).
 
 ## Quando a fila precisa de você
@@ -271,7 +279,8 @@ timeout = "30m"
 llm_summary = true               # no fim, o planejador (só leitura) escreve "O que foi entregue" no journal
 
 [narrator]
-auto = true                      # resumo da tarefa ao fim de cada fase; false: só com `n` ou /narrate NN
+auto = true                      # uma mensagem por fase; false: só com `n` ou /narrate NN
+every = "5m"                     # reescreve a mensagem da fase em curso; "0": só no fim da fase
 
 [plan]
 ahead = false                    # true: rascunha o plano de todas as tarefas antes da primeira execução
@@ -330,6 +339,8 @@ pelo planejador no fim, só leitura), uma entrada por tarefa com "Como validar" 
 | `inbox.jsonl` | os comandos do painel e do `orq send` |
 | `NN-tarefa/plan.md`, `decisions.md` | o plano e as decisões |
 | `NN-tarefa/narrative.md` | o último resumo do narrador |
+| `NN-tarefa/narrator.jsonl` | as mensagens do chat; o último registro de cada `id` vale |
+| `NN-tarefa/live.jsonl` | o que o agente falou, pensou e fez (coluna Ao vivo) |
 | `NN-tarefa/verify-<ciclo>.log` | a saída completa da verificação automática |
 | `NN-tarefa/calls/*` | prompt, stream cru e resposta de cada chamada |
 

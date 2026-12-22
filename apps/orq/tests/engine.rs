@@ -490,6 +490,77 @@ fn resumo_da_pergunta_comeca_depois_de_ela_abrir() {
     }
 }
 
+/// As mensagens do narrador como o painel as lê: o último registro de cada id, na ordem em que apareceram.
+fn messages(e: &orq::engine::Engine, task: &str) -> Vec<Value> {
+    orq::tui::live::fold_messages(&json_lines(&e.s.dir.join(task).join("narrator.jsonl")))
+}
+
+fn json_lines(path: &std::path::Path) -> Vec<Value> {
+    std::fs::read_to_string(path).unwrap_or_default().lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+}
+
+#[test]
+fn narrador_manda_uma_mensagem_por_fase_e_fecha_todas() {
+    let t = tmp();
+    // cada chamada do narrador demora mais que a fase seguinte: o fechamento de uma não some quando a outra começa
+    let say = |m: &str| json!({"message": m, "narrative": "### Feito", "_sleep": 0.15});
+    let slow = |v: Value| with(v, json!({"_sleep": 0.05}));
+    let cfg = make_queue_with(&t.path, json!({"plan": [slow(plan())], "execute": [slow(exec_ok())], "review": [with(approved(), json!({"_sleep": 1.0}))],
+                                              "narrate": [say("- plano"), say("- exec"), say("- revisão")]}), Queue { extra_toml: "[narrator]\nauto = true\n", ..Default::default() });
+    let e = engine(&t.path, &cfg);
+    assert!(run(&e));
+    let all = messages(&e, "01-a");
+    let seen: Vec<(&str, &str, &str)> = all.iter().map(|m| (m["title"].as_str().unwrap(), m["status"].as_str().unwrap(), m["text"].as_str().unwrap())).collect();
+    assert_eq!(seen[..2], [("Planejamento", "done", "- plano"), ("Execução · ciclo 1", "done", "- exec")]);
+    // a última fecha mesmo com a fila saindo antes da resposta
+    assert!(seen.len() == 3 && seen[2].0 == "Revisão · ciclo 1" && seen[2].1 == "done" && !seen[2].2.is_empty(), "{seen:?}");
+    assert!(all.iter().all(|m| m["ts"].as_str().unwrap().len() >= 19 && m["ended"].is_string()));
+    let prompt = std::fs::read_dir(e.s.dir.join("01-a/calls")).unwrap().flatten().map(|f| f.path())
+        .filter(|p| p.to_string_lossy().contains("narrate-") && p.to_string_lossy().ends_with(".prompt.md")).map(read).collect::<String>();
+    assert!(prompt.contains("terminada") && prompt.contains("não repita"));
+}
+
+#[test]
+fn mensagem_da_fase_muda_enquanto_ela_roda() {
+    let t = tmp();
+    let cfg = make_queue_with(&t.path, json!({"plan": [plan()], "execute": [with(exec_ok(), json!({"_sleep": 30}))], "narrate": [
+        {"message": "- plano", "narrative": "n"}, {"message": "- no meio", "narrative": "n"}, {"_error": "fatal"}]}),
+        Queue { extra_toml: "[narrator]\nauto = true\nevery = \"1s\"\n", ..Default::default() });
+    let e = engine(&t.path, &cfg);
+    let exec = || messages(&e, "01-a").into_iter().find(|m| m["title"] == "Execução · ciclo 1");
+    let ticks = std::cell::Cell::new(0);
+    run_until(&e, || {
+        // atividade nova a cada olhada: sem ela, o relógio não gasta uma chamada
+        e.s.append_jsonl("01-a", "live.jsonl", json!({"kind": "done"}));
+        ticks.set(ticks.get() + 1);
+        exec().is_some_and(|m| m["text"] == "- no meio")
+    });
+    let m = exec().unwrap();
+    assert!(m["status"] == "open" && m["updated"].is_string() && m["ended"].is_null(), "{m}"); // motor caiu: fica aberta
+    // outro motor: abre outra, a velha não volta
+    set_script(&cfg, json!({"plan": [plan()], "execute": [exec_ok()], "review": [approved()], "narrate": [{"_error": "fatal"}]}));
+    let e2 = reopen(&e, &cfg);
+    assert!(run(&e2));
+    let titles = messages(&e2, "01-a").iter().filter(|m| m["title"] == "Execução · ciclo 1").count();
+    assert_eq!(titles, 2);
+    let last = messages(&e2, "01-a").pop().unwrap();
+    assert!(last["status"] == "done" && !last["text"].as_str().unwrap().is_empty(), "{last}"); // falhou: fecha com aviso
+}
+
+#[test]
+fn atividade_ao_vivo_fica_no_run_dir() {
+    let t = tmp();
+    let stream = json!(["Vou criar o arquivo.", "› Write a.txt", "✗ exit 1", "(pensando) talvez"]);
+    let cfg = make_queue(&t.path, json!({"plan": [plan()], "execute": [with(exec_ok(), json!({"_stream": stream}))], "review": [approved()]}));
+    let e = engine(&t.path, &cfg);
+    assert!(run(&e));
+    let live = json_lines(&e.s.dir.join("01-a/live.jsonl"));
+    let kinds: Vec<&str> = live.iter().map(|b| b["kind"].as_str().unwrap()).collect();
+    assert_eq!(kinds, ["call", "say", "call", "say", "act", "fail", "think", "call", "say"]);
+    assert!(live[4]["tool"] == "Write" && live[4]["target"] == "a.txt" && live.iter().all(|b| b["ts"].is_string()));
+    assert!(!read(&e.s.stream_path).contains("talvez")); // o stream só leva o raciocínio com [ui] thinking
+}
+
 /// Um pedido pendente por tarefa: vários durante um resumo em curso viram um só, depois dele.
 #[test]
 fn pedidos_de_resumo_durante_outro_viram_um_so() {
@@ -515,7 +586,8 @@ fn verificacao_desligada_nao_gera_resumo() {
         let e = engine(&t.path, &cfg);
         assert!(run(&e));
         let n = e.fake_calls().iter().filter(|c| c.role.name == "narrator").count();
-        assert_eq!(n, expected, "verify: {verify:?}");
+        // a mensagem da última fase é pedida quando a fila já está saindo: pode não chegar a chamar
+        assert!(n == expected || n == expected + 1, "verify: {verify:?} → {n}");
     }
 }
 

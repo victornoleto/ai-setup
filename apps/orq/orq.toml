@@ -65,7 +65,8 @@ command = ""               # ex. "make test": roda na raiz do repo depois de cad
 timeout = "30m"
 
 [narrator]
-auto = true                # resumo da tarefa ao fim de cada fase que trabalhou; false: só com `n` ou /narrate NN
+auto = true                # uma mensagem por fase que trabalha; false: só com `n` ou /narrate NN
+every = "5m"               # reescreve a mensagem da fase em curso a cada 5 min, se houve atividade; "0": só no fim da fase
 
 [plan]
 ahead = false              # true: antes da primeira execução, o planejador rascunha o plano de todas as tarefas, em ordem

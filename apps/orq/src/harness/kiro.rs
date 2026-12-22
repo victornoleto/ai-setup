@@ -51,9 +51,7 @@ pub async fn call(req: &CallRequest, sink: &Sink<'_>) -> CallResult {
             "runError" => errors.push(st(data, "message").to_string()),
             _ => {}
         }
-        for line in view.render(ev, req.thinking) {
-            (sink.on_line)(&line);
-        }
+        sink.lines(&view.render(ev, true), req.thinking);
     };
     let raw = req.calls_dir.join(format!("{}.stream.jsonl", req.name));
     let exit = run_process(&sandboxed(argv(req), req.sandbox), Some(&prompt), &req.cwd, &req.env, req.timeout, &raw,

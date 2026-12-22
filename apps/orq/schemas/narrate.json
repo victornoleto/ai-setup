@@ -1,8 +1,9 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["narrative"],
+  "required": ["message", "narrative"],
   "properties": {
+    "message": {"type": "string", "description": "mensagem do chat sobre a etapa pedida, markdown em pt-BR, até 5 itens curtos"},
     "narrative": {"type": "string", "description": "resumo da tarefa em markdown, pt-BR: Feito, Fazendo agora, Falta, Precisa de você"}
   }
 }
