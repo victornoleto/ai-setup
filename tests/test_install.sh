@@ -15,10 +15,11 @@ novo() {
 	echo '# global' > "$t/repo/sync/memory/GLOBAL.md"
 	echo "$t"
 }
-# CLIs do npm de mentira no PATH: o teste não instala nada de verdade nesta máquina.
+# CLIs do npm e cargo de mentira no PATH: o teste não instala nem compila nada de verdade nesta máquina.
 instala() {
 	mkdir -p "$1/stub"
 	for b in npm ccstatusline playwright-cli; do printf '#!/bin/sh\n' > "$1/stub/$b"; chmod +x "$1/stub/$b"; done
+	printf '#!/bin/sh\necho "$@" >> "%s/cargo.log"\n' "$1" > "$1/stub/cargo"; chmod +x "$1/stub/cargo"
 	HOME="$1/home" PATH="$1/stub:$PATH" sh "$1/repo/install.sh" >/dev/null 2>&1
 }
 
@@ -46,6 +47,20 @@ printf 'link\tclaude/rules/ui.md\t.claude/rules/ui.md\n' > "$t/repo/sync/MANIFES
 instala "$t"
 [ "$(cat "$t/home/.claude2/rules/ui.md" 2>/dev/null)" = '# ui' ] \
 	&& ok "conta 2: enxerga as regras da conta 1" || bad "conta 2: sem .claude2/rules"
+rm -rf "$t"
+
+# 2c. orq com a fonte mais nova que o binário: recompila, menos com fila rodando.
+t=$(novo)
+mkdir -p "$t/stub" "$t/repo/apps/orq/target/release"
+printf '#!/bin/sh\n' > "$t/repo/apps/orq/target/release/orq"; chmod +x "$t/repo/apps/orq/target/release/orq"
+touch -t 202001010000 "$t/repo/apps/orq/target/release/orq"
+processo() { printf '#!/bin/sh\necho "orq /x/target/release/orq %s"\n' "$1" > "$t/stub/ps"; chmod +x "$t/stub/ps"; }
+processo '_engine /fila/runs/1'
+instala "$t" && ok "orq: fila rodando não é erro" || bad "orq: fila rodando saiu com erro"
+[ ! -e "$t/cargo.log" ] && ok "orq: com fila rodando não recompila" || bad "orq: recompilou com fila rodando"
+processo attach
+instala "$t"
+[ -e "$t/cargo.log" ] && ok "orq: só com o painel aberto recompila" || bad "orq: não recompilou"
 rm -rf "$t"
 
 # 3. copy com @HOME@: destino que era symlink vira arquivo renderizado; a origem não muda.

@@ -272,7 +272,7 @@ v=$("$SETUP/bin/verbosidade" 2>/dev/null) && note "verbosidade: $v"
 ORQ="$SETUP/apps/orq"
 if [ ! -x "$ORQ/target/release/orq" ]; then bad "orq: binário ausente — cargo build --release --manifest-path $ORQ/Cargo.toml"
 elif [ -n "$(find "$ORQ/src" "$ORQ/prompts" "$ORQ/schemas" "$ORQ/defaults" "$ORQ/orq.toml" "$ORQ/Cargo.toml" -newer "$ORQ/target/release/orq" -print -quit)" ]; then
-	bad "orq: binário mais velho que a fonte — cargo build --release --manifest-path $ORQ/Cargo.toml"
+	bad "orq: binário mais velho que a fonte — sh install.sh (com fila rodando, ele espera)"
 else ok "orq: binário em dia com a fonte"; fi
 
 # reviewnotator (docs/reviewnotator.md): Bun e a página compilada no repositório do fork.

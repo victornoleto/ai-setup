@@ -380,8 +380,8 @@ do agente e seu registro ainda exige conferir o estado do repositório. Nenhuma 
 Rust ([`apps/orq/src/`](../apps/orq/src/)): motor em `engine/`, um adaptador por harness em `harness/`, painel em
 `tui/` (ratatui). Prompts, schemas e o `orq.toml` global vão embutidos no binário; `ORQ_HOME` aponta para uma pasta
 que os sobrescreve. O `bin/orq` executa `apps/orq/target/release/orq`: depois de mexer na fonte,
-`cargo build --release --manifest-path ~/.ai-setup/apps/orq/Cargo.toml` (o `install.sh` compila, e o `doctor.sh`
-acusa binário mais velho que a fonte).
+`sh install.sh` recompila, e o `doctor.sh` acusa binário mais velho que a fonte. Com fila rodando, o `install.sh`
+espera: o motor passa ao Claude o caminho do próprio executável, e trocar o binário no meio invalida esse caminho.
 
 `orq selftest` (ou `cargo test` em `apps/orq/`) roda a suíte com o harness **fake**
 ([`harness/fake.rs`](../apps/orq/src/harness/fake.rs)): respostas de um JSON por schema, sem gastar quota. O mesmo

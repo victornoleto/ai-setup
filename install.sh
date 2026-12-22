@@ -121,8 +121,11 @@ if npm_global playwright-cli @playwright/cli; then
 fi
 
 # --- orq: binário Rust, compilado aqui só quando falta ou a fonte é mais nova (~1 min na primeira vez) ---
+# Com fila rodando, espera: o motor passa ao Claude o caminho do próprio executável, e a troca do binário o invalida.
 ORQ="$SETUP/apps/orq"
+orq_rodando() { ps -eo comm=,args= | awk '$1 ~ /(^|\/)orq$/ && $3 != "attach" { r = 1 } END { exit !r }'; }
 if [ -x "$ORQ/target/release/orq" ] && [ -z "$(find "$ORQ/src" "$ORQ/prompts" "$ORQ/schemas" "$ORQ/defaults" "$ORQ/orq.toml" "$ORQ/Cargo.toml" -newer "$ORQ/target/release/orq" -print -quit)" ]; then :
+elif [ -x "$ORQ/target/release/orq" ] && orq_rodando; then say "orq   fila rodando: não recompilei; rode sh install.sh de novo quando ela acabar"
 elif ! command -v cargo >/dev/null 2>&1; then say "FALTA cargo no PATH (https://rustup.rs): o orq não foi compilado"; rc=1
 elif cargo build --release --quiet --manifest-path "$ORQ/Cargo.toml"; then say "orq   binário compilado"
 else say "FALHA ao compilar o orq: cargo build --release --manifest-path $ORQ/Cargo.toml"; rc=1; fi
