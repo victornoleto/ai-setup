@@ -29,33 +29,36 @@ skill antes de qualquer resposta. A cópia chega aos quatro harnesses, e quem ro
 
 ## Edições locais (reaplicar depois de atualizar)
 
-0. `impeccable`: nenhuma. Ela baixa o binário do motor em `~/.impeccable/bin/` no primeiro uso
+0. **Reescritas para os modelos Claude atuais** (2026-12-22): `brainstorming`, `systematic-debugging`,
+   `test-driven-development` e `receiving-code-review`. Ficou o método; saíram o tom de pressão, as tabelas de
+   desculpas, os grafos e a aprovação por etapa (o desenho é aprovado uma vez; em modo de plano, o plano é o desenho).
+   O diff com o upstream só serve para achar **método** novo: traga a ideia, não o texto.
+   `diagram-design/SKILL.md`: descrição encurtada (ela entra em toda sessão).
+
+   `impeccable`: nenhuma. Ela baixa o binário do motor em `~/.impeccable/bin/` no primeiro uso
    (release do GitHub, conferido por `.sha256`). O hook detector é por projeto e só liga com
    `/impeccable hooks on`; não instale o plugin (põe hook em toda edição, só no Claude).
 
-1. `systematic-debugging/SKILL.md`: `superpowers:test-driven-development` →
-   `test-driven-development` e `superpowers:verification-before-completion` →
-   `verification-before-completion` (copiada desde 6.4.2).
-2. `test-driven-development/writing-good-tests.md`: `superpowers:writing-skills` →
+1. `test-driven-development/writing-good-tests.md`: `superpowers:writing-skills` →
    "skill authoring".
-3. `writing-plans/SKILL.md`:
-   - A menção a `using-git-worktrees` sai.
+2. `writing-plans/SKILL.md`:
+   - A menção a `using-git-worktrees` e a worktree sai; o plano vai para onde o projeto guarda planos.
    - O cabeçalho "REQUIRED SUB-SKILL" vira "execute tarefa por tarefa".
    - A seção **Execution Handoff** é trocada por execução nesta mesma sessão (sem
      `subagent-driven-development` nem `executing-plans`, que não foram copiadas).
    - O `plan-document-reviewer-prompt.md` saiu no upstream 6.4.2; não recriar.
-4. `security-audit/SKILL.md` (as três levam a marca `(ai-setup)`, para o diff achar):
+3. `security-audit/SKILL.md` (as três levam a marca `(ai-setup)`, para o diff achar):
    - O diretório de saída padrão sai de `~/security-audit-skill/` para
      `<diretório de projetos>/security-audits/` (o das instruções globais), com a proibição de cair direto em `$HOME`.
    - Em **Universal execution safety**, o parágrafo *Local sandbox reality*: sem root por tool
      call, análise só de fonte é o caminho normal, e o resto vira `needs_validation`.
    - Em **Cost budget**, o parágrafo *Local cap*: 2 subagents em paralelo, salvo pedido
      explícito de auditoria completa com o `budget` registrado.
-5. `retro/SKILL.md`: cinco trechos marcados `(ai-setup)` trocam o ambiente do Matt pelo nosso:
+4. `retro/SKILL.md`: cinco trechos marcados `(ai-setup)` trocam o ambiente do Matt pelo nosso:
    onde ficam os logs de sessão, `.ai/README.md` no lugar de `CODING_STANDARDS.md`, `GLOBAL.md` e
    `machine.md` como escopo global, e skills em `~/.ai-setup/skills/` ligadas pelo `MANIFEST`.
    `writing-for-agents` e `wizard`: nenhuma.
-6. `grill-me/SKILL.md`: no upstream, `grill-me` só invoca `grilling`; aqui o corpo do
+5. `grill-me/SKILL.md`: no upstream, `grill-me` só invoca `grilling`; aqui o corpo do
    `productivity/grilling/SKILL.md` foi copiado para dentro do `grill-me` (nome, descrição e
    `disable-model-invocation` do `grill-me`). Três trechos marcados `(ai-setup)`: no máximo 5
    perguntas por rodada; subagent só com 3+ frentes de busca (o agente busca o fato sozinho);
