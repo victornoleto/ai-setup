@@ -257,6 +257,14 @@ grep -rqs '\.orca' "$HOME/.claude/settings.json" "$HOME/.codex/hooks.json" "$HOM
 g=$(wc -c < "$SETUP/sync/memory/GLOBAL.md")
 [ "$g" -le 6000 ] && ok "GLOBAL.md com $g bytes" || note "GLOBAL.md com $g bytes (> 6000): carrega em todo turno, enxugue"
 
+# A skill instrucoes diz para que modelo a régua dela foi afinada; modelo mais novo em uso pede uma rodada.
+versao='s/.*claude-[a-z]*-//; s/-20[0-9]*$//'
+afinada=$(grep -o -m1 'claude-[a-z]*-[0-9][0-9-]*' "$SETUP/skills/instrucoes/SKILL.md" | sed "$versao")
+usado=$(find "$HOME/.claude/projects/" -maxdepth 2 -name '*.jsonl' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -30 | cut -d' ' -f2- \
+	| xargs -rd '\n' grep -ho '"model":"claude-[a-z]*-[0-9][0-9-]*' | sort -u | sed "$versao" | sort -V | tail -1)
+[ "$(printf '%s\n' "$afinada" "$usado" | sort -V | tail -1)" = "$afinada" ] && ok "instruções revisadas para o modelo em uso ($afinada)" \
+	|| note "AVISO modelo $usado em uso e instruções revisadas para o $afinada — rode /instrucoes global"
+
 # Tamanho das respostas finais do Claude nos últimos 14 dias (meta: mediana <= 80 palavras).
 v=$("$SETUP/bin/verbosidade" 2>/dev/null) && note "verbosidade: $v"
 

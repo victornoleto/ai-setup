@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Mede as instruções de um projeto nos transcripts do Claude Code. Só leitura.
 
-    medir.py <nome|pasta|global> [--dias 45] [--conta REGEX] [--mensagens ARQUIVO]
+    medir.py <nome|pasta|global> [--dias 45] [--mensagens ARQUIVO]
+    medir.py <nome|pasta|global> [--dias 45] --conta REGEX [--conta REGEX]
     medir.py --autoteste
 
 O nome é achado pelas pastas das sessões; worktrees irmãs (`nome-*`) e subpastas entram junto. `orq` são as sessões
-sem interface (`claude -p`). `--conta` diz em quantas sessões e comandos Bash a regex aparece, para medir uma regra
-mecânica. `--mensagens` grava o que o usuário escreveu, para achar correção repetida.
+sem interface (`claude -p`). `--conta` diz só em quantas sessões e comandos Bash a regex aparece, para medir uma regra
+mecânica; com duas, também as sessões que têm a primeira sem a segunda (`git commit` sem `make check`). `--mensagens`
+grava o que o usuário escreveu, para achar correção repetida.
 """
 import argparse, collections, concurrent.futures as cf, glob, importlib.util, json, os, re, statistics, subprocess, sys, time
 
@@ -37,7 +39,7 @@ def eventos(arquivo):
 def ler(arquivo, conta):
     s = {"arquivo": arquivo, "tipo": "você", "cwd": None, "tokens": None, "peso": {}, "instrucoes": [], "lista": "",
          "mcp_texto": {}, "mcp": collections.Counter(), "skills": collections.Counter(), "carregou": set(), "tocou": {},
-         "conta": 0, "mensagens": [], "modelo": None, "versao": None, "visto": set(), "mtime": os.path.getmtime(arquivo)}
+         "conta": [0] * len(conta), "mensagens": [], "modelo": None, "versao": None, "visto": set(), "mtime": os.path.getmtime(arquivo)}
     cache = {}
     for o in eventos(arquivo):
         s["visto"] |= {k for k in ("entrypoint", "cwd", "version") if o.get(k)}
@@ -82,8 +84,8 @@ def ler(arquivo, conta):
                 elif nome.startswith("mcp__"):
                     s["mcp"][nome.split("__")[1]] += 1
                 bash = nome == "Bash"
-                if bash and conta and conta.search(e.get("command", "")):
-                    s["conta"] += 1
+                if bash:
+                    s["conta"] = [n + bool(r.search(e.get("command", ""))) for n, r in zip(s["conta"], conta)]
                 if s["cwd"] and (bash or nome in ("Read", "Edit", "Write")):
                     tocados = pasta.caminhos(e.get("command", ""), o.get("cwd") or s["cwd"]) if bash else [e.get("file_path", "")]
                     for p in filter(os.path.isabs, tocados):
@@ -91,7 +93,7 @@ def ler(arquivo, conta):
                             cache[p] = [os.path.realpath(x) for x in pasta.instrucoes(p, s["cwd"])]
                         for x in cache[p]:
                             s["tocou"][x] = s["tocou"].get(x, False) or not bash
-        elif o.get("type") == "user" and not o.get("isMeta") and not o.get("isSidechain"):
+        elif o.get("type") == "user" and not any(o.get(k) for k in ("isMeta", "isSidechain", "isCompactSummary")):
             c = m.get("content")
             c = c if isinstance(c, str) else "\n".join(b.get("text", "") for b in c or [] if isinstance(b, dict))
             if c.strip() and not c.lstrip().startswith(("<", "[Request interrupted", "Caveat:")) and "plugin sent a message" not in c:
@@ -128,11 +130,14 @@ def acha_raiz(alvo):
 
 
 def arquivos(raiz):
-    """Instruções versionadas ou locais: tamanho, preenchimento de tabela e caminho citado que não existe."""
-    todos = subprocess.run(["git", "-C", raiz, "ls-files", "-co", "--exclude-standard"], capture_output=True, text=True).stdout.splitlines()
+    """Instruções versionadas ou locais: tamanho, preenchimento de tabela, linha que o Read corta e caminho que não existe."""
+    git = lambda *x: subprocess.run(["git", "-C", raiz, "ls-files", "--exclude-standard", *x], capture_output=True, text=True).stdout.splitlines()
+    todos = git("-co")
     sufixos = {f[i:] for f in todos for i in [0, *(m.end() for m in re.finditer("/", f))]}   # o texto cita `core/x.ts`, não a raiz
     fs = [f for f in todos if re.search(r"(^|/)(CLAUDE|AGENTS|GLOBAL|DESIGN|PRODUCT|SKILL)(\.local)?\.md$|^\.(ai|claude)/|/\.claude/", f)]
-    for f in dict.fromkeys(fs):
+    fora = {f for f in git("-oi", "--", ".claude", ".ai", "CLAUDE.md", "CLAUDE.local.md", "AGENTS.md")   # ignorado pelo git também carrega
+            if re.search(r"^[^/]+\.md$|^\.claude/(rules|commands|agents)/.*\.md$|/SKILL\.md$", f)}
+    for f in dict.fromkeys(fs + sorted(fora)):
         if not os.path.isfile(f"{raiz}/{f}") or os.path.islink(f"{raiz}/{f}"):
             continue
         texto = open(f"{raiz}/{f}", errors="ignore").read()
@@ -140,13 +145,13 @@ def arquivos(raiz):
         citados = set(re.findall(r"`([\w@.-]+(?:/[\w@.-]+)+\.\w{1,5})`|\]\(([^)#:\s]+\.\w{1,5})[)#]", texto))
         some = sorted(c for c in {a or b for a, b in citados} if c not in sufixos
                       and not any(os.path.exists(os.path.join(b, c)) for b in (os.path.dirname(f"{raiz}/{f}"), raiz)))
-        yield f, len(texto.encode()), 100 - 100 * len(enxuto) // max(len(texto), 1), some
+        yield f + " (fora do git)" * (f in fora), len(texto.encode()), 100 - 100 * len(enxuto) // max(len(texto), 1), sum(len(x) > 2000 for x in texto.splitlines()), some
 
 
 def autoteste():
     vistos, fs = set(), recentes(lambda d: True, 45)[:400]
     with cf.ProcessPoolExecutor() as ex:
-        for s in ex.map(ler, fs, [None] * len(fs), chunksize=8):
+        for s in ex.map(ler, fs, [[]] * len(fs), chunksize=8):
             vistos |= s["visto"]
     faltam = [x for x in ESPERADO if x not in vistos]
     print(f"{len(fs)} sessões; " + ("FALHA: o formato mudou, sem sinal de " + ", ".join(faltam) if faltam else "ok: todo campo usado ainda existe"))
@@ -157,7 +162,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("projeto", nargs="?")
     ap.add_argument("--dias", type=int, default=45)
-    ap.add_argument("--conta", type=re.compile)
+    ap.add_argument("--conta", type=re.compile, action="append", default=[])
     ap.add_argument("--mensagens")
     ap.add_argument("--autoteste", action="store_true")
     a = ap.parse_args()
@@ -170,12 +175,22 @@ def main():
     if not fs:
         sys.exit(f"nenhuma sessão em {a.dias} dias")
     with cf.ProcessPoolExecutor() as ex:
-        ss = list(ex.map(ler, fs, [a.conta] * len(fs), chunksize=4))
+        ss = [s for s in ex.map(ler, fs, [a.conta] * len(fs), chunksize=4) if s["tokens"]]   # sem resposta do modelo não é sessão
+        tipos = {t: [s for s in ss if s["tipo"] == t] for t in ("você", "orq")}
+        if a.conta:
+            for t, xs in tipos.items():
+                print(f"{t}, {len(xs)} sessões")
+                for i, r in enumerate(a.conta):
+                    print(f"  {sum(s['conta'][i] for s in xs):5} comandos em {sum(s['conta'][i] > 0 for s in xs):4} sessões  {r.pattern}")
+                if len(a.conta) > 1:
+                    print(f"  com a primeira e sem a segunda: {sum(s['conta'][0] > 0 == s['conta'][1] for s in xs)}")
+            return
         todas = list(ex.map(usos_globais, recentes(lambda d: True, a.dias), chunksize=8))
-    tipos = {t: [s for s in ss if s["tipo"] == t] for t in ("você", "orq")}
-    novo = ss[0]
+    if not ss:
+        sys.exit("nenhuma sessão com resposta do modelo")
+    versao = max((s["versao"] for s in ss if s["versao"]), key=lambda v: [int(x) for x in v.split(".")])
     print(f"# {a.projeto} — {raiz or 'todos os projetos'}\n{a.dias} dias: {len(tipos['você'])} sessões suas, {len(tipos['orq'])} do orq. "
-          f"Claude Code {novo['versao']}, modelos: {', '.join(sorted({s['modelo'] for s in ss if s['modelo']}))}")
+          f"Claude Code {versao}, modelos: {', '.join(sorted({s['modelo'] for s in ss if s['modelo']}))}")
 
     print("\n## Abertura da sessão (a completa mais recente de cada tipo)")
     for t, xs in tipos.items():
@@ -184,7 +199,7 @@ def main():
             med = statistics.median([x["tokens"] for x in xs if x["tokens"]][:20])
             print(f"{t}: {s['tokens']} tokens no 1º turno (mediana das últimas 20: {med:.0f}), em {s['cwd']}")
             print("  " + ", ".join(f"{k} {kb(v)}" for k, v in sorted(s["peso"].items(), key=lambda x: -x[1])[:9]))
-    s = next((s for s in ss if s["instrucoes"]), novo)
+    s = next((s for s in ss if s["instrucoes"]), ss[0])
     print(f"instruções: {kb(sum(n for _, n in s['instrucoes']))}")
     for p, n in sorted(s["instrucoes"], key=lambda x: -x[1]):
         print(f"  {n:6} {p.replace(os.path.expanduser('~'), '~')}")
@@ -218,13 +233,11 @@ def main():
     for x, (a1, b1, a2, b2) in sorted(placar.items(), key=lambda x: -x[1][3])[:20]:
         print(f"  {a1}/{b1} | {a2}/{b2}  {x}")
 
-    if a.conta:
-        for t, xs in tipos.items():
-            print(f"\n## --conta em {t}: {sum(s['conta'] for s in xs)} comandos, {sum(s['conta'] > 0 for s in xs)}/{len(xs)} sessões")
-    print("\n## Arquivos de instrução (bytes, % de preenchimento, caminho citado que não existe)")
+    print("\n## Arquivos de instrução (bytes, % de preenchimento, linhas acima de 2.000 caracteres, caminho citado que não existe)")
     for r in [raiz] if raiz else [os.path.realpath(f"{AQUI}/../.."), os.path.realpath(f"{AQUI}/../../sync")]:
-        for f, n, vazio, some in sorted(arquivos(r), key=lambda x: -x[1]):
-            print(f"  {n:6} {f'{vazio}%' if vazio > 10 else '':>4}  {f}" + (f"  ⚠ {len(some)}: {', '.join(some[:4])}" if some else ""))
+        for f, n, vazio, cortadas, some in sorted(arquivos(r), key=lambda x: -x[1]):
+            print(f"  {n:6} {f'{vazio}%' if vazio > 10 else '':>4}  {f}" + (f"  ⚠ {cortadas} linhas cortadas" if cortadas else "")
+                  + (f"  ⚠ {len(some)}: {', '.join(some[:4])}" if some else ""))
     if a.mensagens:
         with open(a.mensagens, "w") as f:
             for q, p, c in sorted((q, os.path.basename(s["cwd"] or ""), c) for s in tipos["você"] for q, c in s["mensagens"]):

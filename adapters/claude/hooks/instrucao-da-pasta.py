@@ -7,7 +7,8 @@ em 37 de 138 sessões que só usaram Bash (docs/instrucoes.md).
 
 Dois eventos, um arquivo de estado por sessão em $XDG_RUNTIME_DIR:
 - InstructionsLoaded anota o que o Claude Code carregou; a compactação esquece o que era de pasta.
-- PostToolUse (Bash) entrega o que falta, por `additionalContext`.
+- PostToolUse (Bash) entrega o que falta, por `additionalContext`. O Claude Code não fica sabendo: se um Read vier depois,
+  ele carrega de novo (8 de 27 entregas, ~1 KB cada). Aceito.
 Erro aqui sai calado: o hook nunca pode atrapalhar o comando.
 """
 import functools, json, os, re, sys, tempfile

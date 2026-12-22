@@ -46,7 +46,8 @@ Nenhuma depende de o modelo lembrar de ler algo: cada uma usa o mecanismo nativo
 ### Instrução de pasta e regra por caminho no Claude Code
 
 `CLAUDE.md` de subpasta e regra com `paths` (`.claude/rules/`, `~/.claude/rules/`) só carregam sozinhos quando o
-agente abre o arquivo com Read/Edit/Write ou com um `cat` simples. Com `rg`, `sed -i` ou script, não. O hook
+agente abre o arquivo com Read/Edit/Write ou com um comando só de leitura (`cat`, `sed -n`). Com pipe, `sed -i`,
+busca ou script, não. O hook
 [`adapters/claude/hooks/instrucao-da-pasta.py`](../adapters/claude/hooks/instrucao-da-pasta.py) cobre esse caso:
 roda depois de cada Bash, acha os caminhos do comando e entrega a instrução que ainda não chegou, uma vez por
 sessão e de novo depois de uma compactação. Aceita também `AGENTS.md` de subpasta. Erro nele nunca bloqueia o
@@ -54,6 +55,19 @@ comando. Teste: `python3 tests/test_instrucao_da_pasta.py`.
 
 A ligação com o ai-memory (hooks, MCP, bloco `<!-- ai-memory:start -->`) é gravada pelo próprio
 `ai-memory install-*`, não por este repositório: ver [ai-memory.md](ai-memory.md#9-quem-é-dono-de-quê).
+
+## Revisar a cada modelo novo
+
+Instrução envelhece: o modelo novo já faz sem pedir o que o antigo precisava ouvir, e o projeto muda por baixo do texto.
+`/instrucoes <projeto>` (ou `global`, para este repositório) faz a rodada inteira, em oito passos. As duas ferramentas dela
+também rodam sozinhas, em `skills/instrucoes/`:
+
+- **`medir.py <projeto>`** lê os transcripts dos últimos 45 dias: o que pesa na abertura, que skill e que MCP ninguém usa,
+  que instrução de pasta não chegou e que caminho citado não existe.
+- **`prova.sh`** roda a mesma tarefa com as instruções de antes e de depois, em worktrees descartáveis, e guarda os diffs.
+
+O registro de cada projeto (medidas, decisões que não se reabrem, pendências) fica em `sync/instrucoes/<projeto>.md`. O
+`doctor.sh` avisa quando as sessões já usam um modelo mais novo que o da última revisão.
 
 ## O que escrever no GLOBAL.md
 

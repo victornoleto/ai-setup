@@ -69,6 +69,7 @@ skill	../skills/wizard
 skill	../skills/retro
 skill	../skills/grill-me
 skill	../skills/spec-review
+skill	../skills/instrucoes
 skill	../skills/diagram-design
 copy	antigravity/skills.json	.gemini/config/skills.json
 # settings.json do agy: copy porque o agy reescreve o arquivo (model a cada /model, trustedWorkspaces
